@@ -1,0 +1,1614 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Relatório Municipal — Pactos pelas Crianças</title>
+<link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,300;12..96,400;12..96,500;12..96,600;12..96,700;12..96,800&family=Plus+Jakarta+Sans:wght@300;400;500;600;700;800&display=swap" rel="stylesheet">
+<style>
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+  :root {
+    --navy:    #18406e;
+    --navy2:   #1a3555;
+    --green:   #10956d;
+    --green2:  #0b7757;
+    --green-bg:#e0f5ee;
+    --yellow:  #f7b71b;
+    --yellow-bg:#fff8e6;
+    --purple:  #9d4cb3;
+    --purple-bg:#f5eefa;
+    --pink:    #ed4da3;
+    --orange:  #f26b00;
+    --orange-bg:#fff3e6;
+    --gray:    #f2f4f7;
+    --gray2:   #e4e8ef;
+    --gray-text:#5a6a7e;
+    --text:    #111d2c;
+    --white:   #ffffff;
+  }
+
+  body {
+    font-family: 'Plus Jakarta Sans', sans-serif;
+    background: #dde1e8;
+    color: var(--text);
+    font-size: 13px;
+    line-height: 1.6;
+    -webkit-print-color-adjust: exact;
+    print-color-adjust: exact;
+  }
+
+  .page {
+    width: 794px;
+    margin: 28px auto;
+    background: white;
+    border-radius: 12px;
+    overflow: hidden;
+    box-shadow: 0 4px 32px rgba(0,0,0,0.13);
+    page-break-after: always;
+  }
+
+  /* ─── BRAND COLORS STRIP ─── */
+  .brand-strip {
+    height: 5px;
+    background: linear-gradient(90deg,
+      var(--navy) 0%, var(--navy) 20%,
+      var(--green) 20%, var(--green) 40%,
+      var(--yellow) 40%, var(--yellow) 55%,
+      var(--purple) 55%, var(--purple) 70%,
+      var(--pink) 70%, var(--pink) 85%,
+      var(--orange) 85%, var(--orange) 100%
+    );
+  }
+
+  /* ─── CAPA ─── */
+  .capa {
+    background: var(--navy);
+    min-height: 580px;
+    position: relative;
+    overflow: hidden;
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
+    padding: 44px 52px 40px;
+  }
+
+  /* geometric decoration */
+  .capa-deco {
+    position: absolute;
+    inset: 0;
+    pointer-events: none;
+    overflow: hidden;
+  }
+  .capa-deco::before {
+    content: '';
+    position: absolute;
+    bottom: -120px; right: -100px;
+    width: 480px; height: 480px;
+    border-radius: 50%;
+    border: 80px solid var(--green);
+    opacity: 0.18;
+  }
+  .capa-deco::after {
+    content: '';
+    position: absolute;
+    top: -80px; right: 160px;
+    width: 260px; height: 260px;
+    border-radius: 50%;
+    border: 50px solid var(--yellow);
+    opacity: 0.14;
+  }
+  .capa-deco-dot {
+    position: absolute;
+    top: 80px; right: 80px;
+    width: 120px; height: 120px;
+    border-radius: 50%;
+    background: var(--pink);
+    opacity: 0.12;
+  }
+  .capa-deco-dot2 {
+    position: absolute;
+    bottom: 140px; left: -40px;
+    width: 160px; height: 160px;
+    border-radius: 50%;
+    background: var(--orange);
+    opacity: 0.1;
+  }
+
+  .capa-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: flex-start;
+    position: relative; z-index: 2;
+  }
+  .capa-logo-wrap {
+    display: flex;
+    align-items: center;
+    gap: 18px;
+  }
+  .capa-logo-svg {
+    width: 56px;
+    filter: brightness(0) invert(1);
+    opacity: 0.95;
+  }
+  .capa-logo-divider {
+    width: 1px;
+    height: 40px;
+    background: rgba(255,255,255,0.25);
+  }
+  .capa-logo-text strong {
+    display: block;
+    color: white;
+    font-family: 'Bricolage Grotesque', sans-serif;
+    font-size: 13px;
+    font-weight: 700;
+    letter-spacing: 0.3px;
+    line-height: 1.3;
+  }
+  .capa-logo-text span {
+    color: rgba(255,255,255,0.55);
+    font-size: 11px;
+  }
+  .capa-gov-badge {
+    background: rgba(255,255,255,0.08);
+    border: 1px solid rgba(255,255,255,0.18);
+    border-radius: 6px;
+    padding: 7px 14px;
+    color: rgba(255,255,255,0.65);
+    font-size: 10.5px;
+    font-weight: 500;
+    letter-spacing: 0.3px;
+    text-align: right;
+    line-height: 1.5;
+  }
+
+  .capa-body { position: relative; z-index: 2; }
+
+  .capa-eyebrow {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    margin-bottom: 22px;
+  }
+  .capa-eyebrow-line {
+    width: 32px;
+    height: 2px;
+    background: var(--yellow);
+    border-radius: 2px;
+  }
+  .capa-eyebrow span {
+    color: var(--yellow);
+    font-size: 11px;
+    font-weight: 700;
+    letter-spacing: 2px;
+    text-transform: uppercase;
+  }
+
+  .capa h1 {
+    font-family: 'Bricolage Grotesque', sans-serif;
+    color: white;
+    font-size: 44px;
+    font-weight: 800;
+    line-height: 1.1;
+    margin-bottom: 8px;
+    letter-spacing: -0.5px;
+  }
+  .capa h1 .mun-name {
+    color: var(--yellow);
+    display: block;
+  }
+  .capa-subtitle {
+    color: rgba(255,255,255,0.6);
+    font-size: 14px;
+    margin-bottom: 36px;
+    font-weight: 400;
+    max-width: 480px;
+  }
+
+  .capa-meta {
+    display: flex;
+    gap: 0;
+    border: 1px solid rgba(255,255,255,0.15);
+    border-radius: 10px;
+    overflow: hidden;
+    max-width: 520px;
+  }
+  .capa-meta-item {
+    flex: 1;
+    padding: 14px 20px;
+    border-right: 1px solid rgba(255,255,255,0.12);
+  }
+  .capa-meta-item:last-child { border-right: none; }
+  .capa-meta-item label {
+    display: block;
+    color: rgba(255,255,255,0.45);
+    font-size: 10px;
+    letter-spacing: 1.2px;
+    text-transform: uppercase;
+    font-weight: 600;
+    margin-bottom: 4px;
+  }
+  .capa-meta-item span {
+    color: white;
+    font-size: 13px;
+    font-weight: 600;
+  }
+
+  .capa-footer {
+    display: flex;
+    justify-content: space-between;
+    align-items: flex-end;
+    position: relative; z-index: 2;
+    margin-top: 8px;
+  }
+  .capa-footer-logo {
+    width: 180px;
+    filter: brightness(0) invert(1);
+    opacity: 0.5;
+  }
+  .capa-footer-right {
+    text-align: right;
+  }
+  .capa-footer-date {
+    background: var(--green);
+    border-radius: 6px;
+    padding: 8px 16px;
+    color: white;
+    font-size: 12px;
+    font-weight: 600;
+    display: inline-block;
+    margin-bottom: 6px;
+  }
+  .capa-footer-url {
+    color: rgba(255,255,255,0.35);
+    font-size: 10.5px;
+    display: block;
+  }
+
+  /* ─── SECTION HEADER ─── */
+  .section-header {
+    padding: 20px 52px;
+    display: flex;
+    align-items: center;
+    gap: 16px;
+    border-bottom: 1px solid var(--gray2);
+  }
+  .section-header.color-navy { background: var(--navy); }
+  .section-header.color-green { background: var(--green); }
+  .section-header.color-yellow { background: var(--yellow); }
+  .section-header.color-purple { background: var(--purple); }
+  .section-header.color-orange { background: var(--orange); }
+
+  .section-pill {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 36px; height: 36px;
+    border-radius: 50%;
+    background: rgba(255,255,255,0.2);
+    font-family: 'Bricolage Grotesque', sans-serif;
+    font-size: 14px;
+    font-weight: 800;
+    color: white;
+    flex-shrink: 0;
+  }
+  .section-header h2 {
+    font-family: 'Bricolage Grotesque', sans-serif;
+    color: white;
+    font-size: 16px;
+    font-weight: 700;
+    line-height: 1.3;
+  }
+  .section-header p {
+    color: rgba(255,255,255,0.7);
+    font-size: 11.5px;
+    margin-top: 1px;
+  }
+
+  .section-body { padding: 30px 52px; }
+
+  /* ─── MUNICIPALITY INFO CARD ─── */
+  .municipio-card {
+    border: 1.5px solid var(--gray2);
+    border-radius: 10px;
+    overflow: hidden;
+    margin-bottom: 22px;
+  }
+  .municipio-card-header {
+    background: var(--navy);
+    padding: 10px 20px;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
+  .municipio-card-header span {
+    color: rgba(255,255,255,0.75);
+    font-size: 10.5px;
+    font-weight: 600;
+    letter-spacing: 1px;
+    text-transform: uppercase;
+  }
+  .municipio-grid {
+    display: grid;
+    grid-template-columns: 1fr 1fr 1fr;
+    gap: 0;
+  }
+  .municipio-field {
+    padding: 14px 20px;
+    border-right: 1px solid var(--gray2);
+    border-bottom: 1px solid var(--gray2);
+  }
+  .municipio-field:nth-child(3n) { border-right: none; }
+  .municipio-field.full { grid-column: 1/-1; border-right: none; border-bottom: none; }
+  .municipio-field label {
+    display: block;
+    font-size: 10px;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 1px;
+    color: var(--green);
+    margin-bottom: 3px;
+  }
+  .municipio-field span {
+    font-size: 13px;
+    font-weight: 600;
+    color: var(--text);
+  }
+
+  .pactuacao-strip {
+    background: var(--navy);
+    border-radius: 10px;
+    padding: 16px 20px;
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+    gap: 0;
+  }
+  .pac-item {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    padding: 4px 16px 4px 0;
+    border-right: 1px solid rgba(255,255,255,0.1);
+  }
+  .pac-item:last-child { border-right: none; padding-right: 0; padding-left: 16px; }
+  .pac-item:first-child { padding-left: 0; }
+  .pac-icon {
+    width: 36px; height: 36px;
+    background: rgba(255,255,255,0.1);
+    border-radius: 8px;
+    display: flex; align-items: center; justify-content: center;
+    font-size: 17px;
+    flex-shrink: 0;
+  }
+  .pac-item label {
+    display: block;
+    color: rgba(255,255,255,0.5);
+    font-size: 10px;
+    letter-spacing: 0.5px;
+    font-weight: 600;
+    text-transform: uppercase;
+    margin-bottom: 2px;
+  }
+  .pac-item span {
+    color: white;
+    font-weight: 700;
+    font-size: 13px;
+  }
+
+  /* ─── STAT CARDS ─── */
+  .stat-grid { display: grid; gap: 12px; margin-bottom: 22px; }
+  .stat-grid.cols-4 { grid-template-columns: repeat(4, 1fr); }
+  .stat-grid.cols-3 { grid-template-columns: repeat(3, 1fr); }
+  .stat-grid.cols-2 { grid-template-columns: repeat(2, 1fr); }
+
+  .stat-card {
+    background: var(--gray);
+    border-radius: 10px;
+    padding: 16px 18px;
+    border: 1.5px solid transparent;
+    position: relative;
+    overflow: hidden;
+  }
+  .stat-card::after {
+    content: '';
+    position: absolute;
+    top: 0; left: 0;
+    width: 4px;
+    height: 100%;
+    background: var(--green);
+    border-radius: 2px 0 0 2px;
+  }
+  .stat-card.c-navy::after { background: var(--navy); }
+  .stat-card.c-yellow::after { background: var(--yellow); }
+  .stat-card.c-purple::after { background: var(--purple); }
+  .stat-card.c-orange::after { background: var(--orange); }
+  .stat-card.c-pink::after { background: var(--pink); }
+
+  .stat-card label {
+    display: block;
+    font-size: 10.5px;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.8px;
+    color: var(--gray-text);
+    margin-bottom: 6px;
+    padding-left: 10px;
+  }
+  .stat-card .value {
+    font-family: 'Bricolage Grotesque', sans-serif;
+    font-size: 32px;
+    font-weight: 800;
+    color: var(--text);
+    line-height: 1;
+    padding-left: 10px;
+  }
+  .stat-card .sub {
+    font-size: 11.5px;
+    color: var(--gray-text);
+    margin-top: 4px;
+    padding-left: 10px;
+  }
+  .stat-card .trend {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    font-size: 11px;
+    font-weight: 700;
+    margin-top: 7px;
+    margin-left: 10px;
+    padding: 2px 8px;
+    border-radius: 100px;
+  }
+  .trend.up { background: #d6f5e8; color: #0a6640; }
+  .trend.down { background: #fde4e4; color: #991b1b; }
+  .trend.neutral { background: var(--yellow-bg); color: #8a5a00; }
+
+  /* ─── TABLES ─── */
+  .table-wrap {
+    border-radius: 10px;
+    overflow: hidden;
+    border: 1.5px solid var(--gray2);
+    margin-bottom: 22px;
+  }
+  table { width: 100%; border-collapse: collapse; }
+  table thead tr { background: var(--navy); }
+  table thead th {
+    color: white;
+    font-size: 10.5px;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.8px;
+    padding: 11px 16px;
+    text-align: left;
+  }
+  table tbody tr:nth-child(even) { background: var(--gray); }
+  table tbody td {
+    padding: 10px 16px;
+    font-size: 12.5px;
+    color: var(--text);
+    border-bottom: 1px solid var(--gray2);
+  }
+  table tbody tr:last-child td { border-bottom: none; }
+  table tbody td.num {
+    font-family: 'Bricolage Grotesque', sans-serif;
+    font-weight: 700;
+    color: var(--navy);
+    font-size: 14px;
+  }
+
+  .badge {
+    display: inline-block;
+    padding: 3px 10px;
+    border-radius: 100px;
+    font-size: 10.5px;
+    font-weight: 700;
+  }
+  .badge-green  { background: #d6f5e8; color: #0a6640; }
+  .badge-red    { background: #fde4e4; color: #991b1b; }
+  .badge-yellow { background: var(--yellow-bg); color: #8a5a00; }
+  .badge-gray   { background: var(--gray2); color: #4a5568; }
+  .badge-purple { background: var(--purple-bg); color: #6d2e8a; }
+
+  /* ─── BAR CHART ─── */
+  .bar-chart { margin-bottom: 22px; }
+  .bar-row {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    margin-bottom: 9px;
+  }
+  .bar-label {
+    width: 130px;
+    font-size: 11.5px;
+    font-weight: 600;
+    color: var(--gray-text);
+    text-align: right;
+    flex-shrink: 0;
+  }
+  .bar-track {
+    flex: 1;
+    height: 26px;
+    background: var(--gray2);
+    border-radius: 5px;
+    overflow: hidden;
+  }
+  .bar-fill {
+    height: 100%;
+    border-radius: 5px;
+    background: var(--green);
+    display: flex;
+    align-items: center;
+    padding: 0 10px;
+    min-width: 40px;
+  }
+  .bar-fill.c-navy   { background: var(--navy); }
+  .bar-fill.c-yellow { background: var(--yellow); }
+  .bar-fill.c-purple { background: var(--purple); }
+  .bar-fill.c-orange { background: var(--orange); }
+  .bar-fill.c-pink   { background: var(--pink); }
+  .bar-fill span { color: white; font-size: 10.5px; font-weight: 700; white-space: nowrap; }
+  .bar-value {
+    width: 52px;
+    font-family: 'Bricolage Grotesque', sans-serif;
+    font-size: 13px;
+    font-weight: 700;
+    color: var(--text);
+    flex-shrink: 0;
+  }
+
+  /* ─── COMPARATIVO ─── */
+  .comparativo {
+    display: grid;
+    grid-template-columns: 1fr 1fr 1fr;
+    gap: 12px;
+    margin-bottom: 22px;
+  }
+  .comp-card {
+    border-radius: 10px;
+    padding: 18px 16px;
+    text-align: center;
+    border: 1.5px solid;
+  }
+  .comp-card.brasil { background: #edf2ff; border-color: #c5d3f5; }
+  .comp-card.piaui  { background: var(--green-bg); border-color: #a3d9c8; }
+  .comp-card.mun    { background: var(--yellow-bg); border-color: #f5d889; }
+  .comp-card .local {
+    font-size: 10.5px; font-weight: 700; text-transform: uppercase;
+    letter-spacing: 1px; margin-bottom: 6px; color: var(--gray-text);
+  }
+  .comp-card .taxa {
+    font-family: 'Bricolage Grotesque', sans-serif;
+    font-size: 36px; font-weight: 800; line-height: 1; margin-bottom: 4px;
+  }
+  .comp-card.brasil .taxa { color: var(--navy); }
+  .comp-card.piaui .taxa  { color: var(--green2); }
+  .comp-card.mun .taxa    { color: #8a5a00; }
+  .comp-card .unidade { font-size: 10.5px; color: var(--gray-text); }
+
+  /* ─── ALERTS ─── */
+  .alerta {
+    border-radius: 10px;
+    padding: 14px 18px;
+    margin-bottom: 18px;
+    display: flex;
+    gap: 14px;
+    align-items: flex-start;
+    border-left: 4px solid;
+  }
+  .alerta.vermelho { background: #fde4e4; border-color: #e02424; }
+  .alerta.amarelo  { background: var(--yellow-bg); border-color: var(--yellow); }
+  .alerta.verde    { background: var(--green-bg); border-color: var(--green); }
+  .alerta.azul     { background: #edf2ff; border-color: var(--navy); }
+  .alerta .alerta-icon { font-size: 20px; flex-shrink: 0; margin-top: 1px; }
+  .alerta h4 { font-size: 12.5px; font-weight: 700; margin-bottom: 3px; }
+  .alerta.vermelho h4 { color: #991b1b; }
+  .alerta.amarelo  h4 { color: #8a5a00; }
+  .alerta.verde    h4 { color: var(--green2); }
+  .alerta.azul     h4 { color: var(--navy); }
+  .alerta p { font-size: 11.5px; color: var(--gray-text); line-height: 1.55; }
+
+  /* ─── VACCINE CARDS ─── */
+  .vacina-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; margin-bottom: 22px; }
+  .vacina-card {
+    background: var(--gray);
+    border-radius: 10px;
+    padding: 14px;
+    border: 1.5px solid var(--gray2);
+  }
+  .vacina-card label {
+    display: block;
+    font-size: 10.5px;
+    font-weight: 700;
+    color: var(--gray-text);
+    margin-bottom: 9px;
+    text-transform: uppercase;
+    letter-spacing: 0.6px;
+  }
+  .vacina-progress {
+    height: 7px;
+    background: var(--gray2);
+    border-radius: 100px;
+    overflow: hidden;
+    margin-bottom: 7px;
+  }
+  .vacina-progress .fill { height: 100%; border-radius: 100px; background: var(--green); }
+  .vacina-progress .fill.baixo { background: #e02424; }
+  .vacina-progress .fill.medio { background: var(--yellow); }
+  .vacina-pct {
+    font-family: 'Bricolage Grotesque', sans-serif;
+    font-size: 20px; font-weight: 800; color: var(--text);
+  }
+  .vacina-pct small { font-size: 11px; font-weight: 400; color: var(--gray-text); }
+
+  /* ─── INSIGHTS ─── */
+  .insight-card {
+    border-radius: 10px;
+    padding: 16px 20px;
+    margin-bottom: 12px;
+    display: flex;
+    gap: 14px;
+    align-items: flex-start;
+    background: var(--navy);
+    position: relative;
+    overflow: hidden;
+  }
+  .insight-card::before {
+    content: '';
+    position: absolute;
+    right: -20px; top: -20px;
+    width: 80px; height: 80px;
+    border-radius: 50%;
+    background: rgba(255,255,255,0.05);
+  }
+  .insight-num {
+    width: 32px; height: 32px;
+    background: var(--green);
+    border-radius: 8px;
+    display: flex; align-items: center; justify-content: center;
+    font-family: 'Bricolage Grotesque', sans-serif;
+    font-size: 15px; font-weight: 800; color: white;
+    flex-shrink: 0;
+  }
+  .insight-card h4 { color: white; font-size: 13px; font-weight: 700; margin-bottom: 4px; }
+  .insight-card p  { color: rgba(255,255,255,0.7); font-size: 11.5px; line-height: 1.55; }
+
+  /* ─── CARTA ─── */
+  .carta {
+    background: var(--navy);
+    border-radius: 12px;
+    padding: 28px 32px;
+    margin-bottom: 22px;
+    position: relative;
+    overflow: hidden;
+  }
+  .carta-accent {
+    position: absolute;
+    top: 0; left: 0;
+    width: 5px; height: 100%;
+    background: linear-gradient(180deg, var(--green), var(--yellow), var(--pink));
+  }
+  .carta::before {
+    content: '';
+    position: absolute;
+    bottom: -60px; right: -60px;
+    width: 220px; height: 220px;
+    border-radius: 50%;
+    background: var(--green);
+    opacity: 0.1;
+  }
+  .carta h3 {
+    font-family: 'Bricolage Grotesque', sans-serif;
+    color: white; font-size: 18px; font-weight: 800; margin-bottom: 4px;
+  }
+  .carta .sub-carta { color: rgba(255,255,255,0.55); font-size: 12px; margin-bottom: 20px; }
+  .carta-lista { list-style: none; }
+  .carta-lista li {
+    color: rgba(255,255,255,0.85); font-size: 12.5px;
+    padding: 9px 0; border-bottom: 1px solid rgba(255,255,255,0.08);
+    display: flex; gap: 10px; align-items: flex-start;
+  }
+  .carta-lista li::before {
+    content: '→';
+    color: var(--yellow); font-weight: 700; flex-shrink: 0; margin-top: 1px;
+  }
+  .carta-lista li:last-child { border-bottom: none; }
+  .carta-assinatura {
+    margin-top: 20px; padding-top: 18px;
+    border-top: 1px solid rgba(255,255,255,0.12);
+    display: flex; align-items: center; gap: 14px;
+  }
+  .carta-assinatura .avatar {
+    width: 42px; height: 42px;
+    background: var(--green); border-radius: 50%;
+    display: flex; align-items: center; justify-content: center;
+    color: white; font-weight: 800; font-size: 15px; flex-shrink: 0;
+  }
+  .carta-assinatura strong { display: block; color: white; font-size: 13.5px; }
+  .carta-assinatura span { color: rgba(255,255,255,0.5); font-size: 11.5px; }
+
+  /* ─── FONTES ─── */
+  .fontes-box {
+    background: var(--gray);
+    border-radius: 10px;
+    padding: 16px 20px;
+    margin-top: 16px;
+    border: 1.5px solid var(--gray2);
+  }
+  .fontes-box h4 {
+    font-size: 10.5px; font-weight: 700; text-transform: uppercase;
+    letter-spacing: 1px; color: var(--gray-text); margin-bottom: 10px;
+  }
+  .fontes-box ul { list-style: none; }
+  .fontes-box ul li {
+    font-size: 11px; color: var(--gray-text);
+    padding: 4px 0; border-bottom: 1px dashed var(--gray2);
+    display: flex; gap: 8px;
+  }
+  .fontes-box ul li:last-child { border-bottom: none; }
+  .fontes-box ul li strong { color: var(--text); min-width: 160px; }
+
+  /* ─── SUBSECTION / UTILITIES ─── */
+  .subsection-title {
+    font-family: 'Bricolage Grotesque', sans-serif;
+    font-size: 13px; font-weight: 700; color: var(--navy);
+    margin-bottom: 12px;
+    display: flex; align-items: center; gap: 8px;
+  }
+  .subsection-title::after {
+    content: ''; flex: 1; height: 1.5px;
+    background: var(--gray2); border-radius: 2px;
+  }
+  .note {
+    font-size: 11px; color: var(--gray-text);
+    background: var(--gray); border-radius: 6px;
+    padding: 8px 12px; margin-top: 8px; font-style: italic;
+    border-left: 3px solid var(--gray2);
+  }
+
+  /* ─── INSEGURANÇA ALIMENTAR HIGHLIGHT ─── */
+  .alerta-critico {
+    background: linear-gradient(135deg, #7f1d1d, #991b1b);
+    border-radius: 12px;
+    padding: 22px 26px;
+    margin-top: 8px;
+  }
+  .alerta-critico-header {
+    display: flex; align-items: center; gap: 12px; margin-bottom: 16px;
+  }
+  .alerta-critico-header .icon { font-size: 26px; }
+  .alerta-critico h3 {
+    font-family: 'Bricolage Grotesque', sans-serif;
+    color: white; font-size: 16px; font-weight: 800;
+  }
+  .alerta-critico .sub { color: rgba(255,255,255,0.6); font-size: 11px; }
+  .alerta-critico-grid {
+    display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 12px;
+  }
+  .alerta-num-box {
+    background: rgba(255,255,255,0.1);
+    border-radius: 8px; padding: 14px 12px; text-align: center;
+  }
+  .alerta-num-box .big {
+    font-family: 'Bricolage Grotesque', sans-serif;
+    font-size: 30px; font-weight: 800; color: white; line-height: 1;
+  }
+  .alerta-num-box .lbl {
+    color: rgba(255,255,255,0.65); font-size: 10.5px; margin-top: 5px; line-height: 1.4;
+  }
+
+  /* ─── PAGE FOOTER ─── */
+  .page-footer {
+    background: var(--navy2);
+    padding: 14px 52px;
+    display: flex; justify-content: space-between; align-items: center;
+  }
+  .page-footer .left { display: flex; align-items: center; gap: 12px; }
+  .page-footer img { height: 22px; filter: brightness(0) invert(1); opacity: 0.5; }
+  .page-footer span { color: rgba(255,255,255,0.4); font-size: 10.5px; }
+  .page-footer .right { color: rgba(255,255,255,0.35); font-size: 10.5px; }
+
+  /* ─── INTERNAL PAGE TOP MARK ─── */
+  .page-topbar {
+    background: var(--navy);
+    padding: 9px 52px;
+    display: flex; justify-content: space-between; align-items: center;
+  }
+  .page-topbar .logo-h { height: 20px; filter: brightness(0) invert(1); opacity: 0.7; }
+  .page-topbar .page-label {
+    color: rgba(255,255,255,0.5); font-size: 10px; font-weight: 600;
+    letter-spacing: 1px; text-transform: uppercase;
+  }
+
+  @media print {
+    body { background: white; }
+    .page { margin: 0; border-radius: 0; box-shadow: none; page-break-after: always; }
+  }
+</style>
+</head>
+<body>
+
+<!-- ═══════════════════════════════════════════
+     PÁGINA 1 — CAPA
+═══════════════════════════════════════════ -->
+<div class="page">
+  <div class="capa">
+    <div class="capa-deco">
+      <div class="capa-deco-dot"></div>
+      <div class="capa-deco-dot2"></div>
+    </div>
+
+    <div class="capa-header">
+      <div class="capa-logo-wrap">
+        <!-- Logo ícone inline SVG -->
+        <svg class="capa-logo-svg" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 218.67 331.5">
+          <path fill="white" d="M61.62,240.26c-3.9-.34-5.01,3.05-5.69,6.21-.73,3.37-.83,6.86-1.31,10.27-.27,1.95-.75,3.86-1.02,5.81-.74,5.38.27,11.07-.24,16.46-.26,2.74-2.46,3.1-3.49.52-1.46-3.63-2.15-8.12-3.14-11.93-.41-1.59-1.02-3.12-1.35-4.73-.78-3.75-.09-8.63-2.08-12.02-1.94-3.32-5.41-1.46-6.55,1.39-1.37,3.41.51,10.26.94,14.02.16,1.45.19,2.91.39,4.36.68,4.82,2.14,9.09,2.29,14.11.14,4.53-.04,9.48-1.39,13.82-.3.96-.5,2-1.76,1.87-1.95-.2-5.42-4.75-6.82-6.23-3.65-3.86-8.17-6.59-13.7-5.47-2.49.51-4.34,2.34-3.17,4.97.88,1.97,3.11,3.06,4.76,4.29,1.42,1.06,2.53,2.28,3.83,3.44,1.93,1.71,3.93,3.24,5.72,5.12,2.5,2.64,5.16,5.54,7.49,8.31,4.38,5.22,7.15,11,13.7,13.97,4.92,2.23,13.99,3.59,19.15,1.96,5.37-1.7,7.56-6.67,9.37-11.56,2.71-7.34,4.94-15.38,5.92-23.16.23-1.79.22-3.63.71-5.37.83-2.93,2.64-5.56,3.83-8.33.91-2.11,1.56-4.36,2.29-6.54,1.12-3.34,4.24-10.92.27-13.33-3.67-2.23-5.55,2.39-6.38,5.15-.76,2.54-.96,5.15-1.83,7.66-.77,2.22-1.91,4.77-3.03,6.84-.99,1.83-2.84,5.51-5.36,3.55-2.32-1.81-.61-5.17-.17-7.52,1.01-5.35,1.51-10.77,2.33-16.14.53-3.49,2.84-10.36,1.29-13.48-1.08-2.19-4.66-3.08-6.34-1.07-2.89,3.45-2.39,12.01-3.38,16.43-.63,2.85-1.33,5.17-1.73,8.13s-.48,6.59-1.23,9.23c-.22.79-.76,1.29-1.63,1.18-1.09-.14-1.11-1.01-1.09-1.89.08-3.25.69-6.75.97-10.01.26-3.08.28-5.83.22-8.9-.04-2.02-.16-3.96.18-5.98.58-3.39,2.91-10.73,1.36-13.75-.58-1.14-1.97-1.56-3.16-1.66h.03Z"/>
+          <path fill="white" d="M25.72,220.65c1.09,2.33,3.39,1.85,5.41,1.21,2.16-.69,4.18-1.78,6.28-2.63,1.2-.48,2.45-.84,3.65-1.33,3.31-1.34,6.22-3.78,9.46-5.27,1.65-.76,2.57.38,1.44,1.82-1.59,2.02-3.92,3.89-5.77,5.7-.77.75-1.45,1.61-2.25,2.32-1.88,1.68-4.89,2.89-6.17,5.13s.95,3.56,2.94,3.28c2.39-.34,5.68-3.66,7.68-5.14.77-.57,1.6-1.06,2.35-1.65,2.52-1.97,4.48-4.2,7.29-5.94,2.54-1.57,5.42-3.09,8.34-3.74.65-.15,1.3-.37,1.65.39.53,1.18-.93,4.65-1.31,5.94-1,3.34-1.08,6.82,1.38,9.61,1.11,1.25,2.76,1.71,3.88.17.83-1.15.72-2.78.88-4.12.14-1.15.47-2.19.7-3.31.34-1.66.55-3.3,1.04-4.94.68-2.29,1.46-4.76,2.28-7,1.53-4.21,3.93-7.69,3.47-12.4-.34-3.53-2.55-9.15-5.17-11.56s-6.29-2.12-9.66-1.55c-5.07.86-10.39,2.23-15.15,4.23-1.1.46-2.14,1.07-3.3,1.36-1.94.49-4.03.32-6.01.55-1.5.17-3,.55-4.48.85-2.27.46-7.62,1.17-7.69,4.22-.07,2.83,3.18,2.38,5.03,1.94,1.7-.4,3.25-1.14,4.97-1.47,1.52-.29,3.35-.47,4.89-.52,1.37-.04,4.08-.19,3.78,1.89-.27,1.91-2.74,2.04-4.23,2.56-3.38,1.18-6.63,2.67-9.97,3.97-2.17.84-6.84,1.78-8.11,3.69-.89,1.33-.23,3.67,1.47,3.97,2.91.52,7.63-2.58,10.48-3.47,1.83-.57,3.39-.94,5.21-1.68,1.73-.7,3.92-1.89,5.67-2.33.52-.13.98,0,1.21.54.28.67-.21.96-.72,1.24-1.88,1.02-4.07,1.82-6.03,2.74-1.84.86-3.41,1.75-5.15,2.8-1.14.68-2.2,1.39-3.47,1.86-2.12.78-7.07,1.86-8.29,3.74-.46.71-.24,1.63.09,2.35v-.02Z"/>
+          <path fill="white" d="M31.13,226.21c1.58,1.07.96,2.69.25,4.09-.76,1.5-1.79,2.85-2.65,4.28-.49.82-.9,1.69-1.4,2.51-1.37,2.26-3.49,4.1-4.96,6.3-.74,1.12-.02,1.92,1.16,1.27,1.66-.93,3.3-2.41,4.84-3.55.64-.47,1.34-.87,1.96-1.37,1.44-1.18,2.68-3.23,4.47-3.91,1.75-.66,2.49,1.11,2.05,2.53-.53,1.71-3.34,3.72-4.65,5.01-.51.5-.96,1.04-1.48,1.53-1.74,1.61-3.59,2.78-5.19,4.63-1.44,1.67-2.89,3.6-3.71,5.66-.18.46-.43.91.09,1.25.8.52,3.51-.13,4.49-.27,2.56-.34,5.11.01,6.86,2.13.79.96.92,2.22-.33,2.85-.94.48-2.12.2-3.12.16-.86-.04-1.66.09-2.5.12-1.25.05-2.48.02-3.73.18-1.75.23-3.65.51-5.38.85-3.26.63-6.08,1.97-9.47,1.08-2.54-.67-6.39-2.93-7.84-5.13-1.51-2.29-.82-4.84,0-7.24,1.22-3.61,2.85-7.33,4.86-10.58.46-.75,1.03-1.44,1.38-2.25.58-1.36.71-2.91,1.11-4.33.3-1.08.75-2.13,1.14-3.18.6-1.61,1.75-5.43,3.98-5.12,2.07.28,1.37,2.61.83,3.9-.49,1.19-1.21,2.24-1.66,3.46-.39,1.08-.74,2.39-.95,3.52-.19.99-.62,2.96.94,2.99,1.43.03,1.82-1.77,2.37-2.79,1.26-2.33,2.73-4.54,4.07-6.82.87-1.48,2.1-4.79,3.65-5.49,1.08-.5,2.71.26,2.73,1.54.04,2.19-2.78,5.28-3.76,7.25-.63,1.27-1.08,2.36-1.84,3.61s-1.84,2.64-2.36,3.87c-.16.37-.11.72.25.94.45.28.73-.04.99-.38.96-1.25,1.81-2.76,2.7-4.08.84-1.24,1.68-2.29,2.65-3.43.63-.75,1.28-1.45,1.76-2.32.82-1.46,2.19-4.95,3.7-5.62.57-.25,1.22,0,1.71.34h0Z"/>
+          <path fill="white" d="M132.4,44.13c-2.94,2.05-1.72,5.08-.35,7.7,1.47,2.79,3.44,5.3,5.11,7.97.95,1.53,1.74,3.15,2.7,4.67,2.64,4.21,6.68,7.61,9.49,11.69,1.43,2.08.09,3.62-2.14,2.41-3.15-1.7-6.27-4.43-9.2-6.53-1.22-.87-2.55-1.6-3.73-2.53-2.75-2.17-5.13-6-8.51-7.22-3.31-1.19-4.65,2.15-3.78,4.82,1.04,3.19,6.38,6.9,8.88,9.29.97.92,1.84,1.93,2.83,2.83,3.31,2.98,6.83,5.12,9.89,8.56,2.76,3.1,5.53,6.67,7.13,10.52.36.85.83,1.7-.14,2.35-1.49,1-6.59-.15-8.45-.37-4.82-.57-9.6.17-12.83,4.21-1.45,1.82-1.67,4.19.7,5.35,1.77.87,3.98.32,5.86.22,1.61-.09,3.12.12,4.71.16,2.36.07,4.66-.04,7.01.24,3.3.38,6.87.86,10.14,1.44,6.14,1.09,11.47,3.53,17.82,1.77,4.76-1.32,11.93-5.69,14.59-9.86,2.66-4.17,1.39-9.12-.21-13.61-2.4-6.74-5.56-13.7-9.43-19.73-.89-1.39-1.98-2.68-2.65-4.19-1.14-2.54-1.41-5.45-2.2-8.1-.6-2.01-1.47-3.98-2.24-5.93-1.18-3-3.44-10.15-7.63-9.52-3.89.59-2.5,4.93-1.45,7.36.96,2.23,2.34,4.18,3.21,6.45.76,2.01,1.46,4.47,1.89,6.58.38,1.86,1.24,5.54-1.68,5.64-2.69.09-3.46-3.27-4.53-5.18-2.43-4.35-5.26-8.44-7.83-12.7-1.67-2.76-4.09-8.93-7.01-10.22-2.04-.9-5.08.57-5.08,2.97,0,4.12,5.37,9.83,7.27,13.52,1.23,2.37,2.1,4.41,3.56,6.73,1.38,2.2,3.53,4.91,4.55,7.2.31.69.23,1.35-.45,1.78-.84.54-1.37-.06-1.87-.69-1.85-2.33-3.48-5.14-5.2-7.6-1.62-2.31-3.22-4.25-5.07-6.38-1.21-1.39-2.44-2.68-3.38-4.3-1.58-2.72-4.25-9.24-7.11-10.45-1.08-.45-2.29.06-3.19.69h0Z"/>
+          <path fill="white" d="M166.78,119.14c-6.09-.96-8.2,4.25-9.62,9.12-1.51,5.21-2.05,10.68-3.17,15.98-.64,3.03-1.6,5.99-2.23,9.01-1.75,8.37-.79,17.41-2.17,25.81-.7,4.28-4.19,4.6-5.53.44-1.89-5.86-2.49-12.98-3.62-19.07-.47-2.53-1.25-5.02-1.61-7.58-.82-5.97.8-13.56-1.95-19.1-2.68-5.42-8.33-2.87-10.44,1.47-2.52,5.2-.32,16.16-.06,22.11.1,2.29-.02,4.59.14,6.88.55,7.64,2.36,14.5,2.06,22.4-.28,7.14-1.09,14.87-3.7,21.55-.58,1.48-1,3.09-2.97,2.75-3.04-.53-7.99-8.05-10.03-10.53-5.3-6.45-12.1-11.24-20.92-10.08-3.97.52-7.07,3.2-5.51,7.46,1.16,3.19,4.55,5.15,7.01,7.26,2.11,1.81,3.72,3.86,5.64,5.82,2.84,2.89,5.82,5.51,8.42,8.66,3.64,4.41,7.49,9.25,10.85,13.87,6.31,8.67,10.02,18.06,19.99,23.44,7.48,4.03,21.57,7.16,29.85,5.17,8.62-2.08,12.6-9.65,15.97-17.12,5.06-11.22,9.44-23.61,11.83-35.71.55-2.79.75-5.68,1.71-8.35,1.62-4.51,4.74-8.44,6.93-12.67,1.66-3.21,2.92-6.68,4.3-10.02,2.12-5.12,7.84-16.69,1.89-20.9-5.52-3.9-8.98,3.14-10.57,7.39-1.47,3.9-2.07,7.97-3.72,11.83-1.45,3.4-3.52,7.28-5.51,10.4-1.75,2.76-5.06,8.35-8.8,4.99-3.44-3.09-.39-8.18.56-11.82,2.17-8.29,3.55-16.74,5.43-25.09,1.22-5.42,5.58-15.95,3.5-21.03-1.46-3.55-6.97-5.35-9.84-2.37-4.92,5.09-5.07,18.6-7.1,25.43-1.3,4.4-2.65,7.98-3.61,12.58s-1.48,10.29-2.95,14.35c-.44,1.22-1.33,1.94-2.68,1.67-1.69-.34-1.63-1.71-1.5-3.08.48-5.09,1.82-10.52,2.61-15.62.75-4.8,1.08-9.12,1.32-13.95.16-3.17.18-6.23.94-9.36,1.29-5.26,5.75-16.52,3.64-21.44-.79-1.85-2.92-2.66-4.78-2.95h0Z"/>
+          <path fill="white" d="M174.68.04c-1.75-.15-2.25,1.37-2.56,2.79-.33,1.51-.37,3.08-.59,4.61-.12.87-.34,1.74-.46,2.61-.33,2.42.12,4.97-.11,7.39-.11,1.23-1.1,1.39-1.57.23-.65-1.63-.97-3.64-1.41-5.36-.18-.71-.46-1.4-.61-2.12-.35-1.68-.04-3.87-.93-5.4s-2.43-.65-2.94.62c-.61,1.53.23,4.61.42,6.29.07.65.08,1.31.18,1.96.31,2.16.96,4.08,1.03,6.33.06,2.04-.02,4.26-.63,6.21-.13.43-.22.9-.79.84-.88-.09-2.43-2.13-3.06-2.8-1.64-1.73-3.67-2.96-6.15-2.45-1.12.23-1.95,1.05-1.42,2.23.39.88,1.4,1.38,2.14,1.93.64.47,1.14,1.03,1.72,1.54.87.77,1.77,1.45,2.57,2.3,1.12,1.18,2.31,2.49,3.36,3.73,1.97,2.34,3.21,4.94,6.15,6.27,2.21,1,6.28,1.61,8.6.88s3.4-3,4.21-5.19c1.22-3.29,2.22-6.91,2.66-10.4.1-.8.1-1.63.32-2.41.37-1.32,1.18-2.5,1.72-3.74.41-.95.7-1.96,1.03-2.94.5-1.5,1.9-4.91.12-5.99-1.65-1-2.49,1.07-2.86,2.31-.34,1.14-.43,2.31-.82,3.44-.35,1-.86,2.14-1.36,3.07-.44.82-1.28,2.48-2.41,1.59-1.04-.81-.27-2.32-.08-3.38.45-2.4.68-4.83,1.05-7.25.24-1.57,1.27-4.65.58-6.05-.49-.98-2.09-1.38-2.85-.48-1.3,1.55-1.07,5.39-1.52,7.38-.28,1.28-.6,2.32-.78,3.65s-.22,2.96-.55,4.14c-.1.35-.34.58-.73.53-.49-.06-.5-.46-.49-.85.04-1.46.31-3.03.43-4.5.12-1.38.13-2.62.1-4-.02-.91-.07-1.78.08-2.68.26-1.52,1.31-4.82.61-6.17-.26-.51-.88-.7-1.42-.75l.02.04Z"/>
+        </svg>
+        <div class="capa-logo-divider"></div>
+        <div class="capa-logo-text">
+          <strong>PIAUÍ PRIMEIRA INFÂNCIA</strong>
+          <span>Pactos pelas Crianças · Governo do Estado</span>
+        </div>
+      </div>
+      <div class="capa-gov-badge">
+        Governo do Estado do Piauí<br>
+        Primeira Infância
+      </div>
+    </div>
+
+    <div class="capa-body">
+      <div class="capa-eyebrow">
+        <div class="capa-eyebrow-line"></div>
+        <span>Relatório Municipal</span>
+      </div>
+      <h1>
+        Município de
+        <span class="mun-name">[NOME DO MUNICÍPIO]</span>
+      </h1>
+      <p class="capa-subtitle">Análise integrada de indicadores da primeira infância · Saúde · Educação · Assistência Social</p>
+      <div class="capa-meta">
+        <div class="capa-meta-item">
+          <label>Período de Referência</label>
+          <span>[MÊS/ANO]</span>
+        </div>
+        <div class="capa-meta-item">
+          <label>Mesorregião</label>
+          <span>[MESORREGIÃO]</span>
+        </div>
+        <div class="capa-meta-item">
+          <label>Coordenação</label>
+          <span>Isabel Fonteles</span>
+        </div>
+      </div>
+    </div>
+
+    <div class="capa-footer">
+      <div>
+        <!-- Logo horizontal branca inline -->
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 517.13 331.5" style="height:42px;filter:brightness(0) invert(1);opacity:0.45">
+          <path fill="white" d="M297.47,150.36c5.01,0,8.75,1.38,11.23,4.09,2.53,2.71,3.8,6.04,3.8,9.96s-1.32,7.25-3.91,9.9c-2.59,2.59-6.5,3.91-11.74,3.91h-6.56v14.68h-8.52v-42.54h15.71-.01ZM297.12,170.5c4.37,0,6.68-2.76,6.68-6.22s-2.36-6.04-6.22-6.04h-7.31v12.26h6.85Z"/>
+          <path fill="white" d="M316.93,192.9v-31.37h7.77v4.2c1.9-3.4,4.78-5.07,8.63-5.07,1.27,0,2.53.23,3.8.69l-.69,7.77c-1.32-.4-2.59-.63-3.74-.63-4.61,0-7.66,2.99-7.66,9.5v14.91h-8.12.01Z"/>
+          <path fill="white" d="M341.22,156.57c-1.9-1.9-1.9-5.24,0-7.08,1.9-1.9,5.24-1.9,7.14,0,1.9,1.84,1.9,5.18,0,7.08-1.9,1.9-5.24,1.9-7.14,0ZM348.82,192.9h-8.12v-31.37h8.12v31.37Z"/>
+          <path fill="white" d="M402.58,164.17c2.42,2.36,3.63,5.58,3.63,9.78v18.94h-8.12v-17.44c0-4.78-2.53-7.31-6.27-7.31-4.09,0-6.91,2.94-6.91,7.54v17.21h-8.12v-17.38c0-4.66-2.47-7.37-6.33-7.37s-6.85,2.94-6.85,7.6v17.15h-8.12v-31.37h7.94v4.49c1.78-3.28,5.47-5.41,9.56-5.35,3.91,0,7.54,1.9,9.21,5.53,2.3-3.45,6.56-5.53,11.22-5.53,3.74,0,6.79,1.15,9.15,3.51h0Z"/>
+          <path fill="white" d="M442.76,180.06h-23.54c1.15,4.43,4.2,6.68,9.15,6.68,3.4,0,7.43-1.32,10.13-3.17l3.22,5.7c-3.97,2.88-8.52,4.32-13.7,4.32-5.53,0-9.73-1.61-12.66-4.78-2.94-3.17-4.38-7.08-4.38-11.63,0-4.78,1.5-8.69,4.55-11.8s6.97-4.66,11.8-4.66c4.55,0,8.35,1.44,11.28,4.26,2.94,2.82,4.43,6.62,4.43,11.51,0,1.09-.11,2.3-.29,3.57h.01ZM419.22,174.02h15.95c-.75-4.09-3.68-6.56-7.83-6.56s-7.14,2.48-8.12,6.56h0Z"/>
+          <path fill="white" d="M448.69,156.57c-1.9-1.9-1.9-5.24,0-7.08,1.9-1.9,5.24-1.9,7.14,0,1.9,1.84,1.9,5.18,0,7.08-1.9,1.9-5.24,1.9-7.14,0ZM456.29,192.9h-8.12v-31.37h8.12v31.37Z"/>
+          <path fill="white" d="M462.97,192.9v-31.37h7.77v4.2c1.9-3.4,4.78-5.07,8.63-5.07,1.27,0,2.53.23,3.8.69l-.69,7.77c-1.32-.4-2.59-.63-3.74-.63-4.61,0-7.66,2.99-7.66,9.5v14.91h-8.12.01Z"/>
+          <path fill="white" d="M509.42,161.52h7.71v31.37h-7.71v-3.63c-2.71,2.94-6.04,4.38-10.02,4.38-4.49,0-8.23-1.55-11.17-4.72s-4.38-7.14-4.38-11.86,1.5-8.64,4.43-11.69c2.94-3.11,6.68-4.66,11.11-4.66,3.91,0,7.25,1.5,10.02,4.55v-3.74h.01ZM507.01,170.79c-1.67-1.78-3.74-2.65-6.27-2.65s-4.66.86-6.33,2.65c-1.61,1.78-2.42,3.91-2.42,6.39s.81,4.66,2.47,6.45c1.67,1.78,3.74,2.65,6.27,2.65s4.61-.86,6.27-2.65c1.67-1.78,2.53-3.91,2.53-6.45s-.86-4.61-2.53-6.39h.01Z"/>
+          <path fill="white" d="M281.75,214.87h8.58v42.54h-8.58v-42.54Z"/>
+          <path fill="white" d="M297.93,257.41v-31.37h7.94v4.38c1.67-3.05,5.41-5.24,9.84-5.24,3.4,0,6.33,1.15,8.69,3.4,2.36,2.24,3.57,5.47,3.57,9.67v19.17h-8.12v-16.98c0-5.01-2.65-7.77-6.62-7.77-4.32,0-7.19,3.28-7.19,7.94v16.81h-8.12,0Z"/>
+          <path fill="white" d="M344.73,224.94v1.09h9.73v6.79h-9.73v24.58h-8.12v-24.58h-4.84v-6.79h4.84v-1.27c0-4.03,1.15-7.14,3.51-9.27,2.36-2.13,5.47-3.22,9.21-3.22,3.05,0,6.04.75,8.92,2.3l-2.65,6.22c-1.96-.86-3.63-1.32-5.07-1.32-3.74,0-5.81,1.96-5.81,5.47h0Z"/>
+          <path fill="white" d="M381.05,226.04h7.71v31.37h-7.71v-3.63c-2.71,2.94-6.04,4.38-10.02,4.38-4.49,0-8.23-1.55-11.17-4.72-2.94-3.17-4.38-7.14-4.38-11.86s1.5-8.64,4.43-11.69c2.94-3.11,6.68-4.66,11.11-4.66,3.91,0,7.25,1.5,10.02,4.55v-3.74h.01ZM378.64,235.3c-1.67-1.78-3.74-2.65-6.27-2.65s-4.66.86-6.33,2.65c-1.61,1.78-2.42,3.91-2.42,6.39s.81,4.66,2.47,6.45c1.67,1.78,3.74,2.65,6.27,2.65s4.61-.86,6.27-2.65c1.67-1.78,2.53-3.91,2.53-6.45s-.86-4.61-2.53-6.39h.01Z"/>
+          <path fill="white" d="M395.62,257.41v-31.37h7.94v4.38c1.67-3.05,5.41-5.24,9.84-5.24,3.4,0,6.33,1.15,8.69,3.4,2.36,2.24,3.57,5.47,3.57,9.67v19.17h-8.12v-16.98c0-5.01-2.65-7.77-6.62-7.77-4.32,0-7.19,3.28-7.19,7.94v16.81h-8.12,0Z"/>
+          <path fill="white" d="M435.05,253.49c-3.11-3.05-4.66-7.02-4.66-11.8s1.55-8.75,4.72-11.8c3.17-3.11,7.19-4.66,12.15-4.66,6.39,0,12.03,3.17,14.62,8.75l-6.5,3.57c-1.9-3.17-4.61-4.78-8-4.78-2.59,0-4.72.86-6.39,2.59-1.67,1.67-2.53,3.8-2.53,6.33s.81,4.72,2.47,6.45c1.67,1.67,3.8,2.53,6.27,2.53,3.28,0,6.62-1.96,8-4.72l6.56,3.86c-2.71,5.06-8.29,8.29-14.74,8.29-4.89,0-8.87-1.55-11.97-4.61h0Z"/>
+          <path fill="white" d="M466.83,221.09c-1.9-1.9-1.9-5.24,0-7.08,1.9-1.9,5.24-1.9,7.14,0,1.9,1.84,1.9,5.18,0,7.08-1.9,1.9-5.24,1.9-7.14,0ZM474.43,257.41h-8.12v-31.37h8.12v31.37Z"/>
+          <path fill="white" d="M504.99,226.04h7.71v31.37h-7.71v-3.63c-2.71,2.94-6.04,4.38-10.02,4.38-4.49,0-8.23-1.55-11.17-4.72-2.94-3.17-4.38-7.14-4.38-11.86s1.5-8.64,4.43-11.69c2.94-3.11,6.68-4.66,11.11-4.66,3.91,0,7.25,1.5,10.02,4.55v-3.74h.01ZM502.57,235.3c-1.67-1.78-3.74-2.65-6.27-2.65s-4.66.86-6.33,2.65c-1.61,1.78-2.42,3.91-2.42,6.39s.81,4.66,2.47,6.45c1.67,1.78,3.74,2.65,6.27,2.65s4.61-.86,6.27-2.65c1.67-1.78,2.53-3.91,2.53-6.45s-.86-4.61-2.53-6.39h.01Z"/>
+          <!-- parte verde (PLAUÍ) -->
+          <path fill="white" d="M282.14,87.1h15.68c4.98,0,8.71,1.36,11.2,4.08,2.53,2.68,3.79,6,3.79,9.94s-1.3,7.2-3.91,9.88c-2.6,2.61-6.51,3.91-11.72,3.91h-6.55v14.65h-8.5v-42.46h0ZM290.65,107.21h6.84c2.11,0,3.74-.58,4.91-1.75s1.75-2.65,1.75-4.45-.57-3.16-1.69-4.31c-1.13-1.15-2.63-1.72-4.51-1.72h-7.3v12.24h0Z"/>
+          <path fill="white" d="M318.86,129.56v-42.46h8.56v42.46h-8.56Z"/>
+          <path fill="white" d="M371.66,129.56h-8.96l-3.16-9.19h-14.82l-3.27,9.19h-8.91l16.2-42.46h6.95l15.97,42.46h0ZM357.12,112.78l-4.94-14.13-5.06,14.13h10Z"/>
+          <path fill="white" d="M375.28,114.04v-26.95h8.56v26.37c0,2.8.71,4.92,2.13,6.38s3.39,2.18,5.92,2.18,4.39-.75,5.8-2.24c1.42-1.49,2.13-3.6,2.13-6.32v-26.37h8.62v26.95c0,5.32-1.57,9.37-4.71,12.12-3.1,2.76-7.05,4.14-11.84,4.14s-8.75-1.38-11.89-4.14c-3.14-2.76-4.71-6.8-4.71-12.12h-.01Z"/>
+          <path fill="white" d="M417.39,129.56v-42.46h8.56v42.46h-8.56Z"/>
+        </svg>
+      </div>
+      <div class="capa-footer-right">
+        <div class="capa-footer-date">Gerado em [DATA]</div>
+        <span class="capa-footer-url">primeirainfancia.pi.gov.br · @piauiprimeirainfancia</span>
+      </div>
+    </div>
+  </div>
+  <div class="brand-strip"></div>
+</div>
+
+
+<!-- ═══════════════════════════════════════════
+     PÁGINA 2 — IDENTIFICAÇÃO DO MUNICÍPIO
+═══════════════════════════════════════════ -->
+<div class="page">
+  <div class="page-topbar">
+    <span class="page-label">Pactos pelas Crianças · Piauí Primeira Infância</span>
+    <span class="page-label">Município de [NOME] · [MÊS/ANO]</span>
+  </div>
+
+  <div class="section-header color-navy">
+    <div class="section-pill">1</div>
+    <div>
+      <h2>Identificação e Pactuação do Município</h2>
+      <p>Dados gerais, adesão ao programa e ações realizadas</p>
+    </div>
+  </div>
+
+  <div class="section-body">
+    <div class="municipio-card">
+      <div class="municipio-card-header">
+        <span>Dados do Município</span>
+      </div>
+      <div class="municipio-grid">
+        <div class="municipio-field"><label>Município</label><span>[NOME]</span></div>
+        <div class="municipio-field"><label>Mesorregião</label><span>[MESORREGIÃO]</span></div>
+        <div class="municipio-field"><label>Microrregião</label><span>[MICRORREGIÃO]</span></div>
+        <div class="municipio-field"><label>População Estimada</label><span>[N] habitantes</span></div>
+        <div class="municipio-field"><label>Pop. 0–6 anos (est.)</label><span>[N] crianças</span></div>
+        <div class="municipio-field"><label>Data de Adesão ao PPI</label><span>[DATA]</span></div>
+        <div class="municipio-field full"><label>Gestor(a) Municipal Responsável</label><span>[NOME DO GESTOR]</span></div>
+      </div>
+    </div>
+
+    <p class="subsection-title">Pactuação e ações do programa</p>
+
+    <div class="pactuacao-strip">
+      <div class="pac-item">
+        <div class="pac-icon">📋</div>
+        <div>
+          <label>Pactuação</label>
+          <span>[STATUS: Ativa]</span>
+        </div>
+      </div>
+      <div class="pac-item">
+        <div class="pac-icon">🏛️</div>
+        <div>
+          <label>Workshops realizados</label>
+          <span>[N] eventos</span>
+        </div>
+      </div>
+      <div class="pac-item">
+        <div class="pac-icon">👥</div>
+        <div>
+          <label>Participantes capacitados</label>
+          <span>[N] profissionais</span>
+        </div>
+      </div>
+      <div class="pac-item">
+        <div class="pac-icon">🎓</div>
+        <div>
+          <label>Treinamentos realizados</label>
+          <span>[N] treinamentos</span>
+        </div>
+      </div>
+    </div>
+
+    <div class="alerta verde" style="margin-top:20px">
+      <div class="alerta-icon">🌟</div>
+      <div>
+        <h4>Comprometimento do Estado do Piauí</h4>
+        <p>O Governo do Estado, por meio do Pactos pelas Crianças e do aplicativo Piauí Primeira Infância, tem apoiado ativamente o município de [NOME] com ferramentas digitais, capacitação de equipes e suporte técnico intersetorial, reafirmando seu pioneirismo no Brasil no cuidado integral à primeira infância alinhado ao padrão Nurturing Care da OMS, Banco Mundial e UNICEF.</p>
+      </div>
+    </div>
+  </div>
+
+  <div class="page-footer">
+    <div class="left">
+      <span>Piauí Primeira Infância · SESAPI · SEDUC · SASC · Etipi</span>
+    </div>
+    <div class="right">primeirainfancia.pi.gov.br</div>
+  </div>
+</div>
+
+
+<!-- ═══════════════════════════════════════════
+     PÁGINA 3 — CRIANÇAS E GESTANTES
+═══════════════════════════════════════════ -->
+<div class="page">
+  <div class="page-topbar">
+    <span class="page-label">Pactos pelas Crianças · Piauí Primeira Infância</span>
+    <span class="page-label">Município de [NOME] · [MÊS/ANO]</span>
+  </div>
+
+  <div class="section-header color-green">
+    <div class="section-pill">2</div>
+    <div>
+      <h2>Crianças Cadastradas no PPI</h2>
+      <p>Por faixa etária, zona de residência e cor/raça</p>
+    </div>
+  </div>
+  <div class="section-body">
+
+    <div class="stat-grid cols-4">
+      <div class="stat-card">
+        <label>Total cadastrado</label>
+        <div class="value">[N]</div>
+        <div class="sub">crianças de 0 a 6 anos</div>
+      </div>
+      <div class="stat-card c-navy">
+        <label>0 a 3 anos</label>
+        <div class="value">[N]</div>
+        <div class="sub">[X]% do total</div>
+      </div>
+      <div class="stat-card c-yellow">
+        <label>4 a 5 anos</label>
+        <div class="value">[N]</div>
+        <div class="sub">[X]% do total</div>
+      </div>
+      <div class="stat-card c-purple">
+        <label>6 anos</label>
+        <div class="value">[N]</div>
+        <div class="sub">[X]% do total</div>
+      </div>
+    </div>
+
+    <p class="subsection-title">Por zona de residência</p>
+    <div class="bar-chart">
+      <div class="bar-row">
+        <div class="bar-label">Zona Urbana</div>
+        <div class="bar-track"><div class="bar-fill" style="width:[X]%"><span>[X]%</span></div></div>
+        <div class="bar-value">[N]</div>
+      </div>
+      <div class="bar-row">
+        <div class="bar-label">Zona Rural</div>
+        <div class="bar-track"><div class="bar-fill c-navy" style="width:[X]%"><span>[X]%</span></div></div>
+        <div class="bar-value">[N]</div>
+      </div>
+    </div>
+
+    <p class="subsection-title">Por cor/raça</p>
+    <div class="bar-chart">
+      <div class="bar-row">
+        <div class="bar-label">Parda</div>
+        <div class="bar-track"><div class="bar-fill" style="width:[X]%"><span>[X]%</span></div></div>
+        <div class="bar-value">[N]</div>
+      </div>
+      <div class="bar-row">
+        <div class="bar-label">Preta</div>
+        <div class="bar-track"><div class="bar-fill c-navy" style="width:[X]%"><span>[X]%</span></div></div>
+        <div class="bar-value">[N]</div>
+      </div>
+      <div class="bar-row">
+        <div class="bar-label">Branca</div>
+        <div class="bar-track"><div class="bar-fill c-yellow" style="width:[X]%"><span>[X]%</span></div></div>
+        <div class="bar-value">[N]</div>
+      </div>
+      <div class="bar-row">
+        <div class="bar-label">Indígena</div>
+        <div class="bar-track"><div class="bar-fill c-purple" style="width:[X]%"><span>[X]%</span></div></div>
+        <div class="bar-value">[N]</div>
+      </div>
+      <div class="bar-row">
+        <div class="bar-label">Sem informação</div>
+        <div class="bar-track"><div class="bar-fill c-pink" style="width:[X]%"><span>[X]%</span></div></div>
+        <div class="bar-value">[N]</div>
+      </div>
+    </div>
+  </div>
+
+  <div class="section-header color-purple">
+    <div class="section-pill">3</div>
+    <div>
+      <h2>Gestantes Cadastradas na Plataforma</h2>
+      <p>Dados gerais, adolescentes, estratificação de risco e meses prováveis de parto</p>
+    </div>
+  </div>
+  <div class="section-body">
+    <div class="stat-grid cols-3">
+      <div class="stat-card">
+        <label>Total de gestantes</label>
+        <div class="value">[N]</div>
+      </div>
+      <div class="stat-card c-pink">
+        <label>Gestantes adolescentes</label>
+        <div class="value">[N]</div>
+        <div class="sub">[X]% do total · até 19 anos</div>
+      </div>
+      <div class="stat-card c-yellow">
+        <label>Alto risco identificado</label>
+        <div class="value">[N]</div>
+        <div class="sub">Estratificação exclusiva do PPI</div>
+      </div>
+    </div>
+
+    <div class="alerta amarelo">
+      <div class="alerta-icon">⚠️</div>
+      <div>
+        <h4>Estratificação de risco — funcionalidade exclusiva do PPI</h4>
+        <p>A estratificação de risco gestacional é uma funcionalidade nova e exclusiva da plataforma PPI, não disponível no sistema PEC. Esse diferencial permite ao município identificar proativamente gestantes que necessitam de atenção reforçada, antecipando complicações e garantindo um pré-natal mais seguro e eficaz.</p>
+      </div>
+    </div>
+
+    <p class="subsection-title">Meses prováveis de parto</p>
+    <div class="table-wrap">
+      <table>
+        <thead><tr><th>Mês</th><th>Nº de gestantes</th><th>% do total</th><th>Relevância</th></tr></thead>
+        <tbody>
+          <tr><td>[Mês 1]</td><td class="num">[N]</td><td>[X]%</td><td><span class="badge badge-green">Planejamento prioritário</span></td></tr>
+          <tr><td>[Mês 2]</td><td class="num">[N]</td><td>[X]%</td><td><span class="badge badge-yellow">Atenção moderada</span></td></tr>
+          <tr><td>[Mês 3]</td><td class="num">[N]</td><td>[X]%</td><td><span class="badge badge-gray">Regular</span></td></tr>
+        </tbody>
+      </table>
+    </div>
+    <div class="note">💡 O mês provável de parto é fundamental para organizar a rede de saúde: garantia de leitos, escalas de equipes obstétricas, continuidade do cuidado pós-natal e provisão de insumos. O planejamento prévio reduz riscos de mortalidade materna e neonatal.</div>
+  </div>
+
+  <div class="page-footer">
+    <div class="left"><span>Piauí Primeira Infância · SESAPI · SEDUC · SASC · Etipi</span></div>
+    <div class="right">primeirainfancia.pi.gov.br</div>
+  </div>
+</div>
+
+
+<!-- ═══════════════════════════════════════════
+     PÁGINA 4 — MORTALIDADE
+═══════════════════════════════════════════ -->
+<div class="page">
+  <div class="page-topbar">
+    <span class="page-label">Pactos pelas Crianças · Piauí Primeira Infância</span>
+    <span class="page-label">Município de [NOME] · [MÊS/ANO]</span>
+  </div>
+
+  <div class="section-header color-yellow">
+    <div class="section-pill">4</div>
+    <div>
+      <h2>Mortalidade Materna</h2>
+      <p>Comparativo Brasil × Piauí × Município · Óbitos totais e taxa por 100 mil NV</p>
+    </div>
+  </div>
+  <div class="section-body">
+    <div class="comparativo">
+      <div class="comp-card brasil">
+        <div class="local">🇧🇷 Brasil</div>
+        <div class="taxa">[X,X]</div>
+        <div class="unidade">óbitos / 100 mil NV</div>
+      </div>
+      <div class="comp-card piaui">
+        <div class="local">📍 Piauí</div>
+        <div class="taxa">[X,X]</div>
+        <div class="unidade">óbitos / 100 mil NV</div>
+      </div>
+      <div class="comp-card mun">
+        <div class="local">🏙️ [Município]</div>
+        <div class="taxa">[X,X]</div>
+        <div class="unidade">óbitos / 100 mil NV</div>
+      </div>
+    </div>
+    <div class="stat-grid cols-2">
+      <div class="stat-card c-orange">
+        <label>Óbitos maternos totais</label>
+        <div class="value">[N]</div>
+        <div class="sub">No período de referência</div>
+      </div>
+      <div class="stat-card">
+        <label>Tendência histórica</label>
+        <div class="value">[↑↓→]</div>
+        <span class="trend neutral">[Crescente / Decrescente / Estável]</span>
+      </div>
+    </div>
+    <div class="fontes-box">
+      <h4>Fonte dos dados</h4>
+      <ul><li><strong>Mortalidade materna</strong> Sistema de Informação sobre Mortalidade — SIM (DATASUS / Ministério da Saúde)</li></ul>
+    </div>
+  </div>
+
+  <div class="section-header color-yellow">
+    <div class="section-pill">5</div>
+    <div>
+      <h2>Mortalidade Infantil</h2>
+      <p>Comparativo Brasil × Piauí × Município · Óbitos por grupos etários e causas evitáveis</p>
+    </div>
+  </div>
+  <div class="section-body">
+    <div class="comparativo">
+      <div class="comp-card brasil">
+        <div class="local">🇧🇷 Brasil</div>
+        <div class="taxa">[X,X]</div>
+        <div class="unidade">óbitos / 1.000 NV</div>
+      </div>
+      <div class="comp-card piaui">
+        <div class="local">📍 Piauí</div>
+        <div class="taxa">[X,X]</div>
+        <div class="unidade">óbitos / 1.000 NV</div>
+      </div>
+      <div class="comp-card mun">
+        <div class="local">🏙️ [Município]</div>
+        <div class="taxa">[X,X]</div>
+        <div class="unidade">óbitos / 1.000 NV</div>
+      </div>
+    </div>
+
+    <p class="subsection-title">Óbitos por grupo etário e causas evitáveis</p>
+    <div class="table-wrap">
+      <table>
+        <thead><tr><th>Grupo etário</th><th>Óbitos totais</th><th>Causas evitáveis</th><th>% evitáveis</th></tr></thead>
+        <tbody>
+          <tr><td>Neonatal precoce (0–6 dias)</td><td class="num">[N]</td><td class="num">[N]</td><td>[X]%</td></tr>
+          <tr><td>Neonatal tardio (7–27 dias)</td><td class="num">[N]</td><td class="num">[N]</td><td>[X]%</td></tr>
+          <tr><td>Pós-neonatal (28 dias – 1 ano)</td><td class="num">[N]</td><td class="num">[N]</td><td>[X]%</td></tr>
+          <tr><td>1 a 4 anos</td><td class="num">[N]</td><td class="num">[N]</td><td>[X]%</td></tr>
+        </tbody>
+      </table>
+    </div>
+    <div class="fontes-box">
+      <h4>Fonte dos dados</h4>
+      <ul><li><strong>Mortalidade infantil</strong> Sistema de Informação sobre Mortalidade — SIM (DATASUS / Ministério da Saúde)</li></ul>
+    </div>
+  </div>
+
+  <div class="page-footer">
+    <div class="left"><span>Piauí Primeira Infância · SESAPI · SEDUC · SASC · Etipi</span></div>
+    <div class="right">primeirainfancia.pi.gov.br</div>
+  </div>
+</div>
+
+
+<!-- ═══════════════════════════════════════════
+     PÁGINA 5 — ESTADO NUTRICIONAL
+═══════════════════════════════════════════ -->
+<div class="page">
+  <div class="page-topbar">
+    <span class="page-label">Pactos pelas Crianças · Piauí Primeira Infância</span>
+    <span class="page-label">Município de [NOME] · [MÊS/ANO]</span>
+  </div>
+
+  <div class="section-header color-purple">
+    <div class="section-pill">6</div>
+    <div>
+      <h2>Estado Nutricional das Crianças</h2>
+      <p>Peso · Estatura · IMC · Perímetro Cefálico · Perímetro Braquial</p>
+    </div>
+  </div>
+  <div class="section-body">
+
+    <p class="subsection-title">Peso (valores absolutos e %)</p>
+    <div class="table-wrap">
+      <table>
+        <thead><tr><th>Classificação</th><th>Nº de crianças</th><th>Percentual</th></tr></thead>
+        <tbody>
+          <tr><td><span class="badge badge-red">Muito Baixo Peso</span></td><td class="num">[N]</td><td>[X]%</td></tr>
+          <tr><td><span class="badge badge-yellow">Baixo Peso</span></td><td class="num">[N]</td><td>[X]%</td></tr>
+          <tr><td><span class="badge badge-green">Peso Normal</span></td><td class="num">[N]</td><td>[X]%</td></tr>
+          <tr><td><span class="badge badge-yellow">Peso Elevado</span></td><td class="num">[N]</td><td>[X]%</td></tr>
+          <tr><td><span class="badge badge-gray">Sem dados registrados</span></td><td class="num">[N]</td><td>[X]%</td></tr>
+        </tbody>
+      </table>
+    </div>
+    <div class="note">ℹ️ Crianças classificadas como "Sem dados" estão cadastradas no PPI, mas ainda não possuem nenhuma medida registrada. Isso pode ocorrer porque o lançamento é possível tanto no PPI quanto no PEC — porém o PEC pode não retornar os dados com o mesmo nível de padronização e detalhamento da plataforma PPI.</div>
+
+    <div class="stat-grid cols-3" style="margin-top:18px">
+      <div class="stat-card c-purple">
+        <label>Estatura</label>
+        <div class="value">[N]</div>
+        <div class="sub">[X]% com dados registrados</div>
+      </div>
+      <div class="stat-card c-purple">
+        <label>IMC registrado</label>
+        <div class="value">[N]</div>
+        <div class="sub">[X]% do total cadastrado</div>
+      </div>
+      <div class="stat-card c-purple">
+        <label>Perímetro Cefálico</label>
+        <div class="value">[N]</div>
+        <div class="sub">[X]% com dados registrados</div>
+      </div>
+    </div>
+
+    <div class="alerta amarelo">
+      <div class="alerta-icon">📏</div>
+      <div>
+        <h4>Atenção ao Perímetro Cefálico</h4>
+        <p>Discrepâncias nos dados de perímetro cefálico podem refletir diferenças de preenchimento entre o PPI e o PEC. Reforçamos a importância do registro correto e padronizado diretamente no PPI, para garantir a qualidade e confiabilidade dos dados para análise clínica e de políticas públicas.</p>
+      </div>
+    </div>
+
+    <div style="background: var(--orange-bg); border: 1.5px solid #f5c08a; border-left: 4px solid var(--orange); border-radius: 10px; padding: 16px 18px; margin-top:12px; display:flex; gap:14px; align-items:flex-start;">
+      <div style="font-size:20px; flex-shrink:0">📊</div>
+      <div>
+        <div style="font-size:12.5px; font-weight:700; color:var(--orange); margin-bottom:4px;">Perímetro Braquial — [N] registros</div>
+        <div style="font-size:11.5px; color:var(--gray-text); line-height:1.55;">⚠️ O PEC <strong>não possui este campo</strong>. O PPI é o único sistema capaz de capturar o perímetro braquial, dado essencial para avaliação nutricional e identificação precoce de desnutrição aguda. Reforça-se o preenchimento obrigatório pelas equipes de saúde diretamente no PPI.</div>
+      </div>
+    </div>
+
+  </div>
+
+  <div class="page-footer">
+    <div class="left"><span>Piauí Primeira Infância · SESAPI · SEDUC · SASC · Etipi</span></div>
+    <div class="right">primeirainfancia.pi.gov.br</div>
+  </div>
+</div>
+
+
+<!-- ═══════════════════════════════════════════
+     PÁGINA 6 — EDUCAÇÃO E VACINAÇÃO
+═══════════════════════════════════════════ -->
+<div class="page">
+  <div class="page-topbar">
+    <span class="page-label">Pactos pelas Crianças · Piauí Primeira Infância</span>
+    <span class="page-label">Município de [NOME] · [MÊS/ANO]</span>
+  </div>
+
+  <div class="section-header color-green">
+    <div class="section-pill">7</div>
+    <div>
+      <h2>Educação e Matrícula Escolar</h2>
+      <p>Crianças de 0 a 6 anos · Rede pública apenas</p>
+    </div>
+  </div>
+  <div class="section-body">
+    <div class="alerta amarelo">
+      <div class="alerta-icon">🏫</div>
+      <div>
+        <h4>Limitação dos dados de matrícula</h4>
+        <p>A plataforma PPI integra apenas dados de matrícula da rede pública de ensino. Crianças matriculadas em instituições privadas não são contabilizadas, o que pode subestimar as taxas reais de cobertura educacional no município.</p>
+      </div>
+    </div>
+
+    <div class="stat-grid cols-2" style="margin-top:14px">
+      <div class="stat-card">
+        <label>Crianças matriculadas (rede pública)</label>
+        <div class="value">[N]</div>
+        <div class="sub">[X]% do total · Urbana: [N] · Rural: [N]</div>
+        <span class="trend up">✓ Cobertura</span>
+      </div>
+      <div class="stat-card c-orange">
+        <label>Crianças NÃO matriculadas</label>
+        <div class="value">[N]</div>
+        <div class="sub">[X]% do total · Urbana: [N] · Rural: [N]</div>
+        <span class="trend down">⚠ Atenção</span>
+      </div>
+    </div>
+
+    <p class="subsection-title" style="margin-top:18px">Avaliações pela equipe de educação</p>
+    <div class="table-wrap">
+      <table>
+        <thead><tr><th>Indicador BNCC</th><th>Crianças avaliadas</th><th>Com encaminhamento</th><th>Status</th></tr></thead>
+        <tbody>
+          <tr><td>[Indicador 1]</td><td class="num">[N]</td><td class="num">[N]</td><td><span class="badge badge-green">Regular</span></td></tr>
+          <tr><td>[Indicador 2]</td><td class="num">[N]</td><td class="num">[N]</td><td><span class="badge badge-yellow">Atenção</span></td></tr>
+          <tr><td>[Indicador 3]</td><td class="num">[N]</td><td class="num">[N]</td><td><span class="badge badge-red">Crítico</span></td></tr>
+        </tbody>
+      </table>
+    </div>
+    <div class="note">📚 As avaliações seguem os descritores da Base Nacional Comum Curricular (BNCC), com encaminhamentos recomendados pelos professores responsáveis pelo acompanhamento de cada criança.</div>
+  </div>
+
+  <div class="section-header color-navy">
+    <div class="section-pill">9</div>
+    <div>
+      <h2>Cobertura Vacinal — 2023 a 2026</h2>
+      <p>Crianças de 0 a 6 anos · Calendário básico nacional</p>
+    </div>
+  </div>
+  <div class="section-body">
+    <div class="vacina-grid">
+      <div class="vacina-card">
+        <label>BCG</label>
+        <div class="vacina-progress"><div class="fill" style="width:[X]%"></div></div>
+        <div class="vacina-pct">[X]% <small>cobertura 2026</small></div>
+      </div>
+      <div class="vacina-card">
+        <label>Hepatite B (ao nascer)</label>
+        <div class="vacina-progress"><div class="fill" style="width:[X]%"></div></div>
+        <div class="vacina-pct">[X]% <small>cobertura 2026</small></div>
+      </div>
+      <div class="vacina-card">
+        <label>Pentavalente (DTP-HB-Hib)</label>
+        <div class="vacina-progress"><div class="fill medio" style="width:[X]%"></div></div>
+        <div class="vacina-pct">[X]% <small>cobertura 2026</small></div>
+      </div>
+      <div class="vacina-card">
+        <label>Poliomielite (VIP/VOP)</label>
+        <div class="vacina-progress"><div class="fill baixo" style="width:[X]%"></div></div>
+        <div class="vacina-pct">[X]% <small>cobertura 2026</small></div>
+      </div>
+      <div class="vacina-card">
+        <label>Rotavírus</label>
+        <div class="vacina-progress"><div class="fill" style="width:[X]%"></div></div>
+        <div class="vacina-pct">[X]% <small>cobertura 2026</small></div>
+      </div>
+      <div class="vacina-card">
+        <label>Pneumocócica 10-valente</label>
+        <div class="vacina-progress"><div class="fill medio" style="width:[X]%"></div></div>
+        <div class="vacina-pct">[X]% <small>cobertura 2026</small></div>
+      </div>
+    </div>
+    <div class="note">📊 Gráfico de linha por vacina (evolução 2023–2026) a ser inserido pela IA com base nos dados da RNDS/SI-PNI.<br><strong>Fonte:</strong> Rede Nacional de Dados em Saúde — RNDS / SI-PNI</div>
+  </div>
+
+  <div class="page-footer">
+    <div class="left"><span>Piauí Primeira Infância · SESAPI · SEDUC · SASC · Etipi</span></div>
+    <div class="right">primeirainfancia.pi.gov.br</div>
+  </div>
+</div>
+
+
+<!-- ═══════════════════════════════════════════
+     PÁGINA 7 — DADOS SOCIOECONÔMICOS
+═══════════════════════════════════════════ -->
+<div class="page">
+  <div class="page-topbar">
+    <span class="page-label">Pactos pelas Crianças · Piauí Primeira Infância</span>
+    <span class="page-label">Município de [NOME] · [MÊS/ANO]</span>
+  </div>
+
+  <div class="section-header color-orange">
+    <div class="section-pill">10</div>
+    <div>
+      <h2>Dados Socioeconômicos das Famílias</h2>
+      <p>Estrutura familiar, renda, benefícios sociais e vulnerabilidade</p>
+    </div>
+  </div>
+  <div class="section-body">
+    <div class="stat-grid cols-3">
+      <div class="stat-card">
+        <label>Famílias monoparentais</label>
+        <div class="value">[N]</div>
+        <div class="sub">Urbana: [N] · Rural: [N]</div>
+      </div>
+      <div class="stat-card c-navy">
+        <label>Avaliadas pela Assist. Social</label>
+        <div class="value">[N]</div>
+        <div class="sub">Urbana: [N] · Rural: [N]</div>
+      </div>
+      <div class="stat-card">
+        <label>Com acesso ao Bolsa Família</label>
+        <div class="value">[N]</div>
+        <div class="sub">Urbana: [N] · Rural: [N]</div>
+      </div>
+    </div>
+
+    <p class="subsection-title">Famílias por faixa de renda per capita</p>
+    <div class="bar-chart">
+      <div class="bar-row">
+        <div class="bar-label">Até R$ 218</div>
+        <div class="bar-track"><div class="bar-fill c-orange" style="width:[X]%"><span>[X]%</span></div></div>
+        <div class="bar-value">[N]</div>
+      </div>
+      <div class="bar-row">
+        <div class="bar-label">R$ 218 – R$ 660</div>
+        <div class="bar-track"><div class="bar-fill c-yellow" style="width:[X]%"><span>[X]%</span></div></div>
+        <div class="bar-value">[N]</div>
+      </div>
+      <div class="bar-row">
+        <div class="bar-label">R$ 660 – R$ 1.320</div>
+        <div class="bar-track"><div class="bar-fill c-navy" style="width:[X]%"><span>[X]%</span></div></div>
+        <div class="bar-value">[N]</div>
+      </div>
+      <div class="bar-row">
+        <div class="bar-label">Acima de R$ 1.320</div>
+        <div class="bar-track"><div class="bar-fill" style="width:[X]%"><span>[X]%</span></div></div>
+        <div class="bar-value">[N]</div>
+      </div>
+    </div>
+
+    <div class="alerta-critico">
+      <div class="alerta-critico-header">
+        <div class="icon">🚨</div>
+        <div>
+          <h3>ALERTA: Insegurança Alimentar e Familiar</h3>
+          <p class="sub">Indicador de alta prioridade para política pública</p>
+        </div>
+      </div>
+      <div class="alerta-critico-grid">
+        <div class="alerta-num-box">
+          <div class="big">[N]</div>
+          <div class="lbl">Famílias em insegurança<br>alimentar grave</div>
+        </div>
+        <div class="alerta-num-box">
+          <div class="big">[N]</div>
+          <div class="lbl">Zona Rural<br>em situação crítica</div>
+        </div>
+        <div class="alerta-num-box">
+          <div class="big">[X]%</div>
+          <div class="lbl">Do total de famílias<br>cadastradas</div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div class="page-footer">
+    <div class="left"><span>Piauí Primeira Infância · SESAPI · SEDUC · SASC · Etipi</span></div>
+    <div class="right">primeirainfancia.pi.gov.br</div>
+  </div>
+</div>
+
+
+<!-- ═══════════════════════════════════════════
+     PÁGINA 8 — INSIGHTS E CARTA AO MUNICÍPIO
+═══════════════════════════════════════════ -->
+<div class="page">
+  <div class="page-topbar">
+    <span class="page-label">Pactos pelas Crianças · Piauí Primeira Infância</span>
+    <span class="page-label">Município de [NOME] · [MÊS/ANO]</span>
+  </div>
+
+  <div class="section-header color-navy">
+    <div class="section-pill">13</div>
+    <div>
+      <h2>Orientações e Insights para a 1ª Dama</h2>
+      <p>Recomendações estratégicas geradas com base nos dados do município</p>
+    </div>
+  </div>
+  <div class="section-body">
+    <div class="insight-card">
+      <div class="insight-num">1</div>
+      <div>
+        <h4>Busca ativa para vacinação</h4>
+        <p>Articular com os Agentes Comunitários de Saúde (ACS) a realização de busca ativa das crianças com esquema vacinal incompleto, priorizando zonas rurais com menor cobertura. A geolocalização integrada ao PPI permite identificar os endereços dessas famílias com precisão.</p>
+      </div>
+    </div>
+    <div class="insight-card">
+      <div class="insight-num">2</div>
+      <div>
+        <h4>[Insight 2 — a ser preenchido pela IA]</h4>
+        <p>[Recomendação gerada com base nos dados do relatório, ex: triagem nutricional, matrícula escolar, gestantes adolescentes, etc.]</p>
+      </div>
+    </div>
+    <div class="insight-card">
+      <div class="insight-num">3</div>
+      <div>
+        <h4>[Insight 3 — a ser preenchido pela IA]</h4>
+        <p>[Recomendação complementar com foco em políticas públicas e articulação intersetorial]</p>
+      </div>
+    </div>
+  </div>
+
+  <div class="section-header color-green">
+    <div class="section-pill">14</div>
+    <div>
+      <h2>Carta do Pactos ao Município</h2>
+      <p>Recomendações e reconhecimento para gestores locais</p>
+    </div>
+  </div>
+  <div class="section-body">
+    <div class="carta">
+      <div class="carta-accent"></div>
+      <h3>Carta de Recomendações — Município de [NOME]</h3>
+      <p class="sub-carta">Do Pactos pelas Crianças · Governo do Estado do Piauí</p>
+      <ul class="carta-lista">
+        <li>[Reconhecimento dos avanços identificados nos dados do município]</li>
+        <li>[Ponto de atenção prioritário 1 com recomendação concreta para saúde]</li>
+        <li>[Ponto de atenção prioritário 2 com recomendação concreta para educação]</li>
+        <li>[Ponto de atenção prioritário 3 com recomendação concreta para assistência social]</li>
+        <li>Incentivamos o preenchimento regular e correto do PPI por todas as equipes de saúde, educação e assistência social, reforçando o compromisso com a qualidade dos dados que fundamentam as decisões.</li>
+        <li>O Estado do Piauí reafirma seu apoio ao município por meio do Pactos pelas Crianças e convida gestores a participarem dos próximos eventos de capacitação e alinhamento estratégico.</li>
+      </ul>
+      <div class="carta-assinatura">
+        <div class="avatar">IF</div>
+        <div>
+          <strong>Isabel Fonteles</strong>
+          <span>Primeira-Dama do Estado do Piauí · Coordenadora do Pactos pelas Crianças</span>
+        </div>
+      </div>
+    </div>
+
+    <div class="fontes-box">
+      <h4>Fontes Consolidadas do Relatório</h4>
+      <ul>
+        <li><strong>Cadastros de crianças e gestantes</strong> Plataforma PPI — Piauí Primeira Infância</li>
+        <li><strong>Mortalidade materna e infantil</strong> Sistema de Informação sobre Mortalidade — SIM (DATASUS / MS)</li>
+        <li><strong>Cobertura vacinal</strong> Rede Nacional de Dados em Saúde — RNDS / SI-PNI</li>
+        <li><strong>Matrícula escolar (rede pública)</strong> Plataforma PPI / SEDUC</li>
+        <li><strong>Dados socioeconômicos</strong> CadÚnico / MDS / IBGE</li>
+        <li><strong>Avaliações PPAIC e educacionais</strong> Plataforma PPI / SEDUC</li>
+      </ul>
+    </div>
+  </div>
+
+  <div class="brand-strip"></div>
+  <div class="page-footer">
+    <div class="left"><span>Pactos pelas Crianças · Piauí Primeira Infância · primeirainfancia.pi.gov.br</span></div>
+    <div class="right">@piauiprimeirainfancia</div>
+  </div>
+</div>
+
+</body>
+</html>
