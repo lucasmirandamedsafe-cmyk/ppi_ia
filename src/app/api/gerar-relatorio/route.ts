@@ -200,9 +200,11 @@ export async function GET(req: Request) {
     const zonaMat: AnyObj[] = edu.matriculaZona ?? []
     const urb = zonaMat.find(z => z.key === 'urbana') ?? {}
     const rur = zonaMat.find(z => z.key === 'rural') ?? {}
-    const bncc = num(edu.encamIntersetorial) || num(edu.pctEncamIntersetorial)
-      ? [{ indicador: 'Avaliações BNCC com encaminhamento intersetorial', avaliadas: num(edu.encamIntersetorial), encam: num(edu.encamIntersetorial), status: 'yellow' as const, statusLabel: 'Atenção' }]
-      : []
+    const bncc = num(edu.bnccTotal) > 0 ? {
+      avaliadas:  num(edu.bnccTotal),
+      encamSaude: num(edu.encamSaude),  pctSaude:  num(edu.pctEncamSaude),
+      encamAssist: num(edu.encamAssist), pctAssist: num(edu.pctEncamAssist),
+    } : null
 
     /* ── Vacinas ──────────────────────────────────────────────────────────── */
     const vacMap: Record<string, number> = {}

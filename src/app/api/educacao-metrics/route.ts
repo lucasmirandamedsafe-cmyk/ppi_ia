@@ -123,56 +123,93 @@ const sqlMatriculaBreakdown = (loc: LocationFilter) => `
   GROUP BY zona, cor, etapa
 `
 
-/* ── Encaminhamento Intersetorial (BNCC) ─────────────────────────────────────
- *   Com filtro: junta aa.usuario_id → usuario → bairro → cidade. */
-const encamJoin = (loc: LocationFilter) => hasFilter(loc)
-  ? `JOIN usuario u ON u.id = aa.usuario_id
-       JOIN end_bairro b ON b.id = u.end_bairro_id`
-  : ''
+/* ── BNCC: avaliados + encaminhamentos saúde + encaminhamentos assistência ───
+ *
+ * Espelha exatamente as medidas do modelo semântico Power BI:
+ *   ALUNOS_BNCC            → DISTINCTCOUNT(analise_aplicacao.usuario_id)
+ *                             WHERE analise.titulo LIKE '%BNCC%'
+ *   ALUNOS_BNCC_AVALIACAO  → BNCC WHERE resposta LIKE 'Avaliação%'
+ *                             (exceto 'Reavaliação em 3 meses' e 'Avaliação dentro do esperado...')
+ *   ALUNOS_BNCC_ACOMPANHAMENTO → BNCC WHERE resposta LIKE 'Acompanhamento%'
+ *                             (exceto 'Manter acompanhamento...' e 'Reforçar acompanhamento...')
+ */
+/* Join obrigatório a usuário + bairro — sempre presente, pois é necessário para
+ * aplicar o filtro de criança 0-6 anos (mesma base _USUARIOS_0_6 do BI). */
+const BNCC_USER_JOIN = `
+  JOIN usuario u ON u.id = aa.usuario_id
+  JOIN end_bairro b ON b.id = u.end_bairro_id`
+
+/* Critério de criança 0-6 idêntico a sqlTotal/sqlMatriculados (perfil 5/9, exclui
+ * cidade Treinamento 283, nome e nascimento preenchidos, idade < 7). */
+const bnccChildWhere = (loc: LocationFilter) => `
+        AND u.excluido = 0
+        AND u.perfil_id IN (5, 9)
+        AND b.end_cidade_id <> 283
+        ${cityFilter(loc, 'b.end_cidade_id')}
+        AND u.nome IS NOT NULL AND u.nome <> ''
+        AND u.data_nascimento IS NOT NULL
+        AND TIMESTAMPDIFF(YEAR, u.data_nascimento, CURDATE()) < 7`
+
 const sqlEncam = (loc: LocationFilter) => `
   SELECT
     (
       SELECT COUNT(DISTINCT aa.usuario_id)
       FROM analise_aplicacao aa
       JOIN analise a ON a.id = aa.analise_id AND a.titulo LIKE '%BNCC%'
-      JOIN ana_resposta_ana ara ON ara.analise_aplicacao_id = aa.id
-      JOIN ana_resposta ar ON ar.id = ara.ana_resposta_id AND ar.excluido = 0
-      ${encamJoin(loc)}
-      WHERE aa.excluido = 0 AND aa.usuario_id IS NOT NULL
-        ${cityFilter(loc, 'b.end_cidade_id')}
-        AND ar.resposta IN (
-          'Acompanhamento com psicopedagogo(a)',
-          'Acompanhamento com psicólogo(a)',
-          'Acompanhamento com assistencia social',
-          'Avaliação com Neuropediatra',
-          'Avaliação com Fonoaudiólogo(a)',
-          'Avaliação com Médico na UBS'
-        )
-    ) AS encam,
+      ${BNCC_USER_JOIN}
+      WHERE aa.excluido = 0
+        AND aa.usuario_id IS NOT NULL
+        AND aa.escola_turma_has_aluno_id IS NOT NULL
+        ${bnccChildWhere(loc)}
+    ) AS bncc_total,
     (
       SELECT COUNT(DISTINCT aa.usuario_id)
       FROM analise_aplicacao aa
       JOIN analise a ON a.id = aa.analise_id AND a.titulo LIKE '%BNCC%'
-      ${encamJoin(loc)}
-      WHERE aa.excluido = 0 AND aa.usuario_id IS NOT NULL
-        ${cityFilter(loc, 'b.end_cidade_id')}
-    ) AS bncc_total
+      JOIN ana_resposta_ana ara ON ara.analise_aplicacao_id = aa.id
+      JOIN ana_resposta ar ON ar.id = ara.ana_resposta_id AND ar.excluido = 0
+      ${BNCC_USER_JOIN}
+      WHERE aa.excluido = 0
+        AND aa.usuario_id IS NOT NULL
+        AND aa.escola_turma_has_aluno_id IS NOT NULL
+        ${bnccChildWhere(loc)}
+        AND ar.resposta LIKE 'Avaliação%'
+        AND ar.resposta NOT IN (
+          'Reavaliação em 3 meses',
+          'Avaliação dentro do esperado para a idade, manter acompanhamento da rotina escolar'
+        )
+    ) AS encam_saude,
+    (
+      SELECT COUNT(DISTINCT aa.usuario_id)
+      FROM analise_aplicacao aa
+      JOIN analise a ON a.id = aa.analise_id AND a.titulo LIKE '%BNCC%'
+      JOIN ana_resposta_ana ara ON ara.analise_aplicacao_id = aa.id
+      JOIN ana_resposta ar ON ar.id = ara.ana_resposta_id AND ar.excluido = 0
+      ${BNCC_USER_JOIN}
+      WHERE aa.excluido = 0
+        AND aa.usuario_id IS NOT NULL
+        AND aa.escola_turma_has_aluno_id IS NOT NULL
+        ${bnccChildWhere(loc)}
+        AND ar.resposta LIKE 'Acompanhamento%'
+        AND ar.resposta NOT IN (
+          'Manter acompanhamento na rotina escolar',
+          'Reforçar acompanhamento familiar nas tarefas de casa'
+        )
+    ) AS encam_assist
 `
 
 /* ── Encaminhamentos por especialidade ───────────────────────────────────── */
-const sqlEncamEspecialidade = (loc: LocationFilter) => {
-  const join = hasFilter(loc)
-    ? `JOIN usuario u ON u.id = aa.usuario_id JOIN end_bairro b ON b.id = u.end_bairro_id`
-    : ''
-  return `
+const sqlEncamEspecialidade = (loc: LocationFilter) => `
     SELECT ar.resposta AS especialidade, COUNT(DISTINCT aa.usuario_id) AS n
     FROM analise_aplicacao aa
     JOIN analise a ON a.id = aa.analise_id AND a.titulo LIKE '%BNCC%'
     JOIN ana_resposta_ana ara ON ara.analise_aplicacao_id = aa.id
     JOIN ana_resposta ar ON ar.id = ara.ana_resposta_id AND ar.excluido = 0
-    ${join}
-    WHERE aa.excluido = 0 AND aa.usuario_id IS NOT NULL
-      ${cityFilter(loc, 'b.end_cidade_id')}
+    ${BNCC_USER_JOIN}
+    WHERE aa.excluido = 0
+      AND aa.usuario_id IS NOT NULL
+      AND aa.escola_turma_has_aluno_id IS NOT NULL
+      ${bnccChildWhere(loc)}
       AND ar.resposta IN (
         'Acompanhamento com psicólogo(a)',
         'Acompanhamento com psicopedagogo(a)',
@@ -184,7 +221,6 @@ const sqlEncamEspecialidade = (loc: LocationFilter) => {
     GROUP BY ar.resposta
     ORDER BY n DESC
   `
-}
 
 export async function GET(req: Request) {
   try {
@@ -193,7 +229,7 @@ export async function GET(req: Request) {
       queryMySQL<{ total: number; creche_total: number; pre_total: number }>(sqlTotal(loc)),
       queryMySQL<{ matriculados: number; creche_mat: number; pre_mat: number }>(sqlMatriculados(loc)),
       queryMySQL<{ presencas: number; total_aulas: number }>(sqlFreq(loc)),
-      queryMySQL<{ encam: number; bncc_total: number }>(sqlEncam(loc)),
+      queryMySQL<{ bncc_total: number; encam_saude: number; encam_assist: number }>(sqlEncam(loc)),
       queryMySQL<{ zona: string; cor: string; etapa: string; sim: number; nao: number; total: number }>(sqlMatriculaBreakdown(loc)),
       queryMySQL<{ especialidade: string; n: number }>(sqlEncamEspecialidade(loc)),
     ])
@@ -210,8 +246,10 @@ export async function GET(req: Request) {
 
     const presencas  = Number(freqRows[0]?.presencas   ?? 0)
     const totalAulas = Number(freqRows[0]?.total_aulas ?? 0)
-    const encam      = Number(encamRows[0]?.encam      ?? 0)
-    const bnccTotal  = Number(encamRows[0]?.bncc_total ?? 0)
+    const bnccTotal   = Number(encamRows[0]?.bncc_total  ?? 0)
+    const encamSaude  = Number(encamRows[0]?.encam_saude ?? 0)
+    const encamAssist = Number(encamRows[0]?.encam_assist ?? 0)
+    const encam       = encamSaude + encamAssist
 
     const pct = (n: number, d: number) => d > 0 ? Math.round((n / d) * 10000) / 100 : 0
 
@@ -262,8 +300,11 @@ export async function GET(req: Request) {
       pctCreche:       pct(crecheMat, crescTotal),
       preEscola:       preMat,
       pctPreEscola:    pct(preMat, preTotal),
+      bnccTotal,
       encamIntersetorial:    encam,
       pctEncamIntersetorial: pct(encam, bnccTotal),
+      encamSaude,   pctEncamSaude:   pct(encamSaude,  bnccTotal),
+      encamAssist,  pctEncamAssist:  pct(encamAssist, bnccTotal),
       encamEspecialidade: encamEspRows.map(r => ({
         label: String(r.especialidade),
         n: Number(r.n),

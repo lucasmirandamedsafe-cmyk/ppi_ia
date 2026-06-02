@@ -8,7 +8,11 @@ export interface ReportCorRow { label: string; total: number; pct: number; cls: 
 export interface ReportMesParto { mes: string; n: number; pct: number; badge: 'green' | 'yellow' | 'gray'; relevancia: string }
 export interface ReportInfRow { grupo: string; obitos: number; evitaveis: number; pctEvit: number }
 export interface ReportPesoRow { label: string; n: number; pct: number; badge: string; n12m: number; nMais12m: number }
-export interface ReportBnccRow { indicador: string; avaliadas: number; encam: number; status: 'green' | 'yellow' | 'red'; statusLabel: string }
+export interface ReportBnccRow {
+  avaliadas: number
+  encamSaude: number; pctSaude: number
+  encamAssist: number; pctAssist: number
+}
 export interface ReportEncamEsp { label: string; n: number; pct: number }
 export interface ReportVacina { label: string; pct: number | null }
 export interface ReportVacinaGrupo { titulo: string; items: ReportVacina[] }
@@ -67,7 +71,7 @@ export interface ReportData {
   braquialN: number
   matriculados: number; pctMatriculados: number; matUrbana: number; matRural: number
   naoMatriculados: number; pctNaoMatriculados: number; naoUrbana: number; naoRural: number
-  bncc: ReportBnccRow[]
+  bncc: ReportBnccRow | null
   encamEspecialidade: ReportEncamEsp[]
   vacinaGrupos: ReportVacinaGrupo[]
   vacAno: number | string
@@ -375,6 +379,7 @@ const STYLE = `
     .capa { flex:1 0 auto; min-height:0; }
     .section-body { flex:0 0 auto; }
     .page-footer { margin-top:auto; }
+    .brand-strip + .page-footer { margin-top:0; }
   }
 `
 
@@ -421,7 +426,7 @@ function lineChart(rows: ReportMatPorAno[], color: string, unidade: string): str
 /* ── gráfico de linha SVG genérico (label + value) ───────────────────────── */
 function lineChartLabels(rows: { label: string; value: number }[], color: string, unidade: string): string {
   if (!rows.length) return ''
-  const W = 666, H = 180, PL = 46, PR = 16, PT = 28, PB = 44
+  const W = 666, H = 120, PL = 46, PR = 16, PT = 24, PB = 36
   const iW = W - PL - PR, iH = H - PT - PB
   const maxVal = Math.max(...rows.map(r => r.value), 1)
   const xOf = (i: number) => PL + (rows.length === 1 ? iW / 2 : i / (rows.length - 1) * iW)
@@ -572,9 +577,18 @@ export function buildReportHtml(d: ReportData, n: ReportNarrative): string {
   const cefalicoRows = simpleDistRows(d.cefalicoDist)
   const braquialRows = simpleDistRows(d.braquialDist)
 
-  const bnccRows = d.bncc.length
-    ? d.bncc.map(r => `<tr><td>${esc(r.indicador)}</td><td class="num">${fmt(r.avaliadas)}</td><td class="num">${fmt(r.encam)}</td><td><span class="badge badge-${r.status}">${esc(r.statusLabel)}</span></td></tr>`).join('')
-    : `<tr><td colspan="4" style="text-align:center;color:var(--muted)">Sem avaliações registradas</td></tr>`
+  const bnccBlock = d.bncc
+    ? `<div class="table-wrap"><table>
+        <thead><tr><th>Avaliadas (BNCC)</th><th>Encam. Saúde</th><th>% Saúde</th><th>Encam. Assist. Social</th><th>% Assist. Social</th></tr></thead>
+        <tbody><tr>
+          <td class="num">${fmt(d.bncc.avaliadas)}</td>
+          <td class="num">${fmt(d.bncc.encamSaude)}</td>
+          <td>${pct(d.bncc.pctSaude)}</td>
+          <td class="num">${fmt(d.bncc.encamAssist)}</td>
+          <td>${pct(d.bncc.pctAssist)}</td>
+        </tr></tbody>
+      </table></div>`
+    : `<div class="note">Sem avaliações BNCC registradas.</div>`
 
   const vacGrupos = d.vacinaGrupos.map(g => {
     const cards = g.items.map(v => {
@@ -717,7 +731,6 @@ export function buildReportHtml(d: ReportData, n: ReportNarrative): string {
       ? lineChartLabels(d.mesesParto.map(m => ({ label: m.mes, value: m.n })), '#9d4cb3', 'Nº de gestantes com parto previsto por mês')
       : '<div class="note">Sem dados de data provável de parto registrados.</div>'}
     ${d.mesesParto.length ? `<div class="table-wrap"><table><thead><tr><th>Mês</th><th>Nº de gestantes</th><th>% do total</th><th>Relevância</th></tr></thead><tbody>${mesesRows}</tbody></table></div>` : ''}
-    <div class="note">💡 O mês provável de parto é fundamental para organizar a rede de saúde: garantia de leitos, escalas de equipes obstétricas e provisão de insumos.</div>
     ${iaNote(n.notas?.gestantes)}
   </div>
   ${pageFooter}
@@ -751,21 +764,29 @@ export function buildReportHtml(d: ReportData, n: ReportNarrative): string {
   ${pageFooter}
 </div>
 
-<!-- NUTRIÇÃO -->
+<!-- NUTRIÇÃO · PESO E ESTATURA -->
 <div class="page">${topbar(d)}
-  ${sec('6', C.purple, 'Nutrição', 'Estado Nutricional das Crianças', 'Peso · Estatura · IMC · Perímetro Cefálico · Perímetro Braquial')}
+  ${sec('6', C.purple, 'Nutrição', 'Estado Nutricional das Crianças', 'Peso e Estatura · valores absolutos e percentuais')}
   <div class="section-body">
     <p class="subsection-title">Peso (valores absolutos e %)</p>
     <div class="table-wrap"><table><thead><tr><th>Classificação</th><th>Nº de crianças</th><th>Percentual</th><th>Menos de 12 meses</th><th>Mais de 12 meses</th></tr></thead><tbody>${pesoRows}</tbody></table></div>
     <div class="note">ℹ️ Crianças classificadas como "Sem dados" estão cadastradas no PPI, mas ainda não possuem nenhuma medida de peso registrada.</div>
     ${d.estaturaDist.length ? `<p class="subsection-title" style="margin-top:20px">Estatura (valores absolutos e %)</p>
     <div class="table-wrap"><table><thead><tr><th>Classificação</th><th>Nº de crianças</th><th>Percentual</th></tr></thead><tbody>${estaturaRows}</tbody></table></div>` : ''}
+    ${iaNote(n.notas?.nutricao)}
+  </div>
+  ${pageFooter}
+</div>
+
+<!-- NUTRIÇÃO · PERÍMETROS -->
+<div class="page">${topbar(d)}
+  ${sec('6', C.purple, 'Nutrição', 'Estado Nutricional das Crianças', 'Perímetro Cefálico e Perímetro Braquial · valores absolutos e percentuais')}
+  <div class="section-body">
     ${d.cefalicoDist.length ? `<p class="subsection-title">Perímetro Cefálico (valores absolutos e %)</p>
     <div class="table-wrap"><table><thead><tr><th>Classificação</th><th>Nº de crianças</th><th>Percentual</th></tr></thead><tbody>${cefalicoRows}</tbody></table></div>` : ''}
     ${d.braquialDist.length ? `<p class="subsection-title">Perímetro Braquial (valores absolutos e %)</p>
     <div class="table-wrap"><table><thead><tr><th>Classificação</th><th>Nº de crianças</th><th>Percentual</th></tr></thead><tbody>${braquialRows}</tbody></table></div>` : ''}
     <div class="note">📊 O <strong>Perímetro Braquial</strong> é exclusivo do PPI — o PEC não possui este campo. Dado essencial para identificação precoce de desnutrição aguda.</div>
-    ${iaNote(n.notas?.nutricao)}
   </div>
   ${pageFooter}
 </div>
@@ -779,11 +800,18 @@ export function buildReportHtml(d: ReportData, n: ReportNarrative): string {
       <div class="stat-card"><label>Com matrícula registrada (rede pública)</label><div class="value">${fmt(d.matriculados)}</div><div class="sub">${pct(d.pctMatriculados)} do total · Urbana: ${fmt(d.matUrbana)} · Rural: ${fmt(d.matRural)}</div><span class="trend up">✓ Cobertura pública</span></div>
       <div class="stat-card c-orange"><label>Sem informação de matrícula no PPI</label><div class="value">${fmt(d.naoMatriculados)}</div><div class="sub">${pct(d.pctNaoMatriculados)} do total · Podem estar na rede privada · Urbana: ${fmt(d.naoUrbana)} · Rural: ${fmt(d.naoRural)}</div><span class="trend neutral">⚠ Verificar</span></div>
     </div>
-    <p class="subsection-title" style="margin-top:20px">Avaliações pela equipe de educação</p>
-    <div class="table-wrap"><table><thead><tr><th>Indicador BNCC</th><th>Crianças avaliadas</th><th>Com encaminhamento</th><th>Status</th></tr></thead><tbody>${bnccRows}</tbody></table></div>
-    <div class="note">📚 As avaliações seguem os descritores da Base Nacional Comum Curricular (BNCC), com encaminhamentos recomendados pelos professores responsáveis.</div>
-    ${d.encamEspecialidade.length ? `
-    <p class="subsection-title" style="margin-top:20px">Taxa de recomendação por especialidade</p>
+    <p class="subsection-title" style="margin-top:20px">Avaliações pela equipe de educação (BNCC)</p>
+    ${bnccBlock}
+    <div class="note">📚 As avaliações seguem os descritores da BNCC. <strong>Encam. Saúde</strong> = respostas do tipo "Avaliação com especialista". <strong>Encam. Assist. Social</strong> = respostas do tipo "Acompanhamento".</div>
+    ${iaNote(n.notas?.educacao)}
+  </div>
+  ${pageFooter}
+</div>
+${d.encamEspecialidade.length ? `
+<!-- TAXA DE RECOMENDAÇÃO POR ESPECIALIDADE -->
+<div class="page">${topbar(d)}
+  ${sec('8', C.green, 'Educação', 'Taxa de Recomendação por Especialidade', 'Encaminhamentos das avaliações BNCC, por área especializada')}
+  <div class="section-body">
     <div style="background:#fff;border-radius:13px;border:1px solid var(--line);padding:20px 24px;margin-bottom:16px;box-shadow:0 2px 10px rgba(20,35,60,.04)">
       <p style="font-family:'Bricolage Grotesque',sans-serif;font-size:12px;font-weight:800;text-transform:uppercase;letter-spacing:1.2px;color:var(--navy);text-align:center;margin-bottom:18px">Taxa de recomendação por especialidade</p>
       ${d.encamEspecialidade.map((e, i) => {
@@ -798,11 +826,11 @@ export function buildReportHtml(d: ReportData, n: ReportNarrative): string {
           </div>
         </div>`
       }).join('')}
-    </div>` : ''}
-    ${iaNote(n.notas?.educacao)}
+    </div>
+    <div class="note">📊 O percentual de cada especialidade é calculado sobre o total de crianças <strong>avaliadas pela BNCC</strong> (${fmt(d.bncc?.avaliadas ?? 0)} crianças). Uma mesma criança pode receber mais de uma recomendação.</div>
   </div>
   ${pageFooter}
-</div>
+</div>` : ''}
 
 <div class="page">${topbar(d)}
   ${sec('9', C.teal, 'Imunização', 'Cobertura Vacinal', 'Crianças de 0 a 6 anos · calendário básico nacional')}
@@ -830,13 +858,21 @@ export function buildReportHtml(d: ReportData, n: ReportNarrative): string {
     </div>
     ${d.renda.length ? `<p class="subsection-title">Famílias por faixa de renda per capita</p><div class="bar-chart">${rendaBars}</div>` : ''}
     ${d.beneficios.length ? `<p class="subsection-title">Principais benefícios sociais acessados</p><div class="bar-chart">${benefBars}</div>` : ''}
-    <div class="alerta verde" style="margin-top:8px"><div class="alerta-icon">🤝</div><div><h4>Encaminhamentos recomendados — Assistência Social</h4><p>Com base no perfil socioeconômico identificado, recomenda-se fortalecer as seguintes ações de encaminhamento:</p><ul style="margin-top:8px;padding-left:18px;font-size:11.5px;color:var(--muted);line-height:1.8">
+    ${iaNote(n.notas?.socioeconomico)}
+  </div>
+  ${pageFooter}
+</div>
+
+<!-- ENCAMINHAMENTOS RECOMENDADOS -->
+<div class="page">${topbar(d)}
+  ${sec('10', C.orange, 'Assistência Social', 'Encaminhamentos Recomendados', 'Ações sugeridas com base no perfil socioeconômico das famílias')}
+  <div class="section-body">
+    <div class="alerta verde"><div class="alerta-icon">🤝</div><div><h4>Encaminhamentos recomendados — Assistência Social</h4><p>Com base no perfil socioeconômico identificado, recomenda-se fortalecer as seguintes ações de encaminhamento:</p><ul style="margin-top:8px;padding-left:18px;font-size:11.5px;color:var(--muted);line-height:1.8">
       <li><strong>Bolsa Família e programas sociais:</strong> identificar famílias com renda abaixo do corte elegível que ainda não recebem o benefício e encaminhá-las ao CRAS para inclusão ou atualização cadastral no CadÚnico.</li>
       <li><strong>Fortalecimento junto à Assistência Social:</strong> articular com o CRAS/CREAS o acompanhamento sistemático das famílias em vulnerabilidade extrema, priorizando aquelas com insegurança alimentar e crianças na primeira infância.</li>
       <li><strong>Outros programas sociais:</strong> verificar elegibilidade para BPC/LOAS, Tarifa Social de Energia Elétrica, Leite das Crianças e demais programas estaduais e federais disponíveis.</li>
       <li><strong>Cadastro e atualização no PPI:</strong> manter os dados socioeconômicos atualizados na plataforma PPI para que as famílias em situação de vulnerabilidade sejam corretamente identificadas e priorizadas.</li>
     </ul></div></div>
-    ${iaNote(n.notas?.socioeconomico)}
   </div>
   ${pageFooter}
 </div>
@@ -937,10 +973,10 @@ ${d.carretinha ? `<div class="page">${topbar(d)}
       <li><strong>Mortalidade materna e infantil</strong> Sistema de Informação sobre Mortalidade — SIM (DATASUS / MS)</li>
       <li><strong>Cobertura vacinal</strong> Rede Nacional de Dados em Saúde — RNDS / SI-PNI</li>
       <li><strong>Matrícula escolar (rede pública)</strong> Plataforma PPI / SEDUC</li>
-      <li><strong>Dados socioeconômicos e insegurança alimentar</strong> CadÚnico / MDS / IBGE · Escala EBIA coletada pelas equipes de Assistência Social via Plataforma PPI</li>
+      <li><strong>Dados socioeconômicos e insegurança alimentar</strong>  / Coletada pelas equipes de Assistência Social via Plataforma PPI</li>
     </ul></div>
   </div>
-  <div class="brand-strip"></div>
+  <div class="brand-strip" style="margin-top:auto"></div>
   ${pageFooter}
 </div>
 
