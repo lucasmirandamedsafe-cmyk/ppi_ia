@@ -45,10 +45,10 @@ function MonoChart({ rows }: { rows: MonoRow[] }) {
     <ResponsiveContainer width="100%" height="100%">
       <BarChart data={rows} barCategoryGap="28%" margin={{ top: 28, right: 12, left: 8, bottom: 4 }}>
         <XAxis dataKey="label" interval={0}
-          tick={{ fontSize: 12, fontFamily: "'Barlow', sans-serif", fill: '#475569', fontWeight: 500 }}
+          tick={{ fontSize: 15, fontFamily: "'Barlow', sans-serif", fill: '#475569', fontWeight: 500 }}
           axisLine={{ stroke: '#E2E8F0' }} tickLine={false} />
         <YAxis scale="log" domain={[1, maxVal * 1.6]} ticks={[1, 100, 10000]} allowDataOverflow
-          tick={{ fontSize: 11, fontFamily: "'Barlow', sans-serif", fill: '#94A3B8' }}
+          tick={{ fontSize: 15, fontFamily: "'Barlow', sans-serif", fill: '#94A3B8' }}
           axisLine={false} tickLine={false} width={48}
           tickFormatter={(v: number) => fmtMil(v)} />
         <Bar dataKey="value" radius={[3, 3, 0, 0]} isAnimationActive={false}>
@@ -59,7 +59,7 @@ function MonoChart({ rows }: { rows: MonoRow[] }) {
             if (!it) return null
             return (
               <text x={Number(x) + Number(width) / 2} y={Number(y) - 9} textAnchor="middle"
-                fontFamily="'Barlow', sans-serif" fontSize={13} fontWeight={800} fill="#334155">
+                fontFamily="'Barlow', sans-serif" fontSize={16} fontWeight={800} fill="#334155">
                 {fmtPct1(it.pct)} <tspan fontWeight={500} fill="#64748B">| {fmtMil(it.value)}</tspan>
               </text>
             )
@@ -82,18 +82,18 @@ interface KpiProps {
 function KpiCard({ topLabel, value, sub, subExtra, bg, info }: KpiProps) {
   return (
     <div className="rounded-2xl px-4 py-3 flex flex-col flex-1 min-w-0" style={{ background: bg }}>
-      <span style={{ fontSize: 8, letterSpacing: '0.1em', color: 'rgba(255,255,255,.7)', lineHeight: 1.4 }}
+      <span style={{ fontSize: 14, letterSpacing: '0.1em', color: 'rgba(255,255,255,.7)', lineHeight: 1.4 }}
         className="font-bold uppercase">{topLabel}</span>
       <div className="flex items-end gap-1 mt-1">
-        <span style={{ fontSize: '1.75rem', fontWeight: 900, lineHeight: 1, color: '#fff' }}>{value}</span>
+        <span style={{ fontSize: '1.95rem', fontWeight: 900, lineHeight: 1, color: '#fff' }}>{value}</span>
         {info && (
           <span style={{ fontSize: 14, fontWeight: 900, color: 'rgba(255,255,255,.6)', lineHeight: 1, marginBottom: 3 }}>ⓘ</span>
         )}
       </div>
-      <span style={{ fontSize: 8, letterSpacing: '0.12em', color: 'rgba(255,255,255,.85)', marginTop: 4 }}
+      <span style={{ fontSize: 14, letterSpacing: '0.12em', color: 'rgba(255,255,255,.85)', marginTop: 4 }}
         className="font-bold uppercase">{sub}</span>
       {subExtra && (
-        <span style={{ fontSize: 9, color: 'rgba(255,255,255,.6)', marginTop: 1 }}
+        <span style={{ fontSize: 15, color: 'rgba(255,255,255,.6)', marginTop: 1 }}
           className="font-semibold">{subExtra}</span>
       )}
     </div>
@@ -209,7 +209,7 @@ export default function ParentalidadeView({ totalCriancas, territorio = '', cida
 
         {/* Famílias Monoparentais — gráfico de colunas (escala log) */}
         <div className="bg-white rounded-2xl p-5 shadow-sm flex flex-col gap-2 min-h-0" style={{ flex: '1.2 1 0' }}>
-          <div style={{ fontSize: 12, fontWeight: 700, letterSpacing: '0.1em', color: NAVY }}
+          <div style={{ fontSize: 15, fontWeight: 700, letterSpacing: '0.1em', color: NAVY }}
             className="uppercase text-center">Famílias Monoparentais</div>
           <div className="flex-1 min-h-0"><MonoChart rows={d.monoparentalDist ?? []} /></div>
         </div>
@@ -218,7 +218,7 @@ export default function ParentalidadeView({ totalCriancas, territorio = '', cida
 
           {/* Famílias */}
           <div className="bg-white rounded-2xl p-5 shadow-sm flex flex-col gap-3">
-            <div style={{ fontSize: 11, fontWeight: 700, letterSpacing: '0.14em', color: NAVY }}
+            <div style={{ fontSize: 14, fontWeight: 700, letterSpacing: '0.14em', color: NAVY }}
               className="uppercase">Perfil das Famílias</div>
             {[
               { label: 'Famílias com Criança 0-6', value: d.familiasCrianca, pct: d.pctFamiliasCrianca, color: YELLOW },
@@ -226,8 +226,8 @@ export default function ParentalidadeView({ totalCriancas, territorio = '', cida
             ].map(row => (
               <div key={row.label} className="flex flex-col gap-1">
                 <div className="flex justify-between items-center">
-                  <span style={{ fontSize: 12, color: '#475569', fontWeight: 500 }}>{row.label}</span>
-                  <span style={{ fontSize: 12, fontWeight: 700, color: NAVY }}>
+                  <span style={{ fontSize: 15, color: '#475569', fontWeight: 500 }}>{row.label}</span>
+                  <span style={{ fontSize: 15, fontWeight: 700, color: NAVY }}>
                     {row.value.toLocaleString('pt-BR')}{' '}
                     <span style={{ color: '#94A3B8', fontWeight: 400 }}>({fmtPct(row.pct)})</span>
                   </span>
@@ -242,7 +242,7 @@ export default function ParentalidadeView({ totalCriancas, territorio = '', cida
 
           {/* Crianças */}
           <div className="bg-white rounded-2xl p-5 shadow-sm flex flex-col gap-3">
-            <div style={{ fontSize: 11, fontWeight: 700, letterSpacing: '0.14em', color: NAVY }}
+            <div style={{ fontSize: 14, fontWeight: 700, letterSpacing: '0.14em', color: NAVY }}
               className="uppercase">Perfil das Crianças</div>
             {[
               { label: 'Famílias Monoparentais', value: d.monoparental,    pct: d.pctMonoparental,    color: PURPLE },
@@ -252,8 +252,8 @@ export default function ParentalidadeView({ totalCriancas, territorio = '', cida
             ].map(row => (
               <div key={row.label} className="flex flex-col gap-1">
                 <div className="flex justify-between items-center">
-                  <span style={{ fontSize: 12, color: '#475569', fontWeight: 500 }}>{row.label}</span>
-                  <span style={{ fontSize: 12, fontWeight: 700, color: NAVY }}>
+                  <span style={{ fontSize: 15, color: '#475569', fontWeight: 500 }}>{row.label}</span>
+                  <span style={{ fontSize: 15, fontWeight: 700, color: NAVY }}>
                     {row.value.toLocaleString('pt-BR')}{' '}
                     <span style={{ color: '#94A3B8', fontWeight: 400 }}>({fmtPct(row.pct)})</span>
                   </span>

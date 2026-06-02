@@ -42,7 +42,7 @@ function KpiCard({ label, value, sub, bg, icon, warning }: KpiCardProps) {
       style={{ background: bg }}
     >
       <div className="flex items-start justify-between gap-1 mb-1">
-        <span style={{ fontSize: 8, letterSpacing: '0.1em', color: 'rgba(255,255,255,.7)', lineHeight: 1.4 }}
+        <span style={{ fontSize: 14, letterSpacing: '0.1em', color: 'rgba(255,255,255,.7)', lineHeight: 1.4 }}
           className="font-bold uppercase">
           GESTANTES
         </span>
@@ -52,12 +52,12 @@ function KpiCard({ label, value, sub, bg, icon, warning }: KpiCardProps) {
         <span style={{ fontSize: '1.8rem', fontWeight: 900, lineHeight: 1, color: '#fff' }}>{value}</span>
         {warning && <AlertTriangle className="w-4 h-4 mb-1" style={{ color: '#FCD34D' }} />}
       </div>
-      <span style={{ fontSize: 8, letterSpacing: '0.14em', color: 'rgba(255,255,255,.8)', marginTop: 4 }}
+      <span style={{ fontSize: 14, letterSpacing: '0.14em', color: 'rgba(255,255,255,.8)', marginTop: 4 }}
         className="font-bold uppercase">
         {sub}
       </span>
       {label && (
-        <span style={{ fontSize: 7, color: 'rgba(255,255,255,.45)', marginTop: 2, letterSpacing: '0.08em' }}
+        <span style={{ fontSize: 13, color: 'rgba(255,255,255,.45)', marginTop: 2, letterSpacing: '0.08em' }}
           className="font-semibold uppercase">
           {label}
         </span>
@@ -184,7 +184,7 @@ export default function SaudeView({ territorio = '', cidade = '', active = true 
 
           {/* Gestantes por Estratificação de Risco — gráfico de colunas */}
           <div className="bg-white rounded-2xl p-5 shadow-sm flex flex-col gap-3">
-            <div style={{ fontSize: 11, fontWeight: 700, letterSpacing: '0.14em', color: NAVY2 }} className="uppercase">
+            <div style={{ fontSize: 14, fontWeight: 700, letterSpacing: '0.14em', color: NAVY2 }} className="uppercase">
               Gestantes por Estratificação de Risco
             </div>
 
@@ -197,7 +197,7 @@ export default function SaudeView({ territorio = '', cidade = '', active = true 
 
           {/* Perfil demográfico */}
           <div className="bg-white rounded-2xl p-5 shadow-sm flex flex-col gap-3">
-            <div style={{ fontSize: 11, fontWeight: 700, letterSpacing: '0.14em', color: NAVY2 }} className="uppercase">
+            <div style={{ fontSize: 14, fontWeight: 700, letterSpacing: '0.14em', color: NAVY2 }} className="uppercase">
               Perfil Demográfico
             </div>
 
@@ -213,8 +213,8 @@ export default function SaudeView({ territorio = '', cidade = '', active = true 
                 ].map(row => (
                   <div key={row.label} className="flex flex-col gap-1">
                     <div className="flex justify-between items-center">
-                      <span style={{ fontSize: 11, color: '#475569', fontFamily: 'Barlow, sans-serif', fontWeight: 500 }}>{row.label}</span>
-                      <span style={{ fontSize: 11, fontWeight: 700, color: NAVY2 }}>{fmt(row.value)} <span style={{ color: '#94A3B8', fontWeight: 400 }}>({fmtPct(row.pct)})</span></span>
+                      <span style={{ fontSize: 14, color: '#475569', fontFamily: 'Barlow, sans-serif', fontWeight: 500 }}>{row.label}</span>
+                      <span style={{ fontSize: 14, fontWeight: 700, color: NAVY2 }}>{fmt(row.value)} <span style={{ color: '#94A3B8', fontWeight: 400 }}>({fmtPct(row.pct)})</span></span>
                     </div>
                     <div className="h-2 rounded-full bg-gray-100 overflow-hidden">
                       <div className="h-full rounded-full transition-all" style={{ width: `${row.pct}%`, background: row.color }} />
@@ -228,7 +228,7 @@ export default function SaudeView({ territorio = '', cidade = '', active = true 
 
         {/* Gestantes de Alto Risco por Unidade de Saúde — tabela */}
         <div className="bg-white rounded-2xl p-5 shadow-sm flex flex-col gap-3 flex-1 min-h-0">
-          <div style={{ fontSize: 11, fontWeight: 700, letterSpacing: '0.14em', color: NAVY2 }} className="uppercase shrink-0">
+          <div style={{ fontSize: 14, fontWeight: 700, letterSpacing: '0.14em', color: NAVY2 }} className="uppercase shrink-0">
             Gestantes de Alto Risco por Unidade de Saúde
           </div>
 
@@ -252,7 +252,7 @@ function RiskBars({ rows }: { rows: EstratRow[] }) {
       <div className="flex items-end gap-4" style={{ height: 200 }}>
         {rows.map(r => (
           <div key={r.label} className="flex-1 flex flex-col items-center justify-end h-full gap-1.5">
-            <span style={{ fontSize: 11, fontWeight: 800, color: NAVY2 }} className="whitespace-nowrap">
+            <span style={{ fontSize: 14, fontWeight: 800, color: NAVY2 }} className="whitespace-nowrap">
               {fmtPct(r.pct)} <span style={{ color: '#94A3B8' }}>|</span> {fmt(r.value)}
             </span>
             <div
@@ -271,7 +271,7 @@ function RiskBars({ rows }: { rows: EstratRow[] }) {
         {rows.map(r => (
           <div key={r.label} className="flex-1 flex items-start gap-1.5 justify-center text-center">
             <span className="rounded-full shrink-0 mt-0.5" style={{ width: 8, height: 8, background: r.color }} />
-            <span style={{ fontSize: 9.5, color: '#475569', fontFamily: 'Barlow, sans-serif', fontWeight: 500, lineHeight: 1.2 }}>
+            <span style={{ fontSize: 15, color: '#475569', fontFamily: 'Barlow, sans-serif', fontWeight: 500, lineHeight: 1.2 }}>
               {r.label}
             </span>
           </div>
@@ -298,7 +298,7 @@ function UnidadeTable({ rows }: { rows: UnidadeRow[] }) {
     <div className="flex-1 min-h-0 overflow-auto">
       <table className="w-full border-collapse" style={{ fontFamily: 'Barlow, sans-serif' }}>
         <thead className="sticky top-0 bg-white z-10">
-          <tr style={{ fontSize: 9.5, letterSpacing: '0.08em', color: '#64748B' }} className="uppercase font-bold">
+          <tr style={{ fontSize: 11, letterSpacing: '0.08em', color: '#64748B' }} className="uppercase font-bold">
             <th className="text-left  py-2 px-2 border-b border-gray-200">Unidade</th>
             <th className="text-right py-2 px-2 border-b border-gray-200 w-24">Gestantes</th>
             <th className="text-right py-2 px-2 border-b border-gray-200 w-24">Alto Risco</th>
@@ -308,17 +308,17 @@ function UnidadeTable({ rows }: { rows: UnidadeRow[] }) {
         <tbody>
           {rows.map(r => (
             <tr key={r.unidade} className="hover:bg-gray-50 transition-colors">
-              <td className="text-left py-1.5 px-2 border-b border-gray-100" style={{ fontSize: 11, color: '#334155' }}>
+              <td className="text-left py-1.5 px-2 border-b border-gray-100" style={{ fontSize: 12, color: '#334155' }}>
                 {r.unidade}
               </td>
-              <td className="text-right py-1.5 px-2 border-b border-gray-100" style={{ fontSize: 11, fontWeight: 600, color: NAVY2 }}>
+              <td className="text-right py-1.5 px-2 border-b border-gray-100" style={{ fontSize: 12, fontWeight: 600, color: NAVY2 }}>
                 {fmt(r.gestantes)}
               </td>
               <td className="text-right py-1.5 px-1 border-b border-gray-100">
                 <span
                   className="inline-block rounded px-2 py-0.5 min-w-[28px]"
                   style={{
-                    fontSize: 11, fontWeight: 700,
+                    fontSize: 12, fontWeight: 700,
                     background: heat(r.pctAltoRisco),
                     color: r.pctAltoRisco >= 12 ? '#fff' : r.altoRisco > 0 ? '#9A3412' : '#CBD5E1',
                   }}
@@ -326,14 +326,14 @@ function UnidadeTable({ rows }: { rows: UnidadeRow[] }) {
                   {fmt(r.altoRisco)}
                 </span>
               </td>
-              <td className="text-right py-1.5 px-2 border-b border-gray-100" style={{ fontSize: 11, fontWeight: 600, color: r.pctAltoRisco > 0 ? '#9A3412' : '#94A3B8' }}>
+              <td className="text-right py-1.5 px-2 border-b border-gray-100" style={{ fontSize: 12, fontWeight: 600, color: r.pctAltoRisco > 0 ? '#9A3412' : '#94A3B8' }}>
                 {fmtPct(r.pctAltoRisco)}
               </td>
             </tr>
           ))}
         </tbody>
         <tfoot className="sticky bottom-0 bg-white">
-          <tr style={{ fontSize: 11, fontWeight: 800, color: NAVY }}>
+          <tr style={{ fontSize: 12, fontWeight: 800, color: NAVY }}>
             <td className="text-left  py-2 px-2 border-t-2 border-gray-300">Total</td>
             <td className="text-right py-2 px-2 border-t-2 border-gray-300">{fmt(totGest)}</td>
             <td className="text-right py-2 px-2 border-t-2 border-gray-300">{fmt(totAlto)}</td>

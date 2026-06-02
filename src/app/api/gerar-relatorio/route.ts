@@ -2,7 +2,7 @@ import { NextResponse } from 'next/server'
 import OpenAI from 'openai'
 import { queryMySQL } from '@/lib/mysql'
 import { parseLocation, cityFilter, type LocationFilter } from '@/lib/locationFilter'
-import { buildReportHtml, type ReportData, type ReportNarrative } from '@/lib/reportTemplate'
+import { buildReportHtml, type ReportData, type ReportNarrative, type ReportCarretinha } from '@/lib/reportTemplate'
 
 const openai = new OpenAI({ apiKey: process.env.OPENAI_API_KEY })
 const MODEL = process.env.OPENAI_MODEL ?? 'gpt-4o'
@@ -93,7 +93,7 @@ export async function GET(req: Request) {
     /* coleta paralela */
     const [
       demo, saude, nut, edu, par, seg,
-      matMunR, matPiR, infIMunR, infIPiR, infNeoR, infPosR, cob,
+      matMunR, matPiR, infIMunR, infIPiR, infNeoR, infPosR, cob, carr,
       faixaRows, mesesRows,
     ] = await Promise.all([
       j(`/api/dashboard-metrics${q}`),
@@ -109,6 +109,7 @@ export async function GET(req: Request) {
       j(`/api/mortalidade-infantil-metrics?grupo=Neonatal${cidadePgQs}`),
       j(`/api/mortalidade-infantil-metrics?grupo=Pós-neonatal${cidadePgQs}`),
       j(`/api/cobertura-vacinal-metrics?vacina=BCG${cidadePgQs}`),
+      j(`/api/carretinha-metrics${cidadePgQs ? `?${cidadePgQs.slice(1)}` : ''}`),
       queryMySQL<{ f03: number; f45: number; f6: number }>(sqlFaixa(loc)),
       queryMySQL<{ ano: number; mes: number; n: number }>(sqlMesesParto(loc)),
     ])
@@ -226,6 +227,18 @@ export async function GET(req: Request) {
       beneficios: (seg.beneficios ?? []).map((r: AnyObj) => ({ label: String(r.label), n: num(r.n), pct: num(r.pct) })),
       insegQuestoes: (seg.inseg ?? []).map((r: AnyObj) => ({ pergunta: String(r.pergunta), sim: num(r.sim), nao: num(r.nao), pctSim: num(r.pctSim), pctNao: num(r.pctNao) })),
       insegGrave: num(par.insegAlimentar), insegRural: null, insegPct,
+      carretinha: carr.total > 0 ? {
+        total: num(carr.total),
+        comOculos: num(carr.comOculos),
+        totalOftalmologia: num(carr.totalOftalmologia),
+        pctOculos: num(carr.pctOculos),
+        totalMunicipios: (carr.porCidade ?? []).length,
+        porCarretinha: (carr.porCarretinha ?? []).map((r: AnyObj) => ({ label: String(r.label), total: num(r.total), pct: num(r.pct) })),
+        porEspecialidade: (carr.porEspecialidade ?? []).map((r: AnyObj) => ({ label: String(r.label), total: num(r.total), pct: num(r.pct) })),
+        porCor: (carr.porCor ?? []).map((r: AnyObj) => ({ label: String(r.label), total: num(r.total), pct: num(r.pct) })),
+        porIdade: (carr.porIdade ?? []).map((r: AnyObj) => ({ label: String(r.label), total: num(r.total), pct: num(r.pct) })),
+        porZona: (carr.porZona ?? []).map((r: AnyObj) => ({ label: String(r.label), total: num(r.total), pct: num(r.pct) })),
+      } as ReportCarretinha : undefined,
     }
 
     /* ── IA: narrativa (insights + carta) ─────────────────────────────────── */

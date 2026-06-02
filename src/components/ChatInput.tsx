@@ -1,15 +1,16 @@
 'use client'
 
-import { useState, useRef, useEffect } from 'react'
+import { useRef, useEffect } from 'react'
 import { ArrowUp, Loader2 } from 'lucide-react'
 
 interface Props {
+  value: string
+  onChange: (v: string) => void
   onSubmit: (question: string) => void
   loading: boolean
 }
 
-export default function ChatInput({ onSubmit, loading }: Props) {
-  const [value, setValue] = useState('')
+export default function ChatInput({ value, onChange, onSubmit, loading }: Props) {
   const textareaRef = useRef<HTMLTextAreaElement>(null)
 
   useEffect(() => {
@@ -23,7 +24,7 @@ export default function ChatInput({ onSubmit, loading }: Props) {
     const q = value.trim()
     if (!q || loading) return
     onSubmit(q)
-    setValue('')
+    onChange('')
   }
 
   function handleKeyDown(e: React.KeyboardEvent) {
@@ -40,7 +41,7 @@ export default function ChatInput({ onSubmit, loading }: Props) {
       <textarea
         ref={textareaRef}
         value={value}
-        onChange={(e) => setValue(e.target.value)}
+        onChange={(e) => onChange(e.target.value)}
         onKeyDown={handleKeyDown}
         placeholder="Faça uma pergunta sobre os dados de saúde pública..."
         rows={1}

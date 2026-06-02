@@ -1,7 +1,7 @@
 'use client'
 
 import { useState } from 'react'
-import { MessageSquare, Trash2, LogOut, LayoutDashboard, MessagesSquare, FileText, Database, PanelLeftClose, PanelLeftOpen, FileBarChart2 } from 'lucide-react'
+import { MessageSquare, Trash2, LogOut, LayoutDashboard, MessagesSquare, FileText, PanelLeftClose, PanelLeftOpen, FileBarChart2 } from 'lucide-react'
 import Image from 'next/image'
 import logo from '@/logo-ppi.svg'
 import logoIcon from '@/PPI_Icone.svg'
@@ -23,16 +23,10 @@ interface Props {
 
 const NAV_ITEMS: { id: View; label: string; icon: React.ElementType }[] = [
   { id: 'chat', label: 'Chat', icon: MessagesSquare },
-  { id: 'dashboard', label: 'Dashboard', icon: LayoutDashboard },
-  { id: 'report', label: 'Relatório', icon: FileText },
+  { id: 'dashboard', label: 'Quadro de Análise', icon: LayoutDashboard },
   { id: 'relatorio-dashboard', label: 'Dashboard Relatório', icon: FileBarChart2 },
 ]
 
-const DATASETS = [
-  { label: 'Nascidos vivos', count: '10.800 reg.', color: '#2DBE7A' },
-  { label: 'Mortalidade', count: '75.600 reg.', color: '#e8197e' },
-  { label: 'Cobertura vacinal', count: '14.400 reg.', color: '#1B3A6B' },
-]
 
 export default function Sidebar({ messages, onClear, user, view, onViewChange, dashboardCount, reportCount = 0 }: Props) {
   const [open, setOpen] = useState(true)
@@ -60,8 +54,18 @@ export default function Sidebar({ messages, onClear, user, view, onViewChange, d
         open ? 'w-64' : 'w-16'
       }`}
     >
+      {/* faixa multicolor */}
+      <div className="flex h-[3px] shrink-0">
+        <div className="flex-1" style={{ background: '#1B3A6B' }} />
+        <div className="flex-1" style={{ background: '#1B7A4B' }} />
+        <div className="flex-1" style={{ background: '#D97706' }} />
+        <div className="flex-1" style={{ background: '#7C3AED' }} />
+        <div className="flex-1" style={{ background: '#EC4899' }} />
+        <div className="flex-1" style={{ background: '#F97316' }} />
+      </div>
+
       {/* Logo + toggle */}
-      <div className="flex items-center justify-between border-b border-border h-[73px] px-4">
+      <div className={`flex border-b border-border h-[73px] px-4 ${open ? 'items-center justify-between' : 'flex-col items-center justify-center gap-2'}`}>
         {open ? (
           <>
             <Image src={logo} alt="Piauí Primeira Infância" height={44} priority />
@@ -75,13 +79,13 @@ export default function Sidebar({ messages, onClear, user, view, onViewChange, d
           </>
         ) : (
           <>
-            <Image src={logoIcon} alt="PPi" width={28} height={28} priority />
+            <Image src={logoIcon} alt="PPi" width={26} height={26} priority />
             <button
               onClick={() => setOpen(true)}
               title="Expandir menu"
-              className="p-1.5 rounded-lg text-slate-400 hover:text-slate-600 hover:bg-surface transition-all shrink-0"
+              className="p-1 rounded-lg text-slate-400 hover:text-slate-600 hover:bg-surface transition-all"
             >
-              <PanelLeftOpen className="w-4 h-4" />
+              <PanelLeftOpen className="w-3.5 h-3.5" />
             </button>
           </>
         )}
@@ -174,29 +178,6 @@ export default function Sidebar({ messages, onClear, user, view, onViewChange, d
         </div>
       )}
 
-      {/* Dataset info — only when open */}
-      {open && (
-        <div className="px-3 pb-3 border-t border-border pt-3">
-          <div className="bg-surface rounded-xl p-3.5">
-            <div className="flex items-center gap-2 mb-3">
-              <Database className="w-3.5 h-3.5 text-slate-400" />
-              <p className="text-[10px] font-bold text-slate-400 uppercase tracking-widest">Dados disponíveis</p>
-            </div>
-            <div className="space-y-2">
-              {DATASETS.map((d) => (
-                <div key={d.label} className="flex items-center justify-between gap-2">
-                  <div className="flex items-center gap-2">
-                    <span className="w-2 h-2 rounded-full shrink-0" style={{ backgroundColor: d.color }} />
-                    <span className="text-[11px] text-slate-600">{d.label}</span>
-                  </div>
-                  <span className="text-[11px] text-slate-400 font-medium tabular-nums">{d.count}</span>
-                </div>
-              ))}
-            </div>
-            <p className="text-[10px] text-slate-400 pt-2.5 mt-1 border-t border-border">225 municípios · 2022–2026</p>
-          </div>
-        </div>
-      )}
 
       {/* User + Logout */}
       <div className={`border-t border-border ${open ? 'px-3 pb-3 pt-3' : 'px-2 pb-3 pt-3'}`}>

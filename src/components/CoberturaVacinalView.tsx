@@ -13,26 +13,55 @@ interface Metrics {
   trend: { ano: number; cobertura: number }[]
 }
 
-// Grupos conforme o modelo BI
-const GRUPOS: { titulo: string; vacinas: string[] }[] = [
-  {
-    titulo: 'Ao Nascer',
-    vacinas: ['Hepatite B (< 30 Dias)', 'BCG'],
-  },
-  {
-    titulo: 'Menores de 1 Ano de Idade',
-    vacinas: ['Polio Injetável (VIP)', 'Penta (DTP/HepB/Hib)', 'Rotavírus', 'Pneumo 10', 'Febre Amarela', 'Meningo C'],
-  },
-  {
-    titulo: '1 Ano de Idade',
-    vacinas: ['Tríplice Viral - 2° Dose', 'DTP (1° Reforço)', 'Pneumo 10 (1° Reforço)', 'Varicela', 'Tríplice Viral - 1° Dose', 'Hepatite A Infantil', 'Meningo C (1° Reforço)'],
-  },
-]
-
-const TODAS_VACINAS = GRUPOS.flatMap((g) => g.vacinas)
 const COR_VERDE = '#1B7A4B'
 const COR_LARANJA = '#E86F3A'
 const THRESHOLD = 80
+
+const GRUPOS_VACINA: { titulo: string; chaves: string[] }[] = [
+  {
+    titulo: 'Ao Nascer',
+    chaves: ['BCG', 'Hepatite B (< 30 Dias)', 'Hepatite B (<30 Dias)', 'Hepatite B (30 Dias)'],
+  },
+  {
+    titulo: 'Menores de 1 Ano de Idade',
+    chaves: [
+      'Pneumo 10', 'Polio Injetável (VIP)', 'Polio Oral Bivalente', 'Febre Amarela',
+      'Rotavírus', 'Rotavirus', 'Penta (DTP/HepB/Hib)', 'Pentavalente', 'Meningo C',
+      'DTP', 'Poliomielite',
+    ],
+  },
+  {
+    titulo: '1 Ano de Idade',
+    chaves: [
+      'Varicela', 'Hepatite A Infantil', 'Tríplice Viral', 'Triplice Viral',
+      'Pneumo 10 (1° Reforço)', 'Pneumo 10 (1o Reforço)',
+      'DTP (1° Reforço)', 'Meningo C (Reforço)',
+    ],
+  },
+]
+
+function classificarVacinas(vacinas: Record<string, number>) {
+  const grupos: { titulo: string; items: [string, number][] }[] = GRUPOS_VACINA.map((g) => ({ titulo: g.titulo, items: [] }))
+  const usadas = new Set<string>()
+
+  for (const grupo of grupos) {
+    const def = GRUPOS_VACINA.find((g) => g.titulo === grupo.titulo)!
+    for (const [nome, pct] of Object.entries(vacinas)) {
+      if (usadas.has(nome)) continue
+      const match = def.chaves.some((chave) => nome.toLowerCase().includes(chave.toLowerCase()))
+      if (match) {
+        grupo.items.push([nome, pct])
+        usadas.add(nome)
+      }
+    }
+    grupo.items.sort(([a], [b]) => a.localeCompare(b))
+  }
+
+  const restantes = Object.entries(vacinas).filter(([nome]) => !usadas.has(nome)).sort(([a], [b]) => a.localeCompare(b))
+  if (restantes.length) grupos.push({ titulo: 'Outras Vacinas', items: restantes })
+
+  return grupos.filter((g) => g.items.length > 0)
+}
 
 function corCard(pct: number) {
   return pct >= THRESHOLD ? COR_VERDE : COR_LARANJA
@@ -49,7 +78,7 @@ function VacinaCard({ label, pct }: { label: string; pct: number | undefined }) 
       className="rounded-xl p-4 flex flex-col justify-between min-h-[90px] cursor-default"
       style={{ background: cor }}
     >
-      <p className="text-[11px] text-white/80 font-medium leading-snug">{label}</p>
+      <p className="text-[15px] text-white/80 font-medium leading-snug">{label}</p>
       <p className="text-2xl font-bold text-white mt-2">{pct !== undefined ? fmtPct(pct) : '—'}</p>
     </div>
   )
@@ -58,16 +87,25 @@ function VacinaCard({ label, pct }: { label: string; pct: number | undefined }) 
 export default function CoberturaVacinalView({ cidade, onSelectCity }: { cidade: string | null; onSelectCity?: (nome: string) => void }) {
   const [data, setData] = useState<Metrics | null>(null)
   const [loading, setLoading] = useState(true)
-  const [vacina, setVacina] = useState('BCG')
+  const [vacina, setVacina] = useState('')
   const [dropOpen, setDropOpen] = useState(false)
 
   const fetchData = useCallback(async (v: string) => {
     setLoading(true)
     try {
-      const params = new URLSearchParams({ vacina: v })
+      const params = new URLSearchParams()
+      if (v) params.set('vacina', v)
       if (cidade) params.set('cidade', cidade)
       const res = await fetch(`/api/cobertura-vacinal-metrics?${params}`)
-      if (res.ok) setData(await res.json())
+      if (res.ok) {
+        const json = await res.json()
+        setData(json)
+        // Inicializa a vacina selecionada com a primeira do banco se ainda não definida
+        if (!v) {
+          const primeira = Object.keys(json.vacinas ?? {}).sort()[0]
+          if (primeira) setVacina(primeira)
+        }
+      }
     } finally {
       setLoading(false)
     }
@@ -88,13 +126,13 @@ export default function CoberturaVacinalView({ cidade, onSelectCity }: { cidade:
       {/* Header */}
       <div className="flex items-center justify-between">
         <div>
-          <h2 className="text-base font-bold text-slate-800">Cobertura Vacinal</h2>
-          <p className="text-xs text-slate-400">Fonte: Rede Nacional de Dados em Saúde (RNDS)</p>
+          <h2 className="text-xl font-bold text-slate-800">Cobertura Vacinal</h2>
+          <p className="text-base text-slate-400">Fonte: Rede Nacional de Dados em Saúde (RNDS)</p>
         </div>
         <button
           onClick={() => fetchData(vacina)}
           disabled={loading}
-          className="flex items-center gap-1.5 text-xs text-slate-500 hover:text-slate-700 px-3 py-1.5 rounded-lg hover:bg-surface border border-border transition-all disabled:opacity-50"
+          className="flex items-center gap-1.5 text-base text-slate-500 hover:text-slate-700 px-3 py-1.5 rounded-lg hover:bg-surface border border-border transition-all disabled:opacity-50"
         >
           <RefreshCw className={`w-3.5 h-3.5 ${loading ? 'animate-spin' : ''}`} />
           Atualizar
@@ -106,7 +144,7 @@ export default function CoberturaVacinalView({ cidade, onSelectCity }: { cidade:
           <div className="w-6 h-6 border-2 border-accent border-t-transparent rounded-full animate-spin" />
         </div>
       ) : !data ? (
-        <div className="flex-1 flex items-center justify-center text-sm text-slate-400">Erro ao carregar dados</div>
+        <div className="flex-1 flex items-center justify-center text-base text-slate-400">Erro ao carregar dados</div>
       ) : (
         <div className="flex-1 grid grid-cols-[300px_1fr] gap-4 min-h-0">
           {/* Mapa do Piauí */}
@@ -116,41 +154,46 @@ export default function CoberturaVacinalView({ cidade, onSelectCity }: { cidade:
 
           {/* Conteúdo principal */}
           <div className="overflow-y-auto flex flex-col gap-5">
-          {/* Grupos de vacinas */}
-          {GRUPOS.map((grupo) => (
-            <div key={grupo.titulo}>
-              <div className="flex items-center justify-between mb-2">
-                <p className="text-[11px] font-bold text-slate-700 uppercase tracking-wider">
-                  Quadro de Cobertura Vacinal ({grupo.titulo}) | {data.anoRecente}
-                </p>
-                <p className="text-[10px] text-slate-400">Fonte: Rede Nacional de Dados em Saúde (RNDS)</p>
-              </div>
-              <div className={`grid gap-2 ${grupo.vacinas.length === 2 ? 'grid-cols-2' : grupo.vacinas.length <= 6 ? 'grid-cols-6' : 'grid-cols-7'}`}>
-                {grupo.vacinas.map((v) => (
-                  <VacinaCard key={v} label={v} pct={data.vacinas[v]} />
-                ))}
-              </div>
+          {/* Quadro de Cobertura Vacinal por grupo */}
+          <div className="flex flex-col gap-4">
+            <div className="flex items-center justify-between">
+              <p className="text-[15px] font-bold text-slate-700 uppercase tracking-wider">
+                Quadro de Cobertura Vacinal | {data.anoRecente}
+              </p>
+              <p className="text-[16px] text-slate-400">Fonte: Rede Nacional de Dados em Saúde (RNDS)</p>
             </div>
-          ))}
+            {classificarVacinas(data.vacinas).map((grupo) => (
+              <div key={grupo.titulo}>
+                <p className="text-[13px] font-bold text-slate-500 uppercase tracking-widest mb-2 border-b border-border pb-1">
+                  {grupo.titulo}
+                </p>
+                <div className={`grid gap-2 ${grupo.items.length <= 2 ? 'grid-cols-2' : 'grid-cols-4'}`}>
+                  {grupo.items.map(([v, pct]) => (
+                    <VacinaCard key={v} label={v} pct={pct} />
+                  ))}
+                </div>
+              </div>
+            ))}
+          </div>
 
-          {/* Selector de vacina */}
+          {/* Selector de vacina para o gráfico de trend */}
           <div>
-            <p className="text-[11px] font-bold text-slate-600 uppercase tracking-wider mb-2">Selecionar Vacina</p>
-            <div className="relative w-60">
+            <p className="text-[15px] font-bold text-slate-600 uppercase tracking-wider mb-2">Selecionar Vacina para Evolução Anual</p>
+            <div className="relative w-72">
               <button
                 onClick={() => setDropOpen((v) => !v)}
-                className="w-full flex items-center justify-between px-4 py-2 border border-border rounded-xl text-sm text-slate-700 bg-white hover:bg-surface transition-all"
+                className="w-full flex items-center justify-between px-4 py-2 border border-border rounded-xl text-base text-slate-700 bg-white hover:bg-surface transition-all"
               >
-                <span>{vacina}</span>
-                <ChevronDown className={`w-4 h-4 text-slate-400 transition-transform ${dropOpen ? 'rotate-180' : ''}`} />
+                <span className="truncate">{vacina}</span>
+                <ChevronDown className={`w-4 h-4 text-slate-400 transition-transform shrink-0 ml-2 ${dropOpen ? 'rotate-180' : ''}`} />
               </button>
               {dropOpen && (
                 <div className="absolute z-10 mt-1 w-full bg-white border border-border rounded-xl shadow-lg max-h-56 overflow-y-auto">
-                  {TODAS_VACINAS.filter((v, i, arr) => arr.indexOf(v) === i).map((v) => (
+                  {Object.keys(data.vacinas).sort().map((v) => (
                     <button
                       key={v}
                       onClick={() => handleVacina(v)}
-                      className={`w-full text-left px-4 py-2 text-sm hover:bg-surface transition-colors ${v === vacina ? 'font-semibold text-accent' : 'text-slate-600'}`}
+                      className={`w-full text-left px-4 py-2 text-base hover:bg-surface transition-colors ${v === vacina ? 'font-semibold text-accent' : 'text-slate-600'}`}
                     >
                       {v}
                     </button>
@@ -163,8 +206,8 @@ export default function CoberturaVacinalView({ cidade, onSelectCity }: { cidade:
           {/* Gráfico trend */}
           <div className="bg-card border border-border rounded-2xl p-4">
             <div className="flex items-center justify-between mb-3">
-              <p className="text-xs font-bold text-slate-700 uppercase tracking-wide">Cobertura Vacinal Anual | Por Vacina</p>
-              <p className="text-[10px] text-slate-400">Fonte: Rede Nacional de Dados em Saúde (RNDS)</p>
+              <p className="text-base font-bold text-slate-700 uppercase tracking-wide">Cobertura Vacinal Anual | Por Vacina</p>
+              <p className="text-[16px] text-slate-400">Fonte: Rede Nacional de Dados em Saúde (RNDS)</p>
             </div>
             <div style={{ height: 240 }}>
               <ResponsiveContainer width="100%" height="100%">
@@ -175,17 +218,17 @@ export default function CoberturaVacinalView({ cidade, onSelectCity }: { cidade:
                       <stop offset="95%" stopColor={COR_LARANJA} stopOpacity={0.1} />
                     </linearGradient>
                   </defs>
-                  <XAxis dataKey="ano" tick={{ fontSize: 11, fill: '#64748b' }} axisLine={false} tickLine={false} />
+                  <XAxis dataKey="ano" tick={{ fontSize: 15, fill: '#64748b' }} axisLine={false} tickLine={false} />
                   <YAxis
                     domain={[yMin, yMax]}
-                    tick={{ fontSize: 11, fill: '#64748b' }}
+                    tick={{ fontSize: 15, fill: '#64748b' }}
                     axisLine={false}
                     tickLine={false}
                     tickFormatter={(v) => `${v}%`}
                     width={42}
                   />
-                  <ReferenceLine y={95} stroke="#94a3b8" strokeDasharray="4 2" label={{ value: '95%', position: 'insideTopLeft', fontSize: 10, fill: '#94a3b8' }} />
-                  <Tooltip formatter={(v: number) => [fmtPct(v), vacina]} contentStyle={{ fontSize: 12, borderRadius: 8, border: '1px solid #e2e8f0' }} />
+                  <ReferenceLine y={95} stroke="#94a3b8" strokeDasharray="4 2" label={{ value: '95%', position: 'insideTopLeft', fontSize: 16, fill: '#94a3b8' }} />
+                  <Tooltip formatter={(v: number) => [fmtPct(v), vacina]} contentStyle={{ fontSize: 15, borderRadius: 8, border: '1px solid #e2e8f0' }} />
                   <Area
                     type="monotone"
                     dataKey="cobertura"
@@ -202,8 +245,8 @@ export default function CoberturaVacinalView({ cidade, onSelectCity }: { cidade:
                       if (!isFirst && !isLast && !isMax) return <g />
                       return (
                         <g>
-                          <text x={x} y={y - 12} textAnchor="middle" fill="#1e293b" fontSize={11} fontWeight={600}>{fmtPct(value)}</text>
-                          <text x={x} y={y - 0} textAnchor="middle" fill="#64748b" fontSize={10}>{vacina}</text>
+                          <text x={x} y={y - 12} textAnchor="middle" fill="#1e293b" fontSize={15} fontWeight={600}>{fmtPct(value)}</text>
+                          <text x={x} y={y - 0} textAnchor="middle" fill="#64748b" fontSize={16}>{vacina}</text>
                         </g>
                       )
                     }}

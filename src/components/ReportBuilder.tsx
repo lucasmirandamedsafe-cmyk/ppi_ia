@@ -20,16 +20,20 @@ function generateId() {
   return Math.random().toString(36).slice(2, 10)
 }
 
+const STRIPE = ['#1B3A6B', '#1B7A4B', '#D97706', '#7C3AED', '#EC4899', '#F97316']
+
 function EmptyState() {
   return (
-    <div className="flex flex-col items-center justify-center py-16 text-center px-8">
-      <div className="w-14 h-14 rounded-2xl bg-gradient-to-br from-emerald-500 to-teal-600 flex items-center justify-center mb-5 shadow-lg shadow-emerald-500/20">
-        <FileText className="w-7 h-7 text-white" />
+    <div className="flex flex-col items-center justify-center py-20 text-center px-8">
+      <div
+        className="w-12 h-12 rounded-2xl flex items-center justify-center mb-5"
+        style={{ background: 'rgba(27,58,107,0.08)', border: '1px solid rgba(27,58,107,0.12)' }}
+      >
+        <FileText className="w-5 h-5" style={{ color: '#1B3A6B' }} />
       </div>
-      <h3 className="text-base font-semibold text-slate-900 mb-2">Construtor de Relatórios</h3>
-      <p className="text-sm text-slate-500 max-w-sm leading-relaxed">
-        Adicione perguntas acima para montar seu relatório. Após adicionar 2 ou mais itens,
-        você poderá gerar uma análise cruzada dos dados.
+      <p className="text-[13px] font-semibold text-slate-700 mb-1.5">Nenhuma consulta adicionada</p>
+      <p className="text-[12px] text-slate-400 max-w-xs leading-relaxed">
+        Adicione perguntas acima para montar seu relatório. Com 2 ou mais itens, você poderá gerar uma síntese cruzada com IA.
       </p>
     </div>
   )
@@ -45,6 +49,7 @@ export default function ReportBuilder({ onItemCountChange }: Props) {
   const [showPDFModal, setShowPDFModal] = useState(false)
 
   const readyItems = items.filter((i) => i.status === 'ready')
+  const hasLoading = items.some((i) => i.status === 'loading')
 
   useEffect(() => {
     onItemCountChange?.(readyItems.length)
@@ -73,9 +78,8 @@ export default function ReportBuilder({ onItemCountChange }: Props) {
           item.id === id ? { ...item, status: 'error', error: json.error ?? 'Erro desconhecido' } : item
         ))
       } else {
-        const analysis: AnalysisResponse = json
         setItems((prev) => prev.map((item) =>
-          item.id === id ? { ...item, status: 'ready', analysis } : item
+          item.id === id ? { ...item, status: 'ready', analysis: json as AnalysisResponse } : item
         ))
       }
     } catch {
@@ -133,140 +137,226 @@ export default function ReportBuilder({ onItemCountChange }: Props) {
   }, [readyItems, analysisLoading])
 
   return (
-    <div className="flex flex-col h-full overflow-y-auto">
-      <div className="max-w-3xl mx-auto w-full px-6 py-8 space-y-6">
-        {/* Header */}
-        <div className="flex items-center justify-between">
+    <div className="flex flex-col h-full overflow-y-auto" style={{ fontFamily: "'Inter', system-ui, sans-serif" }}>
+      {/* ── PAGE HEADER ─────────────────────────────────────────────── */}
+      <header className="shrink-0 bg-white border-b border-slate-200">
+        {/* Multicolor stripe */}
+        <div className="flex h-[3px]">
+          {STRIPE.map((c) => <div key={c} className="flex-1" style={{ background: c }} />)}
+        </div>
+
+        <div className="max-w-3xl mx-auto px-6 py-5 flex items-end justify-between">
           <div>
-            <h2 className="text-lg font-semibold text-slate-900">Relatório</h2>
-            {items.length > 0 && (
-              <p className="text-xs text-slate-500 mt-0.5">
-                {readyItems.length} {readyItems.length === 1 ? 'item pronto' : 'itens prontos'}
-                {items.some((i) => i.status === 'loading') && ' · carregando...'}
-              </p>
-            )}
-          </div>
-          {items.length > 0 && (
-            <button
-              onClick={handleClear}
-              className="flex items-center gap-1.5 text-xs text-slate-500 hover:text-red-600 hover:bg-red-400/10 rounded-lg px-3 py-2 transition-all"
+            <p className="text-[10px] font-bold uppercase tracking-[0.2em] text-slate-400 mb-1">
+              Piauí Primeira Infância · Inteligência de Dados
+            </p>
+            <h1
+              className="text-xl font-bold tracking-tight"
+              style={{ color: '#1B3A6B', fontFamily: "'Barlow Condensed', sans-serif", letterSpacing: '-0.01em' }}
             >
-              <Trash2 className="w-3.5 h-3.5" />
-              Limpar
-            </button>
+              Relatório de Análise
+            </h1>
+          </div>
+
+          {items.length > 0 && (
+            <div className="flex items-center gap-3">
+              <span className="text-[11px] text-slate-400 tabular-nums">
+                {readyItems.length} {readyItems.length === 1 ? 'consulta pronta' : 'consultas prontas'}
+                {hasLoading && ' · processando…'}
+              </span>
+              <button
+                onClick={handleClear}
+                className="flex items-center gap-1.5 text-[11px] font-medium text-slate-500 hover:text-red-500 transition-colors px-2.5 py-1.5 rounded-lg hover:bg-red-50 border border-transparent hover:border-red-100"
+              >
+                <Trash2 className="w-3.5 h-3.5" />
+                Limpar tudo
+              </button>
+            </div>
           )}
         </div>
+      </header>
 
-        {/* Input row */}
-        <div className="flex gap-2">
-          <input
-            value={input}
-            onChange={(e) => setInput(e.target.value)}
-            onKeyDown={(e) => { if (e.key === 'Enter') handleAdd() }}
-            placeholder="Descreva o que você quer analisar..."
-            disabled={inputLoading}
-            className="flex-1 bg-surface border border-border rounded-xl px-4 py-3 text-sm text-slate-800 placeholder-slate-400 focus:outline-none focus:border-accent/50 transition-colors disabled:opacity-60"
-          />
-          <button
-            onClick={handleAdd}
-            disabled={!input.trim() || inputLoading}
-            className="flex items-center gap-2 bg-accent hover:bg-accent/80 disabled:opacity-50 disabled:cursor-not-allowed text-white text-sm font-medium rounded-xl px-4 py-3 transition-all whitespace-nowrap"
-          >
-            {inputLoading ? (
-              <Loader2 className="w-4 h-4 animate-spin" />
-            ) : (
-              <Plus className="w-4 h-4" />
-            )}
-            Adicionar
-          </button>
+      {/* ── MAIN CONTENT ─────────────────────────────────────────────── */}
+      <div className="flex-1 max-w-3xl mx-auto w-full px-6 py-8 space-y-6">
+
+        {/* ── INPUT ─────────────────────────────────────────────────── */}
+        <div
+          className="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden"
+        >
+          <div className="px-5 py-3.5 border-b border-slate-100 flex items-center gap-2">
+            <Plus className="w-3.5 h-3.5 text-slate-400" />
+            <span className="text-[10px] font-bold uppercase tracking-[0.15em] text-slate-400">
+              Nova consulta
+            </span>
+          </div>
+          <div className="flex gap-0">
+            <input
+              value={input}
+              onChange={(e) => setInput(e.target.value)}
+              onKeyDown={(e) => { if (e.key === 'Enter') handleAdd() }}
+              placeholder="Descreva o que você quer analisar para o relatório…"
+              disabled={inputLoading}
+              className="flex-1 bg-transparent px-5 py-4 text-[13.5px] text-slate-700 placeholder-slate-400 focus:outline-none disabled:opacity-50"
+            />
+            <div className="flex items-center pr-4">
+              <button
+                onClick={handleAdd}
+                disabled={!input.trim() || inputLoading}
+                className="flex items-center gap-1.5 text-[12px] font-semibold text-white rounded-xl px-4 py-2.5 transition-all disabled:opacity-40 disabled:cursor-not-allowed"
+                style={{ background: input.trim() && !inputLoading ? '#1B3A6B' : '#94a3b8' }}
+              >
+                {inputLoading ? (
+                  <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                ) : (
+                  <Plus className="w-3.5 h-3.5" />
+                )}
+                Adicionar
+              </button>
+            </div>
+          </div>
         </div>
 
-        {/* Items */}
+        {/* ── ITEMS ─────────────────────────────────────────────────── */}
         {items.length === 0 ? (
           <EmptyState />
         ) : (
-          <div className="space-y-4">
+          <div className="space-y-3">
             {items.map((item, i) => (
-              <ReportItemCard key={item.id} item={item} index={i} onRemove={handleRemove} />
+              <div
+                key={item.id}
+                style={{ animation: 'step-in 0.35s cubic-bezier(0.22,1,0.36,1) both' }}
+              >
+                {/* Item header label */}
+                <div className="flex items-center gap-2 mb-1.5 px-1">
+                  <span
+                    className="text-[10px] font-bold uppercase tracking-[0.15em]"
+                    style={{ color: STRIPE[i % STRIPE.length] }}
+                  >
+                    Consulta {String(i + 1).padStart(2, '0')}
+                  </span>
+                  <div className="flex-1 h-px" style={{ background: STRIPE[i % STRIPE.length] + '25' }} />
+                </div>
+                <ReportItemCard item={item} index={i} onRemove={handleRemove} />
+              </div>
             ))}
           </div>
         )}
 
-        {/* Generate Analysis button */}
+        {/* ── GENERATE ANALYSIS ─────────────────────────────────────── */}
         {readyItems.length >= 2 && !synthesis && (
-          <div className="flex justify-center pt-2">
-            <button
-              onClick={handleGenerateAnalysis}
-              disabled={analysisLoading}
-              className="flex items-center gap-2 bg-gradient-to-r from-emerald-600 to-teal-600 hover:from-emerald-500 hover:to-teal-500 disabled:opacity-60 disabled:cursor-not-allowed text-white font-semibold rounded-xl px-6 py-3 transition-all shadow-lg shadow-emerald-500/20 text-sm"
-            >
-              {analysisLoading ? (
-                <Loader2 className="w-4 h-4 animate-spin" />
-              ) : (
-                <Sparkles className="w-4 h-4" />
-              )}
-              {analysisLoading ? 'Analisando...' : 'Gerar Análise'}
-            </button>
-          </div>
-        )}
-
-        {/* Analysis error */}
-        {analysisError && (
-          <div className="flex gap-3 bg-red-50 border border-red-200 rounded-xl p-4">
-            <AlertCircle className="w-4 h-4 text-red-600 shrink-0 mt-0.5" />
-            <p className="text-sm text-red-600">{analysisError}</p>
-          </div>
-        )}
-
-        {/* Synthesis */}
-        {synthesis && (
-          <div className="space-y-4 animate-slide-up">
-            {/* Synthesis text */}
-            <div className="bg-card border border-emerald-500/30 rounded-xl p-5">
-              <div className="flex items-center gap-2 mb-3">
-                <Sparkles className="w-4 h-4 text-emerald-600" />
-                <span className="text-xs font-semibold text-emerald-600 uppercase tracking-wider">Síntese</span>
+          <div
+            className="rounded-2xl border overflow-hidden"
+            style={{
+              background: 'linear-gradient(135deg, #0f1f3d 0%, #1B3A6B 100%)',
+              borderColor: 'rgba(255,255,255,0.08)',
+              boxShadow: '0 4px 24px rgba(27,58,107,0.25)',
+              animation: 'step-in 0.4s cubic-bezier(0.22,1,0.36,1) both',
+            }}
+          >
+            <div className="flex h-[3px]">
+              {STRIPE.map((c) => <div key={c} className="flex-1" style={{ background: c }} />)}
+            </div>
+            <div className="px-6 py-5 flex items-center justify-between">
+              <div>
+                <p className="text-[10px] font-bold uppercase tracking-[0.18em] text-white/50 mb-1">IA · Análise Cruzada</p>
+                <p className="text-[14px] font-semibold text-white">
+                  {readyItems.length} consultas prontas para síntese
+                </p>
+                <p className="text-[11px] text-white/50 mt-0.5">
+                  Gere uma análise integrada com achados e recomendações
+                </p>
               </div>
-              <p className="text-slate-800 leading-relaxed text-[15px]">{synthesis.synthesis}</p>
+              <button
+                onClick={handleGenerateAnalysis}
+                disabled={analysisLoading}
+                className="flex items-center gap-2 text-[12.5px] font-bold rounded-xl px-5 py-2.5 transition-all disabled:opacity-60 disabled:cursor-not-allowed shrink-0"
+                style={{ background: '#2DBE7A', color: '#fff' }}
+              >
+                {analysisLoading ? (
+                  <Loader2 className="w-4 h-4 animate-spin" />
+                ) : (
+                  <Sparkles className="w-4 h-4" />
+                )}
+                {analysisLoading ? 'Analisando…' : 'Gerar Síntese'}
+              </button>
+            </div>
+          </div>
+        )}
+
+        {/* ── ERROR ─────────────────────────────────────────────────── */}
+        {analysisError && (
+          <div
+            className="flex gap-3 rounded-2xl p-4 border"
+            style={{ background: '#fff5f5', borderColor: 'rgba(239,68,68,0.2)' }}
+          >
+            <AlertCircle className="w-4 h-4 text-red-400 shrink-0 mt-0.5" />
+            <p className="text-[13px] text-red-600">{analysisError}</p>
+          </div>
+        )}
+
+        {/* ── SYNTHESIS ─────────────────────────────────────────────── */}
+        {synthesis && (
+          <div className="space-y-3" style={{ animation: 'step-in 0.45s cubic-bezier(0.22,1,0.36,1) both' }}>
+
+            {/* Síntese */}
+            <div className="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden">
+              <div className="flex h-[3px]">
+                {STRIPE.map((c) => <div key={c} className="flex-1" style={{ background: c }} />)}
+              </div>
+              <div className="px-5 py-4">
+                <div className="flex items-center gap-2 mb-3">
+                  <Sparkles className="w-3.5 h-3.5 text-emerald-600" />
+                  <span className="text-[10px] font-bold uppercase tracking-[0.15em] text-emerald-700">Síntese</span>
+                </div>
+                <p className="text-[14px] text-slate-800 leading-relaxed">{synthesis.synthesis}</p>
+              </div>
             </div>
 
-            {/* Key Findings */}
+            {/* Achados */}
             {synthesis.keyFindings.length > 0 && (
-              <div className="bg-card border border-border rounded-xl p-5">
-                <div className="flex items-center gap-2 mb-4">
-                  <Lightbulb className="w-4 h-4 text-amber-600" />
-                  <span className="text-xs font-semibold text-amber-600 uppercase tracking-wider">Principais Achados</span>
+              <div className="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden">
+                <div className="px-5 py-3.5 border-b border-amber-100 bg-amber-50/60 flex items-center gap-2">
+                  <Lightbulb className="w-3.5 h-3.5 text-amber-600" />
+                  <span className="text-[10px] font-bold uppercase tracking-[0.15em] text-amber-700">
+                    Principais Achados
+                  </span>
                 </div>
-                <ul className="space-y-3">
+                <div className="px-5 py-1 divide-y divide-slate-100">
                   {synthesis.keyFindings.map((finding, i) => (
-                    <li key={i} className="flex gap-3 text-sm text-slate-700 leading-relaxed">
-                      <span className="w-5 h-5 rounded-full bg-amber-400/10 border border-amber-400/30 flex items-center justify-center text-amber-600 text-xs font-bold shrink-0 mt-0.5">
-                        {i + 1}
+                    <div key={i} className="flex gap-4 py-3.5">
+                      <span className="text-[11px] font-bold tabular-nums text-amber-500 shrink-0 mt-0.5 w-4">
+                        {String(i + 1).padStart(2, '0')}
                       </span>
-                      {finding}
-                    </li>
+                      <p className="text-[13px] text-slate-700 leading-relaxed">{finding}</p>
+                    </div>
                   ))}
-                </ul>
+                </div>
               </div>
             )}
 
-            {/* Recommendations */}
+            {/* Recomendações */}
             {synthesis.recommendations.length > 0 && (
-              <div className="bg-card border border-border rounded-xl p-5">
-                <div className="flex items-center gap-2 mb-4">
-                  <Target className="w-4 h-4 text-blue-600" />
-                  <span className="text-xs font-semibold text-blue-600 uppercase tracking-wider">Recomendações</span>
+              <div className="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden">
+                <div className="px-5 py-3.5 border-b bg-blue-50/60 flex items-center gap-2"
+                  style={{ borderColor: 'rgba(27,58,107,0.08)' }}>
+                  <Target className="w-3.5 h-3.5" style={{ color: '#1B3A6B' }} />
+                  <span className="text-[10px] font-bold uppercase tracking-[0.15em]" style={{ color: '#1B3A6B' }}>
+                    Recomendações
+                  </span>
                 </div>
-                <ul className="space-y-3">
+                <div className="px-5 py-1 divide-y divide-slate-100">
                   {synthesis.recommendations.map((rec, i) => (
-                    <li key={i} className="flex gap-3 text-sm text-slate-700 leading-relaxed">
-                      <span className="w-5 h-5 rounded-full bg-blue-400/10 border border-blue-400/30 flex items-center justify-center text-blue-600 text-xs font-bold shrink-0 mt-0.5">
-                        {i + 1}
+                    <div key={i} className="flex gap-4 py-3.5">
+                      <span
+                        className="text-[11px] font-bold tabular-nums shrink-0 mt-0.5 w-4"
+                        style={{ color: '#1B3A6B' }}
+                      >
+                        {String(i + 1).padStart(2, '0')}
                       </span>
-                      {rec}
-                    </li>
+                      <p className="text-[13px] text-slate-700 leading-relaxed">{rec}</p>
+                    </div>
                   ))}
-                </ul>
+                </div>
               </div>
             )}
 
@@ -275,20 +365,23 @@ export default function ReportBuilder({ onItemCountChange }: Props) {
               <button
                 onClick={handleGenerateAnalysis}
                 disabled={analysisLoading}
-                className="text-xs text-slate-500 hover:text-slate-700 transition-colors"
+                className="text-[11px] font-medium text-slate-400 hover:text-slate-700 transition-colors"
               >
-                Gerar nova análise
+                Regenerar síntese
               </button>
               <button
                 onClick={() => setShowPDFModal(true)}
-                className="flex items-center gap-1.5 text-xs bg-surface hover:bg-surface/70 border border-border hover:border-accent/40 text-slate-700 hover:text-slate-900 rounded-lg px-3 py-2 transition-all font-medium"
+                className="flex items-center gap-1.5 text-[12px] font-semibold rounded-xl px-4 py-2 transition-all border"
+                style={{ color: '#1B3A6B', background: 'rgba(27,58,107,0.06)', borderColor: 'rgba(27,58,107,0.15)' }}
               >
                 <FileDown className="w-3.5 h-3.5" />
-                Gerar PDF
+                Exportar PDF
               </button>
             </div>
           </div>
         )}
+
+        <div className="pb-8" />
       </div>
 
       {showPDFModal && synthesis && (

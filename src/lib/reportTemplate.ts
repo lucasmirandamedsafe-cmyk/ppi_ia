@@ -11,6 +11,19 @@ export interface ReportPesoRow { label: string; n: number; pct: number; badge: s
 export interface ReportBnccRow { indicador: string; avaliadas: number; encam: number; status: 'green' | 'yellow' | 'red'; statusLabel: string }
 export interface ReportVacina { label: string; pct: number | null; cls: '' | 'medio' | 'baixo' }
 export interface ReportRendaRow { label: string; n: number; pct: number; cls: string }
+export interface ReportListItem { label: string; total: number; pct: number }
+export interface ReportCarretinha {
+  total: number
+  comOculos: number
+  totalOftalmologia: number
+  pctOculos: number
+  totalMunicipios: number
+  porCarretinha: ReportListItem[]
+  porEspecialidade: ReportListItem[]
+  porCor: ReportListItem[]
+  porIdade: ReportListItem[]
+  porZona: ReportListItem[]
+}
 
 export interface ReportData {
   municipio: string
@@ -58,6 +71,7 @@ export interface ReportData {
   insegGrave: number
   insegRural: number | null
   insegPct: number
+  carretinha?: ReportCarretinha
 }
 
 export interface ReportNarrative {
@@ -78,7 +92,7 @@ const w = (n: number | null | undefined) => Math.max(0, Math.min(100, n ?? 0))
 const esc = (s: string) =>
   (s ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
 
-const CAPA_ICON_SVG = `<svg class="capa-logo-svg" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 218.67 331.5"><path fill="white" d="M61.62,240.26c-3.9-.34-5.01,3.05-5.69,6.21-.73,3.37-.83,6.86-1.31,10.27-.27,1.95-.75,3.86-1.02,5.81-.74,5.38.27,11.07-.24,16.46-.26,2.74-2.46,3.1-3.49.52-1.46-3.63-2.15-8.12-3.14-11.93-.41-1.59-1.02-3.12-1.35-4.73-.78-3.75-.09-8.63-2.08-12.02-1.94-3.32-5.41-1.46-6.55,1.39-1.37,3.41.51,10.26.94,14.02.16,1.45.19,2.91.39,4.36.68,4.82,2.14,9.09,2.29,14.11.14,4.53-.04,9.48-1.39,13.82-.3.96-.5,2-1.76,1.87-1.95-.2-5.42-4.75-6.82-6.23-3.65-3.86-8.17-6.59-13.7-5.47-2.49.51-4.34,2.34-3.17,4.97.88,1.97,3.11,3.06,4.76,4.29,1.42,1.06,2.53,2.28,3.83,3.44,1.93,1.71,3.93,3.24,5.72,5.12,2.5,2.64,5.16,5.54,7.49,8.31,4.38,5.22,7.15,11,13.7,13.97,4.92,2.23,13.99,3.59,19.15,1.96,5.37-1.7,7.56-6.67,9.37-11.56,2.71-7.34,4.94-15.38,5.92-23.16.23-1.79.22-3.63.71-5.37.83-2.93,2.64-5.56,3.83-8.33.91-2.11,1.56-4.36,2.29-6.54,1.12-3.34,4.24-10.92.27-13.33-3.67-2.23-5.55,2.39-6.38,5.15-.76,2.54-.96,5.15-1.83,7.66-.77,2.22-1.91,4.77-3.03,6.84-.99,1.83-2.84,5.51-5.36,3.55-2.32-1.81-.61-5.17-.17-7.52,1.01-5.35,1.51-10.77,2.33-16.14.53-3.49,2.84-10.36,1.29-13.48-1.08-2.19-4.66-3.08-6.34-1.07-2.89,3.45-2.39,12.01-3.38,16.43-.63,2.85-1.33,5.17-1.73,8.13s-.48,6.59-1.23,9.23c-.22.79-.76,1.29-1.63,1.18-1.09-.14-1.11-1.01-1.09-1.89.08-3.25.69-6.75.97-10.01.26-3.08.28-5.83.22-8.9-.04-2.02-.16-3.96.18-5.98.58-3.39,2.91-10.73,1.36-13.75-.58-1.14-1.97-1.56-3.16-1.66h.03Z"/><path fill="white" d="M166.78,119.14c-6.09-.96-8.2,4.25-9.62,9.12-1.51,5.21-2.05,10.68-3.17,15.98-.64,3.03-1.6,5.99-2.23,9.01-1.75,8.37-.79,17.41-2.17,25.81-.7,4.28-4.19,4.6-5.53.44-1.89-5.86-2.49-12.98-3.62-19.07-.47-2.53-1.25-5.02-1.61-7.58-.82-5.97.8-13.56-1.95-19.1-2.68-5.42-8.33-2.87-10.44,1.47-2.52,5.2-.32,16.16-.06,22.11.1,2.29-.02,4.59.14,6.88.55,7.64,2.36,14.5,2.06,22.4-.28,7.14-1.09,14.87-3.7,21.55-.58,1.48-1,3.09-2.97,2.75-3.04-.53-7.99-8.05-10.03-10.53-5.3-6.45-12.1-11.24-20.92-10.08-3.97.52-7.07,3.2-5.51,7.46,1.16,3.19,4.55,5.15,7.01,7.26,2.11,1.81,3.72,3.86,5.64,5.82,2.84,2.89,5.82,5.51,8.42,8.66,3.64,4.41,7.49,9.25,10.85,13.87,6.31,8.67,10.02,18.06,19.99,23.44,7.48,4.03,21.57,7.16,29.85,5.17,8.62-2.08,12.6-9.65,15.97-17.12,5.06-11.22,9.44-23.61,11.83-35.71.55-2.79.75-5.68,1.71-8.35,1.62-4.51,4.74-8.44,6.93-12.67,1.66-3.21,2.92-6.68,4.3-10.02,2.12-5.12,7.84-16.69,1.89-20.9-5.52-3.9-8.98,3.14-10.57,7.39-1.47,3.9-2.07,7.97-3.72,11.83-1.45,3.4-3.52,7.28-5.51,10.4-1.75,2.76-5.06,8.35-8.8,4.99-3.44-3.09-.39-8.18.56-11.82,2.17-8.29,3.55-16.74,5.43-25.09,1.22-5.42,5.58-15.95,3.5-21.03-1.46-3.55-6.97-5.35-9.84-2.37-4.92,5.09-5.07,18.6-7.1,25.43-1.3,4.4-2.65,7.98-3.61,12.58s-1.48,10.29-2.95,14.35c-.44,1.22-1.33,1.94-2.68,1.67-1.69-.34-1.63-1.71-1.5-3.08.48-5.09,1.82-10.52,2.61-15.62.75-4.8,1.08-9.12,1.32-13.95.16-3.17.18-6.23.94-9.36,1.29-5.26,5.75-16.52,3.64-21.44-.79-1.85-2.92-2.66-4.78-2.95h0Z"/></svg>`
+const CAPA_ICON_SVG = `<img class="capa-logo-svg" src="/Logo%20Piau%C3%AD%20Primeira%20Inf%C3%A2ncia%202/PNG/PPI_Icone_Branco.png" alt="PPI" />`
 
 const STYLE = `
   *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
@@ -132,7 +146,7 @@ const STYLE = `
 
   .capa-top { position:relative; z-index:2; display:flex; justify-content:space-between; align-items:flex-start; }
   .capa-id { display:flex; align-items:center; gap:18px; }
-  .capa-logo-svg { width:50px; filter:brightness(0) invert(1); opacity:.95; }
+  .capa-logo-svg { width:50px; height:auto; object-fit:contain; opacity:.95; }
   .capa-id .div { width:1px; height:42px; background:rgba(255,255,255,.22); }
   .capa-id strong { display:block; font-family:'Bricolage Grotesque',sans-serif; font-size:13px; font-weight:700; letter-spacing:.4px; }
   .capa-id span { color:rgba(255,255,255,.55); font-size:11px; }
@@ -240,15 +254,14 @@ const STYLE = `
 
   /* ─── BAR CHART ─── */
   .bar-chart { margin-bottom:24px; }
-  .bar-row { display:flex; align-items:center; gap:14px; margin-bottom:10px; }
+  .bar-row { display:flex; align-items:center; gap:10px; margin-bottom:10px; }
   .bar-label { width:140px; font-size:11.5px; font-weight:600; color:var(--muted); text-align:right; flex-shrink:0; }
-  .bar-track { flex:1; height:28px; background:#ece8df; border-radius:7px; overflow:hidden; }
-  .bar-fill { height:100%; border-radius:7px; background:var(--green); display:flex; align-items:center; padding:0 11px; min-width:42px;
-    box-shadow:inset 0 -2px 0 rgba(0,0,0,.08); }
+  .bar-track { flex:1; height:14px; background:#ece8df; border-radius:100px; overflow:hidden; }
+  .bar-fill { height:100%; border-radius:100px; background:var(--green); box-shadow:inset 0 -1px 0 rgba(0,0,0,.08); }
   .bar-fill.c-navy { background:var(--navy); } .bar-fill.c-yellow { background:var(--yellow); }
   .bar-fill.c-purple { background:var(--purple); } .bar-fill.c-orange { background:var(--orange); } .bar-fill.c-pink { background:var(--pink); }
-  .bar-fill span { color:#fff; font-size:10.5px; font-weight:700; white-space:nowrap; }
-  .bar-value { width:56px; font-family:'Bricolage Grotesque',sans-serif; font-size:13.5px; font-weight:700; color:var(--ink); flex-shrink:0; }
+  .bar-pct { flex-shrink:0; font-family:'Bricolage Grotesque',sans-serif; font-size:11px; font-weight:700; color:var(--muted); width:44px; text-align:right; }
+  .bar-value { width:52px; font-family:'Bricolage Grotesque',sans-serif; font-size:13px; font-weight:700; color:var(--ink); flex-shrink:0; }
 
   /* ─── COMPARATIVO ─── */
   .comparativo { display:grid; grid-template-columns:1fr 1fr 1fr; gap:13px; margin-bottom:22px; }
@@ -384,7 +397,7 @@ export function buildReportHtml(d: ReportData, n: ReportNarrative): string {
   const localComparativo = isEst ? 'Piauí' : 'Município'
 
   const corBars = d.cor.map(c =>
-    `<div class="bar-row"><div class="bar-label">${esc(c.label)}</div><div class="bar-track"><div class="bar-fill ${c.cls}" style="width:${w(c.pct)}%"><span>${pct(c.pct)}</span></div></div><div class="bar-value">${fmt(c.total)}</div></div>`
+    `<div class="bar-row"><div class="bar-label">${esc(c.label)}</div><div class="bar-track"><div class="bar-fill ${c.cls}" style="width:${w(c.pct)}%"></div></div><div class="bar-pct">${pct(c.pct)}</div><div class="bar-value">${fmt(c.total)}</div></div>`
   ).join('')
 
   const mesesRows = d.mesesParto.length
@@ -406,11 +419,11 @@ export function buildReportHtml(d: ReportData, n: ReportNarrative): string {
   ).join('')
 
   const rendaBars = d.renda.map(r =>
-    `<div class="bar-row"><div class="bar-label">${esc(r.label)}</div><div class="bar-track"><div class="bar-fill ${r.cls}" style="width:${w(r.pct)}%"><span>${pct(r.pct)}</span></div></div><div class="bar-value">${fmt(r.n)}</div></div>`
+    `<div class="bar-row"><div class="bar-label">${esc(r.label)}</div><div class="bar-track"><div class="bar-fill ${r.cls}" style="width:${w(r.pct)}%"></div></div><div class="bar-pct">${pct(r.pct)}</div><div class="bar-value">${fmt(r.n)}</div></div>`
   ).join('')
 
   const benefBars = d.beneficios.map(b =>
-    `<div class="bar-row"><div class="bar-label">${esc(b.label)}</div><div class="bar-track"><div class="bar-fill c-yellow" style="width:${w(b.pct)}%"><span>${pct(b.pct)}</span></div></div><div class="bar-value">${fmt(b.n)}</div></div>`
+    `<div class="bar-row"><div class="bar-label">${esc(b.label)}</div><div class="bar-track"><div class="bar-fill c-yellow" style="width:${w(b.pct)}%"></div></div><div class="bar-pct">${pct(b.pct)}</div><div class="bar-value">${fmt(b.n)}</div></div>`
   ).join('')
 
   const insegBlock = d.insegQuestoes.map(q => `
@@ -508,8 +521,8 @@ export function buildReportHtml(d: ReportData, n: ReportNarrative): string {
     </div>
     <p class="subsection-title">Por zona de residência</p>
     <div class="bar-chart">
-      <div class="bar-row"><div class="bar-label">Zona Urbana</div><div class="bar-track"><div class="bar-fill" style="width:${w(d.zona.pctUrbana)}%"><span>${pct(d.zona.pctUrbana)}</span></div></div><div class="bar-value">${fmt(d.zona.urbana)}</div></div>
-      <div class="bar-row"><div class="bar-label">Zona Rural</div><div class="bar-track"><div class="bar-fill c-navy" style="width:${w(d.zona.pctRural)}%"><span>${pct(d.zona.pctRural)}</span></div></div><div class="bar-value">${fmt(d.zona.rural)}</div></div>
+      <div class="bar-row"><div class="bar-label">Zona Urbana</div><div class="bar-track"><div class="bar-fill" style="width:${w(d.zona.pctUrbana)}%"></div></div><div class="bar-pct">${pct(d.zona.pctUrbana)}</div><div class="bar-value">${fmt(d.zona.urbana)}</div></div>
+      <div class="bar-row"><div class="bar-label">Zona Rural</div><div class="bar-track"><div class="bar-fill c-navy" style="width:${w(d.zona.pctRural)}%"></div></div><div class="bar-pct">${pct(d.zona.pctRural)}</div><div class="bar-value">${fmt(d.zona.rural)}</div></div>
     </div>
     <p class="subsection-title">Por cor/raça</p>
     <div class="bar-chart">${corBars}</div>
@@ -647,9 +660,61 @@ export function buildReportHtml(d: ReportData, n: ReportNarrative): string {
   ${pageFooter}
 </div>
 
+<!-- CARRETINHA DE SAÚDE -->
+${d.carretinha ? `<div class="page">${topbar(d)}
+  ${sec('12', C.teal, 'Saúde Móvel', 'Carretinha de Saúde', 'Atendimentos por unidade móvel · especialidade · perfil dos pacientes')}
+  <div class="section-body">
+    <div class="stat-grid cols-4">
+      <div class="stat-card"><label>Total de atendimentos</label><div class="value">${fmt(d.carretinha.total)}</div><div class="sub">todos os atendimentos</div></div>
+      <div class="stat-card c-navy"><label>Unidades (carretinhas)</label><div class="value">${d.carretinha.porCarretinha.length}</div><div class="sub">carretinhas ativas</div></div>
+      <div class="stat-card c-yellow"><label>Prescrição de óculos</label><div class="value">${fmt(d.carretinha.comOculos)}</div><div class="sub">${pct(d.carretinha.pctOculos)} dos atend. em oftalmologia (${fmt(d.carretinha.totalOftalmologia)})</div></div>
+      <div class="stat-card c-purple"><label>Municípios atendidos</label><div class="value">${fmt(d.carretinha.totalMunicipios)}</div><div class="sub">municípios com atendimento</div></div>
+    </div>
+
+    <p class="subsection-title">Atendimentos por carretinha</p>
+    <div class="bar-chart">${d.carretinha.porCarretinha.map(r =>
+      `<div class="bar-row"><div class="bar-label">${esc(r.label)}</div><div class="bar-track"><div class="bar-fill" style="width:${w(r.pct)}%"></div></div><div class="bar-pct">${pct(r.pct)}</div><div class="bar-value">${fmt(r.total)}</div></div>`
+    ).join('')}</div>
+
+    <div style="display:grid;grid-template-columns:1fr 1fr;gap:24px;margin-top:4px">
+      <div>
+        <p class="subsection-title">Por especialidade</p>
+        <div class="bar-chart">${d.carretinha.porEspecialidade.map((r, i) => {
+          const colors = ['','c-navy','c-yellow','c-purple','c-orange','c-pink','c-navy','c-yellow']
+          return `<div class="bar-row"><div class="bar-label">${esc(r.label)}</div><div class="bar-track"><div class="bar-fill ${colors[i % colors.length]}" style="width:${w(r.pct)}%"></div></div><div class="bar-pct">${pct(r.pct)}</div><div class="bar-value">${fmt(r.total)}</div></div>`
+        }).join('')}</div>
+      </div>
+      <div>
+        <p class="subsection-title">Por faixa etária</p>
+        <div class="bar-chart">${d.carretinha.porIdade.map((r, i) => {
+          const colors = ['','c-navy','c-yellow','c-purple','c-orange','c-pink']
+          return `<div class="bar-row"><div class="bar-label">${esc(r.label)}</div><div class="bar-track"><div class="bar-fill ${colors[i % colors.length]}" style="width:${w(r.pct)}%"></div></div><div class="bar-pct">${pct(r.pct)}</div><div class="bar-value">${fmt(r.total)}</div></div>`
+        }).join('')}</div>
+      </div>
+    </div>
+
+    <div style="display:grid;grid-template-columns:1fr 1fr;gap:24px;margin-top:8px">
+      <div>
+        <p class="subsection-title">Por zona de moradia</p>
+        <div class="bar-chart">${d.carretinha.porZona.map((r, i) =>
+          `<div class="bar-row"><div class="bar-label">${esc(r.label)}</div><div class="bar-track"><div class="bar-fill ${i === 0 ? '' : 'c-navy'}" style="width:${w(r.pct)}%"></div></div><div class="bar-pct">${pct(r.pct)}</div><div class="bar-value">${fmt(r.total)}</div></div>`
+        ).join('')}</div>
+      </div>
+      <div>
+        <p class="subsection-title">Por cor/raça</p>
+        <div class="bar-chart">${d.carretinha.porCor.map((r, i) => {
+          const colors = ['','c-yellow','c-purple','c-orange','c-pink']
+          return `<div class="bar-row"><div class="bar-label">${esc(r.label)}</div><div class="bar-track"><div class="bar-fill ${colors[i % colors.length]}" style="width:${w(r.pct)}%"></div></div><div class="bar-pct">${pct(r.pct)}</div><div class="bar-value">${fmt(r.total)}</div></div>`
+        }).join('')}</div>
+      </div>
+    </div>
+  </div>
+  ${pageFooter}
+</div>` : ''}
+
 <!-- INSIGHTS + CARTA -->
 <div class="page">${topbar(d)}
-  ${sec('13', C.gold, 'Inteligência', 'Orientações e Insights (Gerados por IA)', `Recomendações estratégicas com base nos dados ${isEst ? 'do estado' : 'do município'}`)}
+  ${sec('13', C.gold, 'Inteligência', 'Orientações e Insights (Pactos pelas crianças)', `Recomendações estratégicas com base nos dados ${isEst ? 'do estado' : 'do município'}`)}
   <div class="section-body">${insightCards}</div>
   ${pageFooter}
 </div>

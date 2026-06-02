@@ -37,7 +37,7 @@ function CustomDot(props: { cx?: number; cy?: number; index?: number; data?: { a
 function CustomBarLabel(props: { x?: number; y?: number; width?: number; value?: number; obitos?: number }) {
   const { x = 0, y = 0, width = 0, value, obitos } = props
   return (
-    <text x={x + width + 8} y={y + 12} fill="#1e293b" fontSize={12} fontWeight={500}>
+    <text x={x + width + 8} y={y + 12} fill="#1e293b" fontSize={15} fontWeight={500}>
       {value?.toLocaleString('pt-BR', { maximumFractionDigits: 1 })}
       <tspan fill="#64748b" fontWeight={400}>/100mil</tspan>
       {'  '}
@@ -72,13 +72,13 @@ export default function MortalidadeMaternaView({ cidade, onSelectCity }: { cidad
       {/* Header */}
       <div className="flex items-center justify-between">
         <div>
-          <h2 className="text-base font-bold text-slate-800">Mortalidade Materna</h2>
-          <p className="text-xs text-slate-400">Fonte: Sistema de Informações sobre Mortalidade (SIM)</p>
+          <h2 className="text-xl font-bold text-slate-800">Mortalidade Materna</h2>
+          <p className="text-base text-slate-400">Fonte: Sistema de Informações sobre Mortalidade (SIM)</p>
         </div>
         <button
           onClick={fetchData}
           disabled={loading}
-          className="flex items-center gap-1.5 text-xs text-slate-500 hover:text-slate-700 px-3 py-1.5 rounded-lg hover:bg-surface border border-border transition-all disabled:opacity-50"
+          className="flex items-center gap-1.5 text-base text-slate-500 hover:text-slate-700 px-3 py-1.5 rounded-lg hover:bg-surface border border-border transition-all disabled:opacity-50"
         >
           <RefreshCw className={`w-3.5 h-3.5 ${loading ? 'animate-spin' : ''}`} />
           Atualizar
@@ -90,24 +90,24 @@ export default function MortalidadeMaternaView({ cidade, onSelectCity }: { cidad
           <div className="w-6 h-6 border-2 border-accent border-t-transparent rounded-full animate-spin" />
         </div>
       ) : !data ? (
-        <div className="flex-1 flex items-center justify-center text-sm text-slate-400">Erro ao carregar dados</div>
+        <div className="flex-1 flex items-center justify-center text-base text-slate-400">Erro ao carregar dados</div>
       ) : (
         <div className="flex-1 grid grid-cols-[300px_1fr] gap-4 min-h-0">
           {/* Coluna esquerda */}
           <div className="flex flex-col gap-4">
             {/* KPI card */}
             <div className="rounded-2xl p-5" style={{ background: '#1B5E42' }}>
-              <p className="text-[10px] font-bold text-emerald-200 uppercase tracking-widest mb-4">
+              <p className="text-[16px] font-bold text-emerald-200 uppercase tracking-widest mb-4">
                 Dados de Mortalidade Materna ({data.anoRecente})
               </p>
               <div className="flex gap-6">
                 <div>
                   <p className="text-4xl font-bold text-white leading-none">{data.obitos}</p>
-                  <p className="text-[11px] text-emerald-200 mt-1.5 uppercase tracking-wide">Óbitos Maternos</p>
+                  <p className="text-[15px] text-emerald-200 mt-1.5 uppercase tracking-wide">Óbitos Maternos</p>
                 </div>
                 <div>
                   <p className="text-4xl font-bold text-white leading-none">{data.taxa.toFixed(0)}</p>
-                  <p className="text-[11px] text-emerald-200 mt-1.5 uppercase tracking-wide">Taxa (por 100 mil)</p>
+                  <p className="text-[15px] text-emerald-200 mt-1.5 uppercase tracking-wide">Taxa (por 100 mil)</p>
                 </div>
               </div>
             </div>
@@ -123,8 +123,8 @@ export default function MortalidadeMaternaView({ cidade, onSelectCity }: { cidad
             {/* Gráfico por ano */}
             <div className="flex-1 bg-card border border-border rounded-2xl p-4 flex flex-col">
               <div className="flex items-center justify-between mb-3">
-                <p className="text-xs font-bold text-slate-700 uppercase tracking-wide">Taxa de Mortalidade Materna | Por Ano</p>
-                <p className="text-[10px] text-slate-400">Fonte: Sistema de Informações sobre Mortalidade (SIM)</p>
+                <p className="text-base font-bold text-slate-700 uppercase tracking-wide">Taxa de Mortalidade Materna | Por Ano</p>
+                <p className="text-[16px] text-slate-400">Fonte: Sistema de Informações sobre Mortalidade (SIM)</p>
               </div>
               <div className="flex-1">
                 <ResponsiveContainer width="100%" height="100%">
@@ -135,11 +135,11 @@ export default function MortalidadeMaternaView({ cidade, onSelectCity }: { cidad
                         <stop offset="95%" stopColor="#e8a87c" stopOpacity={0.2} />
                       </linearGradient>
                     </defs>
-                    <XAxis dataKey="ano" tick={{ fontSize: 11, fill: '#64748b' }} axisLine={false} tickLine={false} />
-                    <YAxis domain={['auto', 'auto']} tick={{ fontSize: 11, fill: '#64748b' }} axisLine={false} tickLine={false} width={32} />
+                    <XAxis dataKey="ano" tick={{ fontSize: 15, fill: '#64748b' }} axisLine={false} tickLine={false} />
+                    <YAxis domain={['auto', 'auto']} tick={{ fontSize: 15, fill: '#64748b' }} axisLine={false} tickLine={false} width={32} />
                     <Tooltip
                       formatter={(v: number) => [`${v}/100mil`, 'Taxa']}
-                      contentStyle={{ fontSize: 12, borderRadius: 8, border: '1px solid #e2e8f0' }}
+                      contentStyle={{ fontSize: 15, borderRadius: 8, border: '1px solid #e2e8f0' }}
                     />
                     <Area
                       type="monotone"
@@ -157,10 +157,10 @@ export default function MortalidadeMaternaView({ cidade, onSelectCity }: { cidad
                         if (!isFirst && !isLast && !isMin) return <g />
                         return (
                           <g>
-                            <text x={x} y={y - 12} textAnchor="middle" fill="#1e293b" fontSize={12} fontWeight={600}>
+                            <text x={x} y={y - 12} textAnchor="middle" fill="#1e293b" fontSize={15} fontWeight={600}>
                               {value}/100mil
                             </text>
-                            <text x={x} y={y - 0} textAnchor="middle" fill="#64748b" fontSize={11}>
+                            <text x={x} y={y - 0} textAnchor="middle" fill="#64748b" fontSize={14}>
                               {d.obitos} óbitos
                             </text>
                           </g>
@@ -176,10 +176,10 @@ export default function MortalidadeMaternaView({ cidade, onSelectCity }: { cidad
             {!cidade && (
             <div className="flex-1 bg-card border border-border rounded-2xl p-4 flex flex-col">
               <div className="flex items-center justify-between mb-3">
-                <p className="text-xs font-bold text-slate-700 uppercase tracking-wide">
+                <p className="text-sm font-bold text-slate-700 uppercase tracking-wide">
                   Taxa de Mortalidade Materna ({data.anoRecente}) | Por Cidade
                 </p>
-                <p className="text-[10px] text-slate-400">Fonte: Sistema de Informações sobre Mortalidade (SIM)</p>
+                <p className="text-[13px] text-slate-400">Fonte: Sistema de Informações sobre Mortalidade (SIM)</p>
               </div>
               <div className="flex-1">
                 <ResponsiveContainer width="100%" height="100%">
@@ -190,7 +190,7 @@ export default function MortalidadeMaternaView({ cidade, onSelectCity }: { cidad
                     barSize={18}
                   >
                     <XAxis type="number" hide domain={[0, maxTaxa * 1.05]} />
-                    <YAxis type="category" dataKey="cidade" tick={{ fontSize: 12, fill: '#475569' }} axisLine={false} tickLine={false} width={125} />
+                    <YAxis type="category" dataKey="cidade" tick={{ fontSize: 15, fill: '#475569' }} axisLine={false} tickLine={false} width={125} />
                     <Bar dataKey="taxa" radius={[0, 3, 3, 0]}>
                       {data.porCidade.map((entry, i) => (
                         <Cell key={i} fill={entry.taxa === maxTaxa ? '#1B3A6B' : '#7ba7d4'} />

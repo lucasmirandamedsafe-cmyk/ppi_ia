@@ -140,6 +140,43 @@ body > * {
   to { transform: rotate(360deg); }
 }
 
+/* Thinking state — pontos pulsantes por step */
+@keyframes thinking-dot {
+  0%, 100% { opacity: 0.25; transform: translateY(0); }
+  50%       { opacity: 1;    transform: translateY(-3px); }
+}
+
+/* Step aparece de baixo pra cima com fade */
+@keyframes step-in {
+  from { opacity: 0; transform: translateY(10px); }
+  to   { opacity: 1; transform: translateY(0); }
+}
+
+/* Tick de conclusão */
+@keyframes tick-in {
+  0%   { stroke-dashoffset: 20; opacity: 0; }
+  60%  { opacity: 1; }
+  100% { stroke-dashoffset: 0; opacity: 1; }
+}
+
+/* Mensagem do usuário — vem da direita */
+@keyframes msg-user-in {
+  from { opacity: 0; transform: translateX(16px) translateY(6px); }
+  to   { opacity: 1; transform: translateX(0) translateY(0); }
+}
+
+/* Mensagem do assistente — vem da esquerda */
+@keyframes msg-ai-in {
+  from { opacity: 0; transform: translateX(-10px) translateY(6px); }
+  to   { opacity: 1; transform: translateX(0) translateY(0); }
+}
+
+/* Fade-in simples */
+@keyframes fade-in {
+  from { opacity: 0; }
+  to   { opacity: 1; }
+}
+
 @media (prefers-reduced-motion: reduce) {
   .reveal, .aura, .accent-ring::after, .shimmer { animation: none; }
   .reveal { opacity: 1; }

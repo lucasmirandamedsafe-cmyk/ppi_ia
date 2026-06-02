@@ -99,17 +99,17 @@ interface KpiProps {
 function KpiCard({ topLabel, value, sub, subExtra, bg, warning, exclamation }: KpiProps) {
   return (
     <div className="rounded-2xl px-4 py-3 flex flex-col flex-1 min-w-0" style={{ background: bg }}>
-      <span style={{ fontSize: 8, letterSpacing: '0.1em', color: 'rgba(255,255,255,.7)', lineHeight: 1.4 }}
+      <span style={{ fontSize: 14, letterSpacing: '0.1em', color: 'rgba(255,255,255,.7)', lineHeight: 1.4 }}
         className="font-bold uppercase">{topLabel}</span>
       <div className="flex items-end gap-1 mt-1">
-        <span style={{ fontSize: '1.75rem', fontWeight: 900, lineHeight: 1, color: '#fff' }}>{value}</span>
+        <span style={{ fontSize: '1.95rem', fontWeight: 900, lineHeight: 1, color: '#fff' }}>{value}</span>
         {warning    && <AlertTriangle className="w-4 h-4 mb-0.5" style={{ color: '#FCD34D' }} />}
         {exclamation && <span style={{ fontSize: 18, fontWeight: 900, color: '#FCD34D', lineHeight: 1, marginBottom: 2 }}>!</span>}
       </div>
-      <span style={{ fontSize: 8, letterSpacing: '0.12em', color: 'rgba(255,255,255,.85)', marginTop: 4 }}
+      <span style={{ fontSize: 14, letterSpacing: '0.12em', color: 'rgba(255,255,255,.85)', marginTop: 4 }}
         className="font-bold uppercase">{sub}</span>
       {subExtra && (
-        <span style={{ fontSize: 9, color: 'rgba(255,255,255,.6)', marginTop: 1 }}
+        <span style={{ fontSize: 15, color: 'rgba(255,255,255,.6)', marginTop: 1 }}
           className="font-semibold">{subExtra}</span>
       )}
     </div>
@@ -123,7 +123,7 @@ function DistChart({ rows, colors }: { rows: DistRow[]; colors: Record<string, s
     <ResponsiveContainer width="100%" height="100%">
       <BarChart data={rows} barCategoryGap="22%" margin={{ top: 26, right: 8, left: 4, bottom: 4 }}>
         <XAxis dataKey="bucket" interval={0}
-          tick={{ fontSize: 9.5, fontFamily: "'Barlow', sans-serif", fill: '#475569', fontWeight: 600 }}
+          tick={{ fontSize: 15, fontFamily: "'Barlow', sans-serif", fill: '#475569', fontWeight: 600 }}
           axisLine={{ stroke: '#E2E8F0' }} tickLine={false} />
         <YAxis hide domain={[0, maxPct * 1.18]} />
         <Bar dataKey="pct" radius={[4, 4, 0, 0]} isAnimationActive={false} minPointSize={2}>
@@ -134,7 +134,7 @@ function DistChart({ rows, colors }: { rows: DistRow[]; colors: Record<string, s
             if (!it) return null
             const cx = Number(x) + Number(width) / 2
             return (
-              <text x={cx} y={Number(y) - 7} textAnchor="middle" fontFamily="'Barlow', sans-serif" fontSize={11}>
+              <text x={cx} y={Number(y) - 7} textAnchor="middle" fontFamily="'Barlow', sans-serif" fontSize={15}>
                 <tspan fontWeight={800} fill="#1E293B">{fmtPct(it.pct)}</tspan>
                 <tspan dx={4} fontWeight={500} fill="#64748B">{fmtMil(it.value)}</tspan>
               </text>
@@ -162,7 +162,7 @@ function SplitChart({ rows, hasHigh }: { rows: SplitChartRow[]; hasHigh: boolean
     return (
       <text x={Number(x) + Number(width) / 2} y={Number(y) + Number(height) / 2}
         textAnchor="middle" dominantBaseline="central"
-        fontFamily="'Barlow', sans-serif" fontSize={10.5} fontWeight={700} fill="#fff">
+        fontFamily="'Barlow', sans-serif" fontSize={16} fontWeight={700} fill="#fff">
         {fmtPct(pct)} {fmtMil(val)}
       </text>
     )
@@ -172,7 +172,7 @@ function SplitChart({ rows, hasHigh }: { rows: SplitChartRow[]; hasHigh: boolean
     <ResponsiveContainer width="100%" height="100%">
       <BarChart data={rows} barCategoryGap="32%" margin={{ top: 24, right: 8, left: 4, bottom: 4 }}>
         <XAxis dataKey="nome" interval={0}
-          tick={{ fontSize: 10, fontFamily: "'Barlow', sans-serif", fill: '#475569', fontWeight: 600 }}
+          tick={{ fontSize: 16, fontFamily: "'Barlow', sans-serif", fill: '#475569', fontWeight: 600 }}
           axisLine={{ stroke: '#E2E8F0' }} tickLine={false} />
         <YAxis hide domain={[0, maxTotal * 1.22]} />
         <Bar dataKey="pctLow" stackId="a" fill={LOW_COLOR} isAnimationActive={false} radius={hasHigh ? 0 : [4, 4, 0, 0]}>
@@ -187,7 +187,7 @@ function SplitChart({ rows, hasHigh }: { rows: SplitChartRow[]; hasHigh: boolean
               if (!it) return null
               return (
                 <text x={Number(x) + Number(width) / 2} y={Number(y) - 7} textAnchor="middle"
-                  fontFamily="'Barlow', sans-serif" fontSize={11} fontWeight={800} fill="#1E293B">
+                  fontFamily="'Barlow', sans-serif" fontSize={15} fontWeight={800} fill="#1E293B">
                   {fmtPct1(it.totalPct)}
                 </text>
               )
@@ -204,12 +204,12 @@ function Legend({ meta }: { meta: MetricMeta }) {
     <div className="flex items-center gap-4 shrink-0">
       <span className="flex items-center gap-1.5">
         <span className="rounded-full" style={{ width: 9, height: 9, background: LOW_COLOR }} />
-        <span style={{ fontSize: 10, color: '#475569', fontFamily: 'Barlow, sans-serif', fontWeight: 500 }}>{meta.lowLabel}</span>
+        <span style={{ fontSize: 13, color: '#475569', fontFamily: 'Barlow, sans-serif', fontWeight: 500 }}>{meta.lowLabel}</span>
       </span>
       {meta.highLabel && (
         <span className="flex items-center gap-1.5">
           <span className="rounded-full" style={{ width: 9, height: 9, background: HIGH_COLOR }} />
-          <span style={{ fontSize: 10, color: '#475569', fontFamily: 'Barlow, sans-serif', fontWeight: 500 }}>{meta.highLabel}</span>
+          <span style={{ fontSize: 16, color: '#475569', fontFamily: 'Barlow, sans-serif', fontWeight: 500 }}>{meta.highLabel}</span>
         </span>
       )}
     </div>
@@ -217,7 +217,7 @@ function Legend({ meta }: { meta: MetricMeta }) {
 }
 
 const PanelTitle = ({ children }: { children: React.ReactNode }) => (
-  <div style={{ fontSize: 11, fontWeight: 700, letterSpacing: '0.12em', color: NAVY2 }} className="uppercase">
+  <div style={{ fontSize: 14, fontWeight: 700, letterSpacing: '0.12em', color: NAVY2 }} className="uppercase">
     {children}
   </div>
 )
@@ -314,7 +314,7 @@ export default function NutricaoView({ totalCriancas, territorio = '', cidade = 
               onClick={() => setTab(m.key)}
               className="flex-1 rounded-full py-2 transition-all"
               style={{
-                fontSize: 12, fontWeight: 700, letterSpacing: '0.06em',
+                fontSize: 15, fontWeight: 700, letterSpacing: '0.06em',
                 background: active ? NAVY2 : '#EEF2F6',
                 color: active ? '#fff' : '#64748B',
               }}

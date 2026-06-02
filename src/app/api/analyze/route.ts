@@ -2,18 +2,37 @@ import { NextRequest, NextResponse } from 'next/server'
 import OpenAI from 'openai'
 import { executeQuery } from '@/lib/postgres'
 import { DB_SCHEMA } from '@/lib/db-schema'
+import { QUERY_CATALOG, CATALOG_MAP, type CatalogParams } from '@/lib/query-catalog'
+import { resolveCityName, resolveTerritorioName } from '@/lib/city-resolver'
 import type { AnalysisResponse, ChartConfig } from '@/types'
 
 const openai = new OpenAI({ apiKey: process.env.OPENAI_API_KEY })
 const MODEL = process.env.OPENAI_MODEL ?? 'gpt-4o'
 
-// ──────────────────────────────────────────────
-// Phase 1: Question → one or more SQL queries
-// ──────────────────────────────────────────────
-async function generateSQL(question: string): Promise<{
-  queries: { sql: string; label: string }[] | null
+/* ── Descrição do catálogo para o AI ─────────────────────────────────────── */
+const CATALOG_DESC = QUERY_CATALOG.map(t =>
+  `• "${t.id}" [${t.db}] — ${t.description}`
+).join('\n')
+
+/* ── Estrutura de seleção do catálogo ────────────────────────────────────── */
+interface CatalogSelection {
+  catalog_queries: {
+    id: string
+    params: {
+      vacina?: string
+      grupo?: 'Infantil' | 'Neonatal' | 'Pós-neonatal'
+    }
+  }[]
+  custom_sql: { sql: string; label: string }[] | null
+  city_name: string | null
+  territorio_name: string | null
   explanation: string
-}> {
+}
+
+// ──────────────────────────────────────────────────────────────────────────
+// Phase 1: Selecionar do catálogo + extrair parâmetros da pergunta
+// ──────────────────────────────────────────────────────────────────────────
+async function selectFromCatalog(question: string): Promise<CatalogSelection> {
   const response = await openai.chat.completions.create({
     model: MODEL,
     temperature: 0,
@@ -21,87 +40,68 @@ async function generateSQL(question: string): Promise<{
     messages: [
       {
         role: 'system',
-        content: `Você é um especialista em PostgreSQL especializado em análise de dados de saúde pública brasileira.
+        content: `Você é um roteador de consultas para o sistema PPI (Piauí Primeira Infância).
 
+Dado uma pergunta em português, determine qual(is) query(s) do catálogo usar e extraia parâmetros do texto.
+
+━━━━ CATÁLOGO DISPONÍVEL (USE SEMPRE QUE COBRIR A PERGUNTA) ━━━━
+${CATALOG_DESC}
+
+━━━━ REGRAS DE SELEÇÃO (LEIA COM ATENÇÃO) ━━━━
+1. SEMPRE prefira o catálogo. Use custom_sql SOMENTE quando o catálogo não cobre a pergunta.
+2. "cobertura vacinal BCG", "vacinação BCG", "BCG ao longo dos anos" → use "cobertura-vacinal" com params.vacina="BCG"
+3. "mortalidade neonatal", "óbitos neonatais" → use "mortalidade-infantil" com params.grupo="Neonatal"
+4. "mortalidade infantil" (sem especificar) → use "mortalidade-infantil" com params.grupo="Infantil"
+5. "mortalidade pós-neonatal" → use "mortalidade-infantil" com params.grupo="Pós-neonatal"
+6. "mortalidade materna" → use "mortalidade-materna"
+7. "insegurança alimentar", "pobreza", "CadÚnico", "benefícios" → use "seguranca-social"
+8. "crianças cadastradas", "gestantes ativas" → use "dashboard-demographics"
+9. Múltiplos domínios na mesma pergunta → retorne múltiplos catalog_queries (máx 2)
+10. city_name: extraia SOMENTE se mencionar explicitamente um município do Piauí
+
+PARÂMETROS DO CATÁLOGO:
+- "cobertura-vacinal": params pode ter { vacina: "nome exato da vacina" }. Vacinas disponíveis: BCG, Polio, Hepatite B (< 30 Dias), Pentavalente, Pneumocócica 10V, Rotavírus, Meningocócica C, Febre Amarela, Tríplice Viral D1, Tríplice Viral D2, DTP (4º Dose), Varicela, HPV, entre outras.
+- "mortalidade-infantil": params pode ter { grupo: "Infantil" | "Neonatal" | "Pós-neonatal" }. Padrão: "Infantil".
+- "seguranca-social", "educacao", "nutricao", etc.: params pode ser {}
+
+custom_sql APENAS quando o catálogo absolutamente não cobre a pergunta E é sobre DATASUS (tb_fat_gov_*).
+Nunca gere custom_sql para dados de famílias/crianças/gestantes (esses estão no catálogo MySQL).
+
+━━━━ SCHEMA DATASUS (para custom_sql se necessário) ━━━━
 ${DB_SCHEMA}
 
-Dado uma pergunta do usuário em português, gere um ou mais SQLs PostgreSQL para respondê-la.
-
-━━━━ QUANDO AGREGAR SEM DIMENSÃO DE MUNICÍPIO ━━━━
-- Quando o usuário pede totais/tendências para "todos os municípios", "o estado", "geral":
-  → NUNCA retorne uma linha por município — agrupe por ano/mês com SUM(valor)
-  → SEMPRE inclua coluna "periodo" = SUBSTRING(mes,1,3)||'/'||SUBSTRING(ano::text,3,2) como rótulo do eixo X
-  → Exemplo (óbitos neonatais 2022-2026 todos os municípios):
-    SELECT ano,
-           CASE mes WHEN 'Janeiro' THEN 1 WHEN 'Fevereiro' THEN 2 WHEN 'Março' THEN 3
-             WHEN 'Abril' THEN 4 WHEN 'Maio' THEN 5 WHEN 'Junho' THEN 6
-             WHEN 'Julho' THEN 7 WHEN 'Agosto' THEN 8 WHEN 'Setembro' THEN 9
-             WHEN 'Outubro' THEN 10 WHEN 'Novembro' THEN 11 WHEN 'Dezembro' THEN 12 END AS num_mes,
-           mes,
-           SUBSTRING(mes,1,3)||'/'||SUBSTRING(ano::text,3,2) AS periodo,
-           SUM(valor) AS total_obitos
-    FROM tb_fat_gov_mortalidade
-    WHERE "grupoetario (nome)" = 'Neonatal'
-    GROUP BY ano, mes
-    ORDER BY ano, num_mes
-  → Resultado: 1 linha por (ano, mes), coluna "periodo" = "Jan/22", "Fev/22"...
-  → Gráfico: "line" com x_key="periodo", y_key="total_obitos" — linha contínua com todos os pontos
-
-━━━━ QUANDO USAR UMA SÓ QUERY (preferência padrão) ━━━━
-- Comparativo entre duas métricas na MESMA dimensão (ex: nascimentos vs óbitos por município)
-  → Use CTE/JOIN para trazer as duas métricas em colunas do MESMO resultado
-  → Exemplo:
-    WITH nasc AS (SELECT "localidade (nome)" municipio, SUM(valor) nascimentos
-                  FROM tb_fat_gov_nascidos_vivos WHERE ano=2025 GROUP BY 1),
-         obit AS (SELECT "localidade (nome)" municipio, SUM(valor) obitos
-                  FROM tb_fat_gov_mortalidade
-                  WHERE ano=2025 AND "grupoetario (nome)"='Infantil' GROUP BY 1)
-    SELECT n.municipio, n.nascimentos, o.obitos
-    FROM nasc n JOIN obit o USING(municipio)
-    ORDER BY n.nascimentos DESC LIMIT 15
-
-━━━━ QUANDO USAR MÚLTIPLOS SQLs ━━━━
-- O usuário pede explicitamente gráficos de NATUREZAS diferentes (ex: tendência temporal + ranking)
-- Cada métrica precisa de estrutura muito diferente (meses vs municípios)
-- Máximo de 2 queries por resposta
-
-━━━━ REGRAS GERAIS ━━━━
-- NUNCA retorne queries: null alegando impossibilidade — sempre existe uma query válida
-- Perguntas de catálogo/enumeração ("quais são os X", "liste os Y", "quais municípios") são SEMPRE respondíveis:
-    SELECT DISTINCT vacina FROM tb_fat_gov_cobertura_vacinal ORDER BY vacina
-    SELECT DISTINCT "localidade (nome)" FROM tb_fat_gov_nascidos_vivos ORDER BY 1
-- Resultados para gráficos: sempre LIMIT 15-20 quando são municípios/categorias
-- SEMPRE use ROUND() em métricas calculadas: ROUND(SUM(valor)*1000.0/NULLIF(pop,0), 1) — NUNCA retorne decimais longos como 333.333333...
-- Para comparativo entre métricas: prefira uma query com JOIN em vez de duas queries separadas
-- Coluna "label": quando houver múltiplas dimensões (município+vacina), crie:
-    municipio || ' — ' || vacina AS label
-
-Retorne SOMENTE JSON:
+━━━━ FORMATO DE RESPOSTA ━━━━
+Retorne SOMENTE JSON válido:
 {
-  "queries": [
-    { "sql": "SELECT ...", "label": "Descrição curta desta query" },
-    { "sql": "SELECT ...", "label": "Descrição curta desta query" }
+  "catalog_queries": [
+    { "id": "cobertura-vacinal", "params": { "vacina": "BCG" } }
   ],
-  "explanation": "O que estas queries respondem juntas"
+  "custom_sql": null,
+  "city_name": null,
+  "territorio_name": null,
+  "explanation": "Cobertura vacinal BCG por ano (todos os municípios)"
 }
 
-queries: null APENAS se a pergunta for completamente fora do domínio de saúde pública (ex: futebol, receitas culinárias):
-{
-  "queries": null,
-  "explanation": "Motivo"
-}`,
+Exemplos:
+- "BCG ao longo dos anos" → catalog_queries: [{"id":"cobertura-vacinal","params":{"vacina":"BCG"}}], custom_sql: null
+- "mortalidade neonatal em Teresina" → catalog_queries: [{"id":"mortalidade-infantil","params":{"grupo":"Neonatal"}}], city_name: "TERESINA"
+- "insegurança alimentar em Parnaíba" → catalog_queries: [{"id":"seguranca-social","params":{}}], city_name: "PARNAÍBA"
+- "nascidos vivos por município em 2024" → catalog_queries: [], custom_sql: [{"sql":"SELECT...","label":"Nascidos vivos 2024"}]
+
+Se completamente fora do domínio (futebol, receitas, etc.):
+{ "catalog_queries": [], "custom_sql": null, "city_name": null, "territorio_name": null, "explanation": "FORA_DO_DOMINIO: motivo" }`,
       },
       { role: 'user', content: question },
     ],
   })
 
-  return JSON.parse(response.choices[0].message.content!)
+  return JSON.parse(response.choices[0].message.content!) as CatalogSelection
 }
 
-// ──────────────────────────────────────────────
-// Execute one SQL with auto-fix on error
-// ──────────────────────────────────────────────
-async function runSQL(sql: string): Promise<{ data: Record<string, unknown>[]; finalSql: string }> {
+// ──────────────────────────────────────────────────────────────────────────
+// Execute custom PostgreSQL SQL with auto-fix on error
+// ──────────────────────────────────────────────────────────────────────────
+async function runCustomSQL(sql: string): Promise<{ data: Record<string, unknown>[]; finalSql: string }> {
   try {
     const data = await executeQuery(sql)
     return { data, finalSql: sql }
@@ -132,9 +132,9 @@ async function runSQL(sql: string): Promise<{ data: Record<string, unknown>[]; f
   }
 }
 
-// ──────────────────────────────────────────────
-// Phase 2: Data → Insights + multiple charts
-// ──────────────────────────────────────────────
+// ──────────────────────────────────────────────────────────────────────────
+// Phase 3: Data → Insights + charts (unchanged)
+// ──────────────────────────────────────────────────────────────────────────
 async function generateInsights(
   question: string,
   datasets: { sql: string; label: string; data: Record<string, unknown>[] }[],
@@ -149,7 +149,6 @@ async function generateInsights(
     if (total <= 60) {
       dataSection = `Dados (${total} linhas):\n${JSON.stringify(rows, null, 2)}`
     } else {
-      // Top 25 + bottom 15 + numeric stats for full dataset
       const top25 = rows.slice(0, 25)
       const bottom15 = rows.slice(-15)
       const numCols = cols.filter((c) => {
@@ -198,31 +197,17 @@ CONTEXTO — regras de interpretação dos dados:
    - Quando o valor supera 100%, significa que o município vacinou mais pessoas do que a
      população-alvo estimada (supercobertura — fenômeno real e legítimo em municípios pequenos
      que recebem população de cidades vizinhas). Explique esse contexto ao leitor.
-   - Teresina e outras capitais tipicamente ficam entre 90–115% (índice estável por ter
-     denominador populacional grande). Municípios pequenos podem chegar a 200%+ por inflar
-     o numerador sobre denominador baixo — isso NÃO é erro de dados.
 2. O mesmo município aparecendo múltiplas vezes com valores diferentes NÃO é duplicidade — são
-   períodos diferentes (anos, meses) ou vacinas diferentes. Nunca sugira "revisar dados" ou
-   "evitar duplicidades" — os dados estão corretos por design.
+   períodos diferentes (anos, meses) ou vacinas diferentes.
 3. Foque os insights em padrões epidemiológicos reais, não em supostos problemas de qualidade de dados.
 4. PORTE DO MUNICÍPIO — sempre contextualize os dados pelo tamanho do município:
-   - Municípios pequenos (< 10.000 hab): valores absolutos baixos são esperados; taxas por habitante
-     são o indicador relevante. Um óbito em município pequeno pode representar taxa altíssima.
-   - Municípios médios (10.000–100.000 hab): analise tanto valores absolutos quanto relativos.
-   - Municípios grandes (> 100.000 hab, ex: Teresina, Parnaíba, Picos): volumes absolutos altos são
-     esperados — compare pela taxa, não pelo número bruto.
-   - NUNCA compare diretamente números absolutos de municípios de portes muito diferentes sem
-     relativizar. Ex: "Teresina tem 500 óbitos vs Acauã com 3" não é comparação válida sem ajuste.
-5. ANÁLISE GERAL — além dos destaques individuais, identifique:
-   - Padrões regionais (municípios do interior vs capital vs região sul/norte do estado)
-   - Tendências temporais quando há dados de múltiplos anos
-   - Desigualdades entre municípios de mesmo porte (mais relevante que comparar portes diferentes)
-   - Correlações com indicadores socioeconômicos conhecidos do Piauí quando pertinente
+   - Municípios pequenos (< 10.000 hab): valores absolutos baixos são esperados; taxas por habitante são o indicador relevante.
+   - Municípios grandes (> 100.000 hab, ex: Teresina, Parnaíba, Picos): volumes absolutos altos são esperados — compare pela taxa.
+5. DADOS DO CATÁLOGO PPI: quando o dataset tiver coluna "indicador" com "total" e "pct", exiba
+   como ranking horizontal de indicadores com seus percentuais.
 6. COMPARAÇÕES TEMPORAIS — regra obrigatória:
-   - NUNCA compare meses diferentes de anos diferentes (ex: janeiro/2022 vs dezembro/2025 é inválido)
-   - Comparações válidas: mesmo mês em anos diferentes (jan/22 vs jan/23 vs jan/24) OU totais/médias anuais
-   - Para tendência anual: use a soma ou média do ano inteiro, não um mês isolado como representante do ano
-   - Para sazonalidade: compare o mesmo mês entre os anos disponíveis
+   - NUNCA compare meses diferentes de anos diferentes
+   - Para tendência anual: use soma ou média do ano inteiro, não um mês isolado
 
 Analise os datasets e retorne SOMENTE JSON:
 {
@@ -243,32 +228,27 @@ Analise os datasets e retorne SOMENTE JSON:
 }
 
 CAMPO "dataset": índice (0, 1, 2...) indicando qual dataset o gráfico usa.
-Gere UM gráfico por dataset quando fizer sentido visualizar. Se um dataset não for visualizável, omita.
 
 TIPOS DISPONÍVEIS:
 "bar" → comparação entre categorias (≤15 itens)
-"bar_horizontal" → ranking com nomes longos (5–15 itens, 1 linha por item, sem duplicatas no eixo)
-  IMPORTANTE: x_key = coluna TEXTO/CATEGORIA (município, vacina...) — aparece no eixo Y (esquerda)
-              y_key = coluna NUMÉRICA (contagem, índice, média...) — determina o comprimento da barra
+"bar_horizontal" → ranking com nomes longos (5–15 itens, 1 linha por item)
+  x_key = coluna TEXTO/CATEGORIA; y_key = coluna NUMÉRICA
 "line" → série temporal — uma métrica
 "multiline" → série temporal — múltiplas métricas; y_keys: ["col1","col2"]
 "area" → tendência/acumulado no tempo
 "pie" → composição proporcional (≤8 fatias)
-"composed" → barra + linha com DUAS MÉTRICAS DIFERENTES para SÉRIES TEMPORAIS (eixo X = mês/ano); y_key=barra, y_keys=["outra_coluna"] — NUNCA use a mesma coluna em y_key e y_keys
+"composed" → barra + linha para SÉRIES TEMPORAIS; y_key=barra, y_keys=["outra_coluna"]
 "scatter" → correlação dois valores numéricos
 "none" → não visualizável
 
+PARA DATASETS DO CATÁLOGO PPI (com coluna "indicador" e "pct"):
+- Use "bar_horizontal" com x_key="indicador", y_key="pct" para mostrar ranking de indicadores
+- Se tiver coluna "total" e "pct", prefira mostrar pct como barras e total como linha ("composed")
+
 REGRAS:
 - x_key, y_key, y_keys devem ser nomes EXATOS das colunas do dataset indicado
-- Se a coluna "label" existe, use-a como x_key
 - bar_horizontal: só quando x_key não tem valores duplicados no dataset e há ≤15 linhas
-- Dataset com 2+ colunas numéricas e uma coluna de categoria: use "composed" (y_key=maior métrica, y_keys=[menor métrica]) ou "bar" com múltiplas barras via y_keys
-- Para comparativos entre 2+ métricas por município/categoria: use "bar_horizontal" com y_key=métrica principal e y_keys=["métrica2"] — barras agrupadas side-by-side
-- "composed" só quando há DUAS métricas numéricas distintas e eixo X é temporal — se há só uma métrica use "bar" ou "line"
-- Para uma métrica ao longo de anos (2-6 pontos temporais): use "line" — mostra tendência de crescimento/queda melhor que barras
-- Para dataset com coluna "periodo" (ex: "Jan/22"): use "line" com x_key=periodo, y_key=total — linha contínua, todos os pontos visíveis, ticks rotacionados automaticamente
-- Para cobertura de uma vacina por município ao longo de anos: use "line" com x_key=ano, y_key=cobertura_pct (o frontend divide por município automaticamente)
-- Se dataset tiver >20 linhas sem agregação por uma dimensão clara: use "none"
+- Para uma métrica ao longo de anos: use "line"
 - NUNCA retorne "charts": [] quando há colunas numéricas e uma dimensão de categoria com ≤20 valores únicos`,
       },
       {
@@ -296,9 +276,9 @@ REGRAS:
   return { answer: result.answer, insights: result.insights ?? [], charts, followup: result.followup ?? [] }
 }
 
-// ──────────────────────────────────────────────
+// ──────────────────────────────────────────────────────────────────────────
 // POST /api/analyze
-// ──────────────────────────────────────────────
+// ──────────────────────────────────────────────────────────────────────────
 export async function POST(req: NextRequest) {
   try {
     const { question } = await req.json()
@@ -306,30 +286,110 @@ export async function POST(req: NextRequest) {
       return NextResponse.json({ error: 'Pergunta não fornecida.' }, { status: 400 })
     }
 
-    // Phase 1
-    const { queries, explanation } = await generateSQL(question.trim())
-    if (!queries) {
-      return NextResponse.json({ error: explanation, cannotAnswer: true }, { status: 422 })
+    const q = question.trim()
+
+    // ── Phase 1: selecionar catálogo + extrair parâmetros ──────────────────
+    const selection = await selectFromCatalog(q)
+
+    // Fora do domínio
+    if (
+      selection.catalog_queries.length === 0 &&
+      (!selection.custom_sql || selection.custom_sql.length === 0)
+    ) {
+      return NextResponse.json(
+        { error: selection.explanation, cannotAnswer: true },
+        { status: 422 },
+      )
     }
 
-    // Phase 2: Execute all queries
-    const datasets: { sql: string; label: string; data: Record<string, unknown>[] }[] = []
-    for (const q of queries) {
+    // ── Phase 1.5: resolver cidade/território ──────────────────────────────
+    let resolvedCity: { id: number; nome: string } | null = null
+    let resolvedTerritorio: { id: number; nome: string } | null = null
+
+    if (selection.city_name) {
       try {
-        const { data, finalSql } = await runSQL(q.sql)
-        datasets.push({ sql: finalSql, label: q.label, data })
+        resolvedCity = await resolveCityName(selection.city_name)
+      } catch { /* continua sem filtro de cidade */ }
+    }
+
+    if (selection.territorio_name) {
+      try {
+        resolvedTerritorio = await resolveTerritorioName(selection.territorio_name)
+      } catch { /* continua sem filtro de território */ }
+    }
+
+    // ── Phase 2: executar queries ──────────────────────────────────────────
+    const datasets: { sql: string; label: string; data: Record<string, unknown>[] }[] = []
+
+    // 2a. Queries do catálogo
+    for (const cq of selection.catalog_queries) {
+      const template = CATALOG_MAP[cq.id]
+      if (!template) continue
+
+      const catalogParams: CatalogParams = {
+        cidadeId:    resolvedCity?.id,
+        cidadeNome:  resolvedCity?.nome ?? (selection.city_name ?? undefined),
+        territorioId: resolvedTerritorio?.id,
+        vacina:      cq.params?.vacina,
+        grupo:       cq.params?.grupo,
+      }
+
+      try {
+        const data = await template.execute(catalogParams)
+        const cityLabel = resolvedCity ? ` — ${resolvedCity.nome}` : (resolvedTerritorio ? ` — ${resolvedTerritorio.nome}` : '')
+        datasets.push({
+          sql: `[catálogo: ${cq.id}]`,
+          label: `${template.id}${cityLabel}`,
+          data,
+        })
       } catch (err) {
         const msg = err instanceof Error ? err.message : String(err)
-        return NextResponse.json({ error: `Erro na consulta "${q.label}": ${msg}`, sql: q.sql }, { status: 500 })
+        console.error(`[/api/analyze] catálogo "${cq.id}" falhou:`, msg)
+        return NextResponse.json(
+          { error: `Erro ao consultar "${cq.id}": ${msg}` },
+          { status: 500 },
+        )
       }
     }
 
-    // Phase 3
-    const { answer, insights, charts, followup } = await generateInsights(question, datasets)
+    // 2b. Custom SQL (PostgreSQL apenas)
+    if (Array.isArray(selection.custom_sql) && selection.custom_sql.length > 0) {
+      for (const cq of selection.custom_sql) {
+        // Valida que a entrada tem sql e label como strings
+        const sql   = typeof cq?.sql   === 'string' ? cq.sql   : null
+        const label = typeof cq?.label === 'string' ? cq.label : 'Consulta personalizada'
+        if (!sql) {
+          console.warn('[/api/analyze] custom_sql entry sem sql válido, ignorando:', cq)
+          continue
+        }
+        try {
+          const { data, finalSql } = await runCustomSQL(sql)
+          datasets.push({ sql: finalSql, label, data })
+        } catch (err) {
+          const msg = err instanceof Error ? err.message : String(err)
+          return NextResponse.json(
+            { error: `Erro na consulta "${label}": ${msg}`, sql },
+            { status: 500 },
+          )
+        }
+      }
+    }
+
+    if (datasets.length === 0) {
+      return NextResponse.json(
+        { error: 'Nenhum dado retornado pelas consultas selecionadas.', cannotAnswer: true },
+        { status: 422 },
+      )
+    }
+
+    // ── Phase 3: insights + gráficos ──────────────────────────────────────
+    const { answer, insights, charts, followup } = await generateInsights(q, datasets)
+
+    const sqlDisplay = datasets.map(d => d.sql)
 
     const response: AnalysisResponse = {
-      sql: datasets.map(d => d.sql),
-      explanation,
+      sql: sqlDisplay,
+      explanation: selection.explanation,
       answer,
       insights,
       charts,
@@ -341,6 +401,9 @@ export async function POST(req: NextRequest) {
     return NextResponse.json(response)
   } catch (err) {
     console.error('[/api/analyze]', err)
-    return NextResponse.json({ error: err instanceof Error ? err.message : 'Erro interno' }, { status: 500 })
+    return NextResponse.json(
+      { error: err instanceof Error ? err.message : 'Erro interno' },
+      { status: 500 },
+    )
   }
 }

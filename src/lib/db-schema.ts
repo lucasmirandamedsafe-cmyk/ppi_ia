@@ -178,6 +178,46 @@ REGRAS CRÍTICAS PARA GERAÇÃO DE SQL
     ORDER BY m.ano
 `
 
+/* ══════════════════════════════════════════════════════════════════════════
+   BANCO MySQL: dbprimeirainfancia
+   Dados operacionais do sistema PPI — famílias, crianças, gestantes, etc.
+   Filtros padrão: excluido = 0, end_cidade_id <> 283 (Treinamento), id <> 15955 (bairro teste)
+   ════════════════════════════════════════════════════════════════════════ */
+export const MYSQL_SCHEMA = `
+BANCO: MySQL (dbprimeirainfancia) — dados operacionais PPI do Piauí
+
+NOTA: O chat text-to-SQL não gera SQL livre para o MySQL. Em vez disso, usa o
+catálogo de queries pré-definidas (ver QUERY_CATALOG). O schema abaixo serve
+apenas de referência para o AI entender os dados disponíveis.
+
+Tabelas principais:
+  usuario          — crianças (perfil_id IN 5,9) e gestantes. Campos: cpf, nome, data_nascimento, sexo, cor, perfil_id, excluido, end_bairro_id
+  usu_gestacao     — gestações. Campos: usuario_has_unidade_saude_id, status ('Em concepção'), data_ultima_menstruacao, excluido
+  usu_familia      — famílias. Campos: nome, end_bairro_id, excluido
+  roteiro_responder — avaliações de família. Campos: usu_familia_id, roteiro_parecer_id (57=socioeconômico, 53=parentalidade)
+  roteiro_resposta  — respostas do questionário. Campos: roteiro_questao_id, resposta_booleana, roteiro_escolha_id
+  roteiro_questao   — questões do roteiro. Campo: enunciado
+  roteiro_escolha   — opções de escolha. Campo: opcao
+  end_bairro        — bairros. Campos: id, nome ('ZONA RURAL'=rural), end_cidade_id
+  end_cidade        — municípios. Campos: id, nome, territorio_id, end_estado_id (18=Piauí)
+  territorio        — territórios. Campos: id, nome, excluido
+  medidas           — medições antropométricas. Campos: usuario_id, peso, altura, imc, perimetro_cefalico, perimetro_braco, idade_meses, data_registro
+  z_score           — tabelas de referência OMS. Campos: tipo, meses, sexo, class-3, class-2, class2, class3
+  escola_turma_has_aluno — matrículas. Campos: usuario_has_unidade_saude_id, situacao ('ativo'), excluido
+  analise_aplicacao — análises clínicas/BNCC. Campos: usuario_id, analise_id, situacao, excluido
+  analise           — tipos de análise. Campos: id, titulo (BNCC, risco gestacional 36/37/38)
+
+Questões-chave do roteiro (roteiro_questao_id):
+  839, 840 → Insegurança alimentar (roteiro_parecer 53, parentalidade)
+  897      → CadÚnico (booleano)
+  899      → Benefícios sociais (múltipla escolha)
+  908      → Área de risco (booleano)
+  910      → Visita ACS (booleano)
+  911      → Visita CRAS (booleano)
+  896      → Renda per capita (escolha única; roteiro_escolha_id 1086 = 'Até R$105')
+  943, 944 → Insegurança alimentar (roteiro_parecer 57, segurança social)
+`
+
 export const MONTH_ORDER: Record<string, number> = {
   Janeiro: 1, Fevereiro: 2, Março: 3, Abril: 4,
   Maio: 5, Junho: 6, Julho: 7, Agosto: 8,

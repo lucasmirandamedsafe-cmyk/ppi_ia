@@ -36,9 +36,9 @@ function fmt(n: number) {
 function AnoLabel(props: { x?: number; y?: number; width?: number; value?: number; obitos?: number; color?: string; offsetY?: number }) {
   const { x = 0, y = 0, width = 0, value = 0, obitos = 0, color = '#000', offsetY = 0 } = props
   return (
-    <text x={x + width / 2} y={y - 8 + offsetY} textAnchor="middle" fontSize={10.5} fontWeight={600} fill={color}>
+    <text x={x + width / 2} y={y - 8 + offsetY} textAnchor="middle" fontSize={13} fontWeight={600} fill={color}>
       {fmt(value)}/1mil
-      <tspan x={x + width / 2} dy={13} fontWeight={400} fill="#64748b" fontSize={10}>
+      <tspan x={x + width / 2} dy={13} fontWeight={400} fill="#64748b" fontSize={13}>
         {obitos} óbitos
       </tspan>
     </text>
@@ -75,13 +75,13 @@ export default function MortalidadeInfantilView({ cidade, onSelectCity }: { cida
       {/* Header */}
       <div className="flex items-center justify-between">
         <div>
-          <h2 className="text-base font-bold text-slate-800">Mortalidade Infantil</h2>
-          <p className="text-xs text-slate-400">Fonte: Sistema de Informações sobre Mortalidade (SIM)</p>
+          <h2 className="text-lg font-bold text-slate-800">Mortalidade Infantil</h2>
+          <p className="text-sm text-slate-400">Fonte: Sistema de Informações sobre Mortalidade (SIM)</p>
         </div>
         <button
           onClick={() => fetchData(grupo)}
           disabled={loading}
-          className="flex items-center gap-1.5 text-xs text-slate-500 hover:text-slate-700 px-3 py-1.5 rounded-lg hover:bg-surface border border-border transition-all disabled:opacity-50"
+          className="flex items-center gap-1.5 text-sm text-slate-500 hover:text-slate-700 px-3 py-1.5 rounded-lg hover:bg-surface border border-border transition-all disabled:opacity-50"
         >
           <RefreshCw className={`w-3.5 h-3.5 ${loading ? 'animate-spin' : ''}`} />
           Atualizar
@@ -100,17 +100,17 @@ export default function MortalidadeInfantilView({ cidade, onSelectCity }: { cida
           <div className="flex flex-col gap-4">
             {/* KPI card */}
             <div className="rounded-2xl p-5" style={{ background: '#1B5E42' }}>
-              <p className="text-[10px] font-bold text-emerald-200 uppercase tracking-widest mb-4">
+              <p className="text-[13px] font-bold text-emerald-200 uppercase tracking-widest mb-4">
                 Dados de Mortalidade Infantil ({data.anoRecente})
               </p>
               <div className="flex gap-6">
                 <div>
                   <p className="text-4xl font-bold text-white leading-none">{fmt(data.taxaTotais)}</p>
-                  <p className="text-[11px] text-emerald-200 mt-1.5 uppercase tracking-wide">Óbitos Totais</p>
+                  <p className="text-[14px] text-emerald-200 mt-1.5 uppercase tracking-wide">Óbitos Totais</p>
                 </div>
                 <div>
                   <p className="text-4xl font-bold text-white leading-none">{fmt(data.taxaEvitaveis)}</p>
-                  <p className="text-[11px] text-emerald-200 mt-1.5 uppercase tracking-wide">Causas Evitáveis</p>
+                  <p className="text-[14px] text-emerald-200 mt-1.5 uppercase tracking-wide">Causas Evitáveis</p>
                 </div>
               </div>
             </div>
@@ -125,12 +125,12 @@ export default function MortalidadeInfantilView({ cidade, onSelectCity }: { cida
           <div className="flex flex-col gap-4 min-h-0">
             {/* Grupo etário selector */}
             <div className="flex items-center gap-2">
-              <span className="text-[10px] font-bold text-slate-400 uppercase tracking-widest mr-2">Grupo Etário</span>
+              <span className="text-[13px] font-bold text-slate-400 uppercase tracking-widest mr-2">Grupo Etário</span>
               {GRUPOS.map((g) => (
                 <button
                   key={g}
                   onClick={() => handleGrupo(g)}
-                  className={`px-4 py-1.5 rounded-lg text-xs font-semibold transition-all border ${
+                  className={`px-4 py-1.5 rounded-lg text-sm font-semibold transition-all border ${
                     grupo === g
                       ? 'bg-slate-800 text-white border-slate-800'
                       : 'bg-white text-slate-500 border-border hover:border-slate-400'
@@ -144,21 +144,21 @@ export default function MortalidadeInfantilView({ cidade, onSelectCity }: { cida
             {/* Gráfico por ano */}
             <div className="flex-1 bg-card border border-border rounded-2xl p-4 flex flex-col">
               <div className="flex items-center justify-between mb-2">
-                <p className="text-xs font-bold text-slate-700 uppercase tracking-wide">Taxa de Mortalidade Infantil | Por Ano</p>
-                <p className="text-[10px] text-slate-400">Fonte: Sistema de Informações sobre Mortalidade (SIM)</p>
+                <p className="text-sm font-bold text-slate-700 uppercase tracking-wide">Taxa de Mortalidade Infantil | Por Ano</p>
+                <p className="text-[13px] text-slate-400">Fonte: Sistema de Informações sobre Mortalidade (SIM)</p>
               </div>
               <div className="flex items-center gap-4 mb-2">
-                <div className="flex items-center gap-1.5"><span className="w-3 h-3 rounded-sm" style={{ background: COR_TOTAIS }} /><span className="text-[11px] text-slate-500">Óbitos totais</span></div>
-                <div className="flex items-center gap-1.5"><span className="w-3 h-3 rounded-sm" style={{ background: COR_EVITAVEIS }} /><span className="text-[11px] text-slate-500">Causas evitáveis</span></div>
+                <div className="flex items-center gap-1.5"><span className="w-3 h-3 rounded-sm" style={{ background: COR_TOTAIS }} /><span className="text-[14px] text-slate-500">Óbitos totais</span></div>
+                <div className="flex items-center gap-1.5"><span className="w-3 h-3 rounded-sm" style={{ background: COR_EVITAVEIS }} /><span className="text-[14px] text-slate-500">Causas evitáveis</span></div>
               </div>
               <div className="flex-1">
                 <ResponsiveContainer width="100%" height="100%">
                   <BarChart data={data.porAno} margin={{ top: 56, right: 16, left: -10, bottom: 0 }} barGap={4} barCategoryGap="30%">
-                    <XAxis dataKey="ano" tick={{ fontSize: 11, fill: '#64748b' }} axisLine={false} tickLine={false} />
-                    <YAxis tick={{ fontSize: 11, fill: '#64748b' }} axisLine={false} tickLine={false} />
+                    <XAxis dataKey="ano" tick={{ fontSize: 14, fill: '#64748b' }} axisLine={false} tickLine={false} />
+                    <YAxis tick={{ fontSize: 14, fill: '#64748b' }} axisLine={false} tickLine={false} />
                     <Tooltip
                       formatter={(v: number, name: string) => [`${fmt(v)}/1mil`, name === 'taxaTotais' ? 'Óbitos totais' : 'Causas evitáveis']}
-                      contentStyle={{ fontSize: 12, borderRadius: 8, border: '1px solid #e2e8f0' }}
+                      contentStyle={{ fontSize: 15, borderRadius: 8, border: '1px solid #e2e8f0' }}
                     />
                     <Bar dataKey="taxaTotais" fill={COR_TOTAIS} radius={[3, 3, 0, 0]}>
                       <LabelList
@@ -169,13 +169,13 @@ export default function MortalidadeInfantilView({ cidade, onSelectCity }: { cida
                           const cx = x + width / 2
                           return (
                             <g>
-                              <text x={cx} y={y - 30} textAnchor="middle" fontSize={10.5} fontWeight={600} fill={COR_TOTAIS}>
+                              <text x={cx} y={y - 30} textAnchor="middle" fontSize={13} fontWeight={600} fill={COR_TOTAIS}>
                                 {fmt(d.taxaTotais)}/1mil
-                                <tspan x={cx} dy={13} fontWeight={400} fill="#94a3b8" fontSize={10}>{d.obitosTotais} óbitos</tspan>
+                                <tspan x={cx} dy={13} fontWeight={400} fill="#94a3b8" fontSize={13}>{d.obitosTotais} óbitos</tspan>
                               </text>
-                              <text x={cx} y={y - 4} textAnchor="middle" fontSize={10.5} fontWeight={600} fill={COR_EVITAVEIS}>
+                              <text x={cx} y={y - 4} textAnchor="middle" fontSize={13} fontWeight={600} fill={COR_EVITAVEIS}>
                                 {fmt(d.taxaEvitaveis)}/1mil
-                                <tspan x={cx} dy={13} fontWeight={400} fill="#94a3b8" fontSize={10}>{d.obitosEvitaveis} óbitos</tspan>
+                                <tspan x={cx} dy={13} fontWeight={400} fill="#94a3b8" fontSize={13}>{d.obitosEvitaveis} óbitos</tspan>
                               </text>
                             </g>
                           )
@@ -192,14 +192,14 @@ export default function MortalidadeInfantilView({ cidade, onSelectCity }: { cida
             {!cidade && (
             <div className="flex-1 bg-card border border-border rounded-2xl p-4 flex flex-col">
               <div className="flex items-center justify-between mb-2">
-                <p className="text-xs font-bold text-slate-700 uppercase tracking-wide">
+                <p className="text-sm font-bold text-slate-700 uppercase tracking-wide">
                   Taxa de Mortalidade Infantil ({data.anoRecente}) | Por Cidade
                 </p>
-                <p className="text-[10px] text-slate-400">Fonte: Sistema de Informações sobre Mortalidade (SIM)</p>
+                <p className="text-[13px] text-slate-400">Fonte: Sistema de Informações sobre Mortalidade (SIM)</p>
               </div>
               <div className="flex items-center gap-4 mb-2">
-                <div className="flex items-center gap-1.5"><span className="w-3 h-3 rounded-sm" style={{ background: COR_TOTAIS }} /><span className="text-[11px] text-slate-500">Óbitos totais</span></div>
-                <div className="flex items-center gap-1.5"><span className="w-3 h-3 rounded-sm" style={{ background: COR_EVITAVEIS }} /><span className="text-[11px] text-slate-500">Causas evitáveis</span></div>
+                <div className="flex items-center gap-1.5"><span className="w-3 h-3 rounded-sm" style={{ background: COR_TOTAIS }} /><span className="text-[14px] text-slate-500">Óbitos totais</span></div>
+                <div className="flex items-center gap-1.5"><span className="w-3 h-3 rounded-sm" style={{ background: COR_EVITAVEIS }} /><span className="text-[14px] text-slate-500">Causas evitáveis</span></div>
               </div>
               <div className="flex-1">
                 <ResponsiveContainer width="100%" height="100%">
@@ -211,14 +211,14 @@ export default function MortalidadeInfantilView({ cidade, onSelectCity }: { cida
                     barGap={2}
                   >
                     <XAxis type="number" hide domain={[0, maxTaxa * 1.1]} />
-                    <YAxis type="category" dataKey="cidade" tick={{ fontSize: 11, fill: '#475569' }} axisLine={false} tickLine={false} width={85} />
+                    <YAxis type="category" dataKey="cidade" tick={{ fontSize: 14, fill: '#475569' }} axisLine={false} tickLine={false} width={85} />
                     <Bar dataKey="taxaTotais" fill={COR_TOTAIS} radius={[0, 3, 3, 0]}>
                       <LabelList
                         content={(props) => {
                           const { x = 0, y = 0, width = 0, value = 0, index = 0 } = props as { x: number; y: number; width: number; value: number; index: number }
                           const d = data.porCidade[index]
                           return (
-                            <text x={x + width + 6} y={y + 9} fill={COR_TOTAIS} fontSize={11} fontWeight={600}>
+                            <text x={x + width + 6} y={y + 9} fill={COR_TOTAIS} fontSize={14} fontWeight={600}>
                               {fmt(value)}/1mil
                               <tspan fill="#64748b" fontWeight={400}> {d?.obitosTotais} óbitos</tspan>
                             </text>
@@ -232,7 +232,7 @@ export default function MortalidadeInfantilView({ cidade, onSelectCity }: { cida
                           const { x = 0, y = 0, width = 0, value = 0, index = 0 } = props as { x: number; y: number; width: number; value: number; index: number }
                           const d = data.porCidade[index]
                           return (
-                            <text x={x + width + 6} y={y + 9} fill={COR_EVITAVEIS} fontSize={11} fontWeight={600}>
+                            <text x={x + width + 6} y={y + 9} fill={COR_EVITAVEIS} fontSize={14} fontWeight={600}>
                               {fmt(value)}/1mil
                               <tspan fill="#64748b" fontWeight={400}> {d?.obitosEvitaveis} óbitos</tspan>
                             </text>

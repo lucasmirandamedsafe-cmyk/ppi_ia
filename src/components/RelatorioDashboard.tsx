@@ -5,7 +5,7 @@ import {
   PieChart, Pie, Cell, BarChart, Bar, XAxis, YAxis,
   ResponsiveContainer, LabelList,
 } from 'recharts'
-import { RefreshCw } from 'lucide-react'
+import { RefreshCw, Users, MapPin, Smile, Heart, ClipboardList, Activity, AlertTriangle, Baby, Palette, HeartPulse } from 'lucide-react'
 import SaudeView from './SaudeView'
 import NutricaoView from './NutricaoView'
 import EducacaoView from './EducacaoView'
@@ -14,6 +14,7 @@ import SegurancaView from './SegurancaView'
 import MortalidadeMaternaView from './MortalidadeMaternaView'
 import MortalidadeInfantilView from './MortalidadeInfantilView'
 import CoberturaVacinalView from './CoberturaVacinalView'
+import CarretinhaView from './CarretinhaView'
 import PiauiMap from './PiauiMap'
 import SearchSelect from './SearchSelect'
 import RelatorioIAModal from './RelatorioIAModal'
@@ -56,6 +57,7 @@ const TABS = [
   { id: 'mortalidade-materna', label: 'Mort. Materna',  bg: '#1B5E42' },
   { id: 'mortalidade-infantil',label: 'Mort. Infantil', bg: '#1B3A6B' },
   { id: 'cobertura-vacinal',   label: 'Cob. Vacinal',   bg: '#7C3AED' },
+  { id: 'carretinha',          label: 'Carretinha',     bg: '#0891B2' },
 ]
 
 const COR_COLOR_MAP: Record<string, string> = {
@@ -98,12 +100,12 @@ function BarLabelFaixa(props: Record<string, unknown>) {
   if (!entry) return null
   return (
     <g>
-      <text x={x + width / 2} y={y + 22} textAnchor="middle" fill="#fff"
-        fontSize={13} fontWeight={700} fontFamily="'Barlow Condensed', sans-serif">
+      <text x={x + width / 2} y={y - 16} textAnchor="middle" fill="#1e293b"
+        fontSize={16} fontWeight={700} fontFamily="'Barlow Condensed', sans-serif">
         {entry.pct}
       </text>
-      <text x={x + width / 2} y={y + 37} textAnchor="middle" fill="rgba(255,255,255,.8)"
-        fontSize={10} fontFamily="'Barlow Condensed', sans-serif">
+      <text x={x + width / 2} y={y - 2} textAnchor="middle" fill="#64748b"
+        fontSize={13} fontFamily="'Barlow Condensed', sans-serif">
         {entry.total.toLocaleString('pt-BR')}
       </text>
     </g>
@@ -124,7 +126,7 @@ function makeDonutLabel(data: { pct: string; value: number }[]) {
     if (!entry) return null
     return (
       <text x={x} y={y} textAnchor={x > Number(cx) ? 'start' : 'end'} dominantBaseline="central"
-        fontSize={10} fontFamily="'Barlow Condensed', sans-serif" fill={NAVY2} fontWeight={600}>
+        fontSize={16} fontFamily="'Barlow Condensed', sans-serif" fill={NAVY2} fontWeight={600}>
         {entry.pct} ({entry.value.toLocaleString('pt-BR')})
       </text>
     )
@@ -272,13 +274,14 @@ export default function RelatorioDashboard() {
 
   const corKpiOrder = ['AMARELA', 'PARDA', 'PRETA', 'BRANCA', 'INDÍGENA']
   const kpiExtras = [
-    { sub: 'ZONA RURAL', value: loading ? '...' : pctRural, bg: '#1E293B' },
+    { sub: 'ZONA RURAL', value: loading ? '...' : pctRural, bg: '#1E293B', Icon: MapPin },
     ...corKpiOrder.map(c => {
       const entry = corData.find(d => d.cor === c)
       return {
         sub:   c + 'S',
         value: loading ? '...' : (entry?.pct ?? '0,00%'),
         bg:    COR_KPI_BG[c] ?? '#475569',
+        Icon:  Palette,
       }
     }),
   ]
@@ -387,28 +390,37 @@ export default function RelatorioDashboard() {
       </nav>
 
       {/* ── KPI ROW (oculto nas tabs com view própria e no modo gestantes) ── */}
-      {!['saude','nutricao','educacao','parentalidade','seguranca','mortalidade-materna','mortalidade-infantil','cobertura-vacinal'].includes(activeTab) && !(activeTab === 'demografia' && group === 'gestantes') && <div className="shrink-0 px-4 pt-3 pb-2 flex gap-2">
+      {!['saude','nutricao','educacao','parentalidade','seguranca','mortalidade-materna','mortalidade-infantil','cobertura-vacinal','carretinha'].includes(activeTab) && !(activeTab === 'demografia' && group === 'gestantes') && <div className="shrink-0 px-4 pt-3 pb-2 flex gap-2">
         {/* Main KPI — crianças */}
         <div style={{ background: GREEN, minWidth: 148 }} className="rounded-2xl px-4 py-3 flex flex-col shrink-0">
-          <span style={{ fontSize: 8, letterSpacing: '0.12em', color: 'rgba(255,255,255,.8)' }} className="font-bold uppercase">CRIANÇAS DE 0 A 6 ANOS</span>
-          <span style={{ fontSize: '2rem', fontWeight: 900, lineHeight: 1, color: '#fff', marginTop: 6 }}>{criancasVal}</span>
-          <span style={{ fontSize: 9, letterSpacing: '0.15em', color: 'rgba(255,255,255,.8)', marginTop: 4 }} className="font-bold uppercase">CADASTRADAS</span>
+          <div className="flex items-center justify-between">
+            <span style={{ fontSize: 14, letterSpacing: '0.12em', color: 'rgba(255,255,255,.8)' }} className="font-bold uppercase">CRIANÇAS DE 0 A 6 ANOS</span>
+            <Baby className="w-4 h-4 shrink-0" style={{ color: 'rgba(255,255,255,.35)' }} />
+          </div>
+          <span style={{ fontSize: '2.4rem', fontWeight: 900, lineHeight: 1, color: '#fff', marginTop: 6 }}>{criancasVal}</span>
+          <span style={{ fontSize: 15, letterSpacing: '0.15em', color: 'rgba(255,255,255,.8)', marginTop: 4 }} className="font-bold uppercase">CADASTRADAS</span>
         </div>
 
         {/* Breakdown KPIs */}
         {kpiExtras.map(card => (
           <div key={card.sub} style={{ background: card.bg, flex: 1 }} className="rounded-2xl px-3 py-3 flex flex-col min-w-0">
-            <span style={{ fontSize: 7, letterSpacing: '0.1em', color: 'rgba(255,255,255,.65)', lineHeight: 1.3 }} className="font-bold uppercase">CRIANÇAS DE 0 A 6 ANOS</span>
-            <span style={{ fontSize: '1.55rem', fontWeight: 900, lineHeight: 1, color: '#fff', marginTop: 4 }}>{card.value}</span>
-            <span style={{ fontSize: 8, letterSpacing: '0.14em', color: 'rgba(255,255,255,.75)', marginTop: 4 }} className="font-bold uppercase">{card.sub}</span>
+            <div className="flex items-center justify-between">
+              <span style={{ fontSize: 13, letterSpacing: '0.1em', color: 'rgba(255,255,255,.65)', lineHeight: 1.3 }} className="font-bold uppercase">CRIANÇAS DE 0 A 6 ANOS</span>
+              <card.Icon className="w-4 h-4 shrink-0" style={{ color: 'rgba(255,255,255,.35)' }} />
+            </div>
+            <span style={{ fontSize: '1.95rem', fontWeight: 900, lineHeight: 1, color: '#fff', marginTop: 4 }}>{card.value}</span>
+            <span style={{ fontSize: 14, letterSpacing: '0.14em', color: 'rgba(255,255,255,.75)', marginTop: 4 }} className="font-bold uppercase">{card.sub}</span>
           </div>
         ))}
 
         {/* Gestantes KPI */}
         <div style={{ background: PINK, minWidth: 120 }} className="rounded-2xl px-3 py-3 flex flex-col shrink-0">
-          <span style={{ fontSize: 7, letterSpacing: '0.1em', color: 'rgba(255,255,255,.8)' }} className="font-bold uppercase">GESTANTES ATIVAS</span>
-          <span style={{ fontSize: '2rem', fontWeight: 900, lineHeight: 1, color: '#fff', marginTop: 6 }}>{gestantesVal}</span>
-          <span style={{ fontSize: 8, letterSpacing: '0.14em', color: 'rgba(255,255,255,.75)', marginTop: 4 }} className="font-bold uppercase">EM CONCEPÇÃO</span>
+          <div className="flex items-center justify-between">
+            <span style={{ fontSize: 13, letterSpacing: '0.1em', color: 'rgba(255,255,255,.8)' }} className="font-bold uppercase">GESTANTES ATIVAS</span>
+            <HeartPulse className="w-4 h-4 shrink-0" style={{ color: 'rgba(255,255,255,.35)' }} />
+          </div>
+          <span style={{ fontSize: '2.4rem', fontWeight: 900, lineHeight: 1, color: '#fff', marginTop: 6 }}>{gestantesVal}</span>
+          <span style={{ fontSize: 14, letterSpacing: '0.14em', color: 'rgba(255,255,255,.75)', marginTop: 4 }} className="font-bold uppercase">EM CONCEPÇÃO</span>
         </div>
       </div>}
 
@@ -416,24 +428,27 @@ export default function RelatorioDashboard() {
       {activeTab === 'demografia' && group === 'gestantes' && (
         <div className="shrink-0 px-4 pt-3 pb-2 flex gap-2">
           {[
-            { label: 'GESTANTES',            value: loadingSaude ? '...' : (saude?.total ?? metrics?.gestantes ?? 0).toLocaleString('pt-BR'), bg: '#0F766E', warn: false, excl: false },
-            { label: 'ZONA RURAL',           value: loadingSaude ? '...' : (saude?.pctZonaRural    ?? 0).toFixed(2).replace('.',',') + '%', bg: '#1B3A6B', warn: true,  excl: false },
-            { label: 'ADOLESCENTES',         value: loadingSaude ? '...' : (saude?.pctAdolescentes ?? 0).toFixed(2).replace('.',',') + '%', bg: '#B45309', warn: false, excl: true  },
-            { label: 'IMA (35 ANOS OU MAIS)', value: loadingSaude ? '...' : (saude?.pctIma         ?? 0).toFixed(2).replace('.',',') + '%', bg: '#7C3AED', warn: true,  excl: false },
-            { label: 'MAIS DE 6 CONSULTAS',  value: loadingSaude ? '...' : (saude?.pctMais6        ?? 0).toFixed(2).replace('.',',') + '%', bg: '#EA580C', warn: false, excl: false },
-            { label: 'ESTRATIFICADAS',       value: loadingSaude ? '...' : (saude?.pctEstratifc    ?? 0).toFixed(2).replace('.',',') + '%', bg: '#DB2777', warn: false, excl: false },
-            { label: 'EM ALTO RISCO',        value: loadingSaude ? '...' : (saude?.pctAltoRisco    ?? 0).toFixed(2).replace('.',',') + '%', bg: '#0F766E', warn: true,  excl: false },
+            { label: 'GESTANTES',            value: loadingSaude ? '...' : (saude?.total ?? metrics?.gestantes ?? 0).toLocaleString('pt-BR'), bg: '#0F766E', warn: false, excl: false, Icon: Users },
+            { label: 'ZONA RURAL',           value: loadingSaude ? '...' : (saude?.pctZonaRural    ?? 0).toFixed(2).replace('.',',') + '%', bg: '#1B3A6B', warn: true,  excl: false, Icon: MapPin },
+            { label: 'ADOLESCENTES',         value: loadingSaude ? '...' : (saude?.pctAdolescentes ?? 0).toFixed(2).replace('.',',') + '%', bg: '#B45309', warn: false, excl: true,  Icon: Smile },
+            { label: 'IMA (35 ANOS OU MAIS)', value: loadingSaude ? '...' : (saude?.pctIma         ?? 0).toFixed(2).replace('.',',') + '%', bg: '#7C3AED', warn: true,  excl: false, Icon: Heart },
+            { label: 'MAIS DE 6 CONSULTAS',  value: loadingSaude ? '...' : (saude?.pctMais6        ?? 0).toFixed(2).replace('.',',') + '%', bg: '#EA580C', warn: false, excl: false, Icon: ClipboardList },
+            { label: 'ESTRATIFICADAS',       value: loadingSaude ? '...' : (saude?.pctEstratifc    ?? 0).toFixed(2).replace('.',',') + '%', bg: '#DB2777', warn: false, excl: false, Icon: Activity },
+            { label: 'EM ALTO RISCO',        value: loadingSaude ? '...' : (saude?.pctAltoRisco    ?? 0).toFixed(2).replace('.',',') + '%', bg: '#0F766E', warn: true,  excl: false, Icon: AlertTriangle },
           ].map((card, i) => (
             <div key={i} className="rounded-2xl px-4 py-3 flex flex-col flex-1 min-w-0"
               style={{ background: card.bg }}>
-              <span style={{ fontSize: 8, letterSpacing: '0.12em', color: 'rgba(255,255,255,.7)' }}
-                className="font-bold uppercase">GESTANTES</span>
+              <div className="flex items-center justify-between">
+                <span style={{ fontSize: 14, letterSpacing: '0.12em', color: 'rgba(255,255,255,.7)' }}
+                  className="font-bold uppercase">GESTANTES</span>
+                <card.Icon className="w-4 h-4 shrink-0" style={{ color: 'rgba(255,255,255,.35)' }} />
+              </div>
               <div className="flex items-end gap-1 mt-1">
-                <span style={{ fontSize: '2rem', fontWeight: 900, lineHeight: 1, color: '#fff' }}>{card.value}</span>
+                <span style={{ fontSize: '2.4rem', fontWeight: 900, lineHeight: 1, color: '#fff' }}>{card.value}</span>
                 {card.warn && <span style={{ fontSize: 14, fontWeight: 900, color: '#FCD34D', lineHeight: 1, marginBottom: 3 }}>⚠</span>}
                 {card.excl && <span style={{ fontSize: 18, fontWeight: 900, color: '#FCD34D', lineHeight: 1, marginBottom: 2 }}>!</span>}
               </div>
-              <span style={{ fontSize: 8, letterSpacing: '0.12em', color: 'rgba(255,255,255,.85)', marginTop: 4 }}
+              <span style={{ fontSize: 14, letterSpacing: '0.12em', color: 'rgba(255,255,255,.85)', marginTop: 4 }}
                 className="font-bold uppercase">{card.label}</span>
             </div>
           ))}
@@ -449,9 +464,10 @@ export default function RelatorioDashboard() {
       <div className="flex-1 flex flex-col min-h-0" style={{ display: activeTab === 'mortalidade-materna'  ? 'flex' : 'none' }}><MortalidadeMaternaView  cidade={cidadeNome ?? null} onSelectCity={selectCityByName} /></div>
       <div className="flex-1 flex flex-col min-h-0" style={{ display: activeTab === 'mortalidade-infantil' ? 'flex' : 'none' }}><MortalidadeInfantilView cidade={cidadeNome ?? null} onSelectCity={selectCityByName} /></div>
       <div className="flex-1 flex flex-col min-h-0" style={{ display: activeTab === 'cobertura-vacinal'    ? 'flex' : 'none' }}><CoberturaVacinalView    cidade={cidadeNome ?? null} onSelectCity={selectCityByName} /></div>
+      <div className="flex-1 flex flex-col min-h-0" style={{ display: activeTab === 'carretinha'           ? 'flex' : 'none' }}><CarretinhaView active={activeTab === 'carretinha'} cidade={cidadeNome ?? null} /></div>
 
       {/* ── MAIN CONTENT (demografia + outras tabs) ──────────────────────── */}
-      {!['saude','nutricao','educacao','parentalidade','seguranca','mortalidade-materna','mortalidade-infantil','cobertura-vacinal'].includes(activeTab) && (
+      {!['saude','nutricao','educacao','parentalidade','seguranca','mortalidade-materna','mortalidade-infantil','cobertura-vacinal','carretinha'].includes(activeTab) && (
       <div className="flex-1 px-4 pb-4 grid min-h-0 gap-3" style={{ gridTemplateColumns: '220px 1fr' }}>
 
         {/* LEFT PANEL ─────────────────────────────────────────────────── */}
@@ -468,7 +484,7 @@ export default function RelatorioDashboard() {
                   style={{
                     flex: 1,
                     fontFamily: "'Barlow Condensed', sans-serif",
-                    fontSize: 12,
+                    fontSize: 15,
                     fontWeight: 700,
                     letterSpacing: '0.12em',
                     background: active ? color : '#fff',
@@ -486,10 +502,10 @@ export default function RelatorioDashboard() {
           </div>
 
           <div className="flex-1 p-4 flex flex-col min-h-0">
-            <div style={{ fontSize: '1.6rem', fontWeight: 800, lineHeight: 1.15, color: NAVY2 }}>
+            <div style={{ fontSize: '1.85rem', fontWeight: 800, lineHeight: 1.15, color: NAVY2 }}>
               {group === 'criancas' ? 'Demografia das crianças' : 'Perfil das gestantes'}
             </div>
-            <div style={{ fontSize: 12, color: '#94A3B8', marginTop: 4, fontFamily: 'Barlow, sans-serif' }}>
+            <div style={{ fontSize: 15, color: '#94A3B8', marginTop: 4, fontFamily: 'Barlow, sans-serif' }}>
               {group === 'criancas'
                 ? `${(metrics?.criancas ?? 0).toLocaleString('pt-BR')} cadastradas`
                 : `${(metrics?.gestantes ?? 0).toLocaleString('pt-BR')} ativas`}
@@ -510,14 +526,14 @@ export default function RelatorioDashboard() {
 
             {/* Donut — Zona */}
             <div className="bg-white rounded-2xl p-4 flex flex-col shadow-sm" style={{ flex: '0 0 42%' }}>
-              <div style={{ fontSize: 11, fontWeight: 700, letterSpacing: '0.14em', color: NAVY2 }} className="uppercase mb-1">
+              <div style={{ fontSize: 14, fontWeight: 700, letterSpacing: '0.14em', color: NAVY2 }} className="uppercase mb-1">
                 {group === 'criancas' ? 'Crianças por Zona' : 'Gestantes por Zona'}
               </div>
               <div className="flex gap-3 mb-2">
                 {zonaData.map(z => (
                   <div key={z.name} className="flex items-center gap-1.5">
                     <div className="w-2.5 h-2.5 rounded-full shrink-0" style={{ background: z.color }} />
-                    <span style={{ fontSize: 9, color: '#64748B', fontFamily: 'Barlow, sans-serif', fontWeight: 500 }}>
+                    <span style={{ fontSize: 15, color: '#64748B', fontFamily: 'Barlow, sans-serif', fontWeight: 500 }}>
                       {z.name}
                     </span>
                   </div>
@@ -549,19 +565,19 @@ export default function RelatorioDashboard() {
 
             {/* Bar — Faixa etária */}
             <div className="bg-white rounded-2xl p-4 flex flex-col shadow-sm flex-1 min-w-0">
-              <div style={{ fontSize: 11, fontWeight: 700, letterSpacing: '0.14em', color: NAVY2 }} className="uppercase mb-3">
+              <div style={{ fontSize: 14, fontWeight: 700, letterSpacing: '0.14em', color: NAVY2 }} className="uppercase mb-3">
                 {group === 'criancas' ? 'Crianças por Faixa Etária' : 'Gestantes por Trimestre'}
               </div>
               <div className="flex-1 min-h-0">
                 <ResponsiveContainer width="100%" height="100%">
-                  <BarChart data={faixaData} barCategoryGap="25%" margin={{ top: 10, right: 10, left: 0, bottom: 0 }}>
+                  <BarChart data={faixaData} barCategoryGap="25%" margin={{ top: 44, right: 10, left: 0, bottom: 0 }}>
                     <XAxis
                       dataKey="faixa"
-                      tick={{ fontSize: 10, fontFamily: "'Barlow Condensed', sans-serif", fill: '#64748B', fontWeight: 600 }}
+                      tick={{ fontSize: 16, fontFamily: "'Barlow Condensed', sans-serif", fill: '#64748B', fontWeight: 600 }}
                       axisLine={false}
                       tickLine={false}
                     />
-                    <YAxis hide domain={[0, (Math.max(...faixaData.map(d => d.total)) || 35000) * 1.2]} />
+                    <YAxis hide domain={[0, (Math.max(...faixaData.map(d => d.total)) || 35000) * 1.35]} />
                     <Bar dataKey="total" fill="#0F766E" radius={[4, 4, 0, 0]}>
                       <LabelList content={(props) => {
                         const { x, y, width, index } = props as { x: number; y: number; width: number; index: number }
@@ -569,12 +585,12 @@ export default function RelatorioDashboard() {
                         if (!entry) return null
                         return (
                           <g>
-                            <text x={x + width / 2} y={y + 22} textAnchor="middle" fill="#fff"
-                              fontSize={13} fontWeight={700} fontFamily="'Barlow Condensed', sans-serif">
+                            <text x={x + width / 2} y={y - 16} textAnchor="middle" fill="#1e293b"
+                              fontSize={16} fontWeight={700} fontFamily="'Barlow Condensed', sans-serif">
                               {entry.pct}
                             </text>
-                            <text x={x + width / 2} y={y + 37} textAnchor="middle" fill="rgba(255,255,255,.8)"
-                              fontSize={10} fontFamily="'Barlow Condensed', sans-serif">
+                            <text x={x + width / 2} y={y - 2} textAnchor="middle" fill="#64748b"
+                              fontSize={13} fontFamily="'Barlow Condensed', sans-serif">
                               {entry.total.toLocaleString('pt-BR')}
                             </text>
                           </g>
@@ -590,29 +606,29 @@ export default function RelatorioDashboard() {
           {/* Bottom: Cor/Raça (crianças) ou Estratificação de Risco (gestantes) */}
           {group === 'criancas' ? (
             <div className="bg-white rounded-2xl p-4 shadow-sm shrink-0" style={{ height: 170 }}>
-              <div style={{ fontSize: 11, fontWeight: 700, letterSpacing: '0.14em', color: NAVY2 }} className="uppercase mb-2">
+              <div style={{ fontSize: 14, fontWeight: 700, letterSpacing: '0.14em', color: NAVY2 }} className="uppercase mb-2">
                 Crianças por Cor / Raça
               </div>
               <ResponsiveContainer width="100%" height={120}>
-                <BarChart data={corData} barCategoryGap="18%" margin={{ top: 4, right: 8, left: 0, bottom: 0 }}>
+                <BarChart data={corData} barCategoryGap="18%" margin={{ top: 32, right: 8, left: 0, bottom: 0 }}>
                   <XAxis dataKey="cor"
-                    tick={{ fontSize: 9, fontFamily: "'Barlow Condensed', sans-serif", fill: '#64748B', fontWeight: 600 }}
+                    tick={{ fontSize: 15, fontFamily: "'Barlow Condensed', sans-serif", fill: '#64748B', fontWeight: 600 }}
                     axisLine={false} tickLine={false} />
-                  <YAxis hide domain={[0, (corData[0]?.total ?? 90000) * 1.1]} />
+                  <YAxis hide domain={[0, (corData[0]?.total ?? 90000) * 1.35]} />
                   <Bar dataKey="total" radius={[3, 3, 0, 0]}>
                     {corData.map((entry, i) => <Cell key={i} fill={entry.color} />)}
-                    <LabelList position="insideTop" content={(props) => {
+                    <LabelList position="top" content={(props) => {
                       const { x, y, width, index } = props as { x: number; y: number; width: number; index: number }
                       const entry = corData[index]
                       if (!entry) return null
                       return (
                         <g>
-                          <text x={Number(x) + Number(width) / 2} y={Number(y) + 16} textAnchor="middle"
-                            fontSize={11} fontWeight={700} fill="#fff" fontFamily="'Barlow Condensed', sans-serif">
+                          <text x={Number(x) + Number(width) / 2} y={Number(y) - 14} textAnchor="middle"
+                            fontSize={15} fontWeight={700} fill="#1e293b" fontFamily="'Barlow Condensed', sans-serif">
                             {entry.pct}
                           </text>
-                          <text x={Number(x) + Number(width) / 2} y={Number(y) + 29} textAnchor="middle"
-                            fontSize={9} fill="rgba(255,255,255,.85)" fontFamily="'Barlow Condensed', sans-serif">
+                          <text x={Number(x) + Number(width) / 2} y={Number(y) - 2} textAnchor="middle"
+                            fontSize={15} fill="#64748b" fontFamily="'Barlow Condensed', sans-serif">
                             {entry.total.toLocaleString('pt-BR')}
                           </text>
                         </g>
@@ -624,7 +640,7 @@ export default function RelatorioDashboard() {
             </div>
           ) : (
             <div className="bg-white rounded-2xl p-4 shadow-sm shrink-0" style={{ height: 170 }}>
-              <div style={{ fontSize: 11, fontWeight: 700, letterSpacing: '0.14em', color: NAVY2 }} className="uppercase mb-3">
+              <div style={{ fontSize: 14, fontWeight: 700, letterSpacing: '0.14em', color: NAVY2 }} className="uppercase mb-3">
                 Estratificação de Risco
               </div>
               <div className="flex flex-col gap-2">
@@ -635,8 +651,8 @@ export default function RelatorioDashboard() {
                 ].map(row => (
                   <div key={row.label} className="flex flex-col gap-0.5">
                     <div className="flex justify-between">
-                      <span style={{ fontSize: 10, color: '#475569', fontFamily: 'Barlow, sans-serif' }}>{row.label}</span>
-                      <span style={{ fontSize: 10, fontWeight: 700, color: NAVY2 }}>{row.value.toLocaleString('pt-BR')} <span style={{ color: '#94A3B8', fontWeight: 400 }}>({Math.max(0, row.pct).toFixed(2).replace('.', ',')}%)</span></span>
+                      <span style={{ fontSize: 16, color: '#475569', fontFamily: 'Barlow, sans-serif' }}>{row.label}</span>
+                      <span style={{ fontSize: 16, fontWeight: 700, color: NAVY2 }}>{row.value.toLocaleString('pt-BR')} <span style={{ color: '#94A3B8', fontWeight: 400 }}>({Math.max(0, row.pct).toFixed(2).replace('.', ',')}%)</span></span>
                     </div>
                     <div className="h-1.5 rounded-full bg-gray-100 overflow-hidden">
                       <div className="h-full rounded-full" style={{ width: `${Math.max(0, Math.min(row.pct, 100))}%`, background: row.color }} />
