@@ -159,15 +159,43 @@ const sqlEncam = (loc: LocationFilter) => `
     ) AS bncc_total
 `
 
+/* ── Encaminhamentos por especialidade ───────────────────────────────────── */
+const sqlEncamEspecialidade = (loc: LocationFilter) => {
+  const join = hasFilter(loc)
+    ? `JOIN usuario u ON u.id = aa.usuario_id JOIN end_bairro b ON b.id = u.end_bairro_id`
+    : ''
+  return `
+    SELECT ar.resposta AS especialidade, COUNT(DISTINCT aa.usuario_id) AS n
+    FROM analise_aplicacao aa
+    JOIN analise a ON a.id = aa.analise_id AND a.titulo LIKE '%BNCC%'
+    JOIN ana_resposta_ana ara ON ara.analise_aplicacao_id = aa.id
+    JOIN ana_resposta ar ON ar.id = ara.ana_resposta_id AND ar.excluido = 0
+    ${join}
+    WHERE aa.excluido = 0 AND aa.usuario_id IS NOT NULL
+      ${cityFilter(loc, 'b.end_cidade_id')}
+      AND ar.resposta IN (
+        'Acompanhamento com psicólogo(a)',
+        'Acompanhamento com psicopedagogo(a)',
+        'Acompanhamento com assistencia social',
+        'Avaliação com Neuropediatra',
+        'Avaliação com Fonoaudiólogo(a)',
+        'Avaliação com Médico na UBS'
+      )
+    GROUP BY ar.resposta
+    ORDER BY n DESC
+  `
+}
+
 export async function GET(req: Request) {
   try {
     const loc = parseLocation(req)
-    const [totalRows, matriculadosRows, freqRows, encamRows, breakdownRows] = await Promise.all([
+    const [totalRows, matriculadosRows, freqRows, encamRows, breakdownRows, encamEspRows] = await Promise.all([
       queryMySQL<{ total: number; creche_total: number; pre_total: number }>(sqlTotal(loc)),
       queryMySQL<{ matriculados: number; creche_mat: number; pre_mat: number }>(sqlMatriculados(loc)),
       queryMySQL<{ presencas: number; total_aulas: number }>(sqlFreq(loc)),
       queryMySQL<{ encam: number; bncc_total: number }>(sqlEncam(loc)),
       queryMySQL<{ zona: string; cor: string; etapa: string; sim: number; nao: number; total: number }>(sqlMatriculaBreakdown(loc)),
+      queryMySQL<{ especialidade: string; n: number }>(sqlEncamEspecialidade(loc)),
     ])
 
     const t          = totalRows[0]
@@ -236,6 +264,11 @@ export async function GET(req: Request) {
       pctPreEscola:    pct(preMat, preTotal),
       encamIntersetorial:    encam,
       pctEncamIntersetorial: pct(encam, bnccTotal),
+      encamEspecialidade: encamEspRows.map(r => ({
+        label: String(r.especialidade),
+        n: Number(r.n),
+        pct: pct(Number(r.n), bnccTotal),
+      })),
     })
   } catch (err) {
     console.error('[/api/educacao-metrics]', err)

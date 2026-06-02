@@ -7,9 +7,11 @@
 export interface ReportCorRow { label: string; total: number; pct: number; cls: string }
 export interface ReportMesParto { mes: string; n: number; pct: number; badge: 'green' | 'yellow' | 'gray'; relevancia: string }
 export interface ReportInfRow { grupo: string; obitos: number; evitaveis: number; pctEvit: number }
-export interface ReportPesoRow { label: string; n: number; pct: number; badge: string }
+export interface ReportPesoRow { label: string; n: number; pct: number; badge: string; n12m: number; nMais12m: number }
 export interface ReportBnccRow { indicador: string; avaliadas: number; encam: number; status: 'green' | 'yellow' | 'red'; statusLabel: string }
-export interface ReportVacina { label: string; pct: number | null; cls: '' | 'medio' | 'baixo' }
+export interface ReportEncamEsp { label: string; n: number; pct: number }
+export interface ReportVacina { label: string; pct: number | null }
+export interface ReportVacinaGrupo { titulo: string; items: ReportVacina[] }
 export interface ReportRendaRow { label: string; n: number; pct: number; cls: string }
 export interface ReportListItem { label: string; total: number; pct: number }
 export interface ReportCarretinha {
@@ -24,6 +26,8 @@ export interface ReportCarretinha {
   porIdade: ReportListItem[]
   porZona: ReportListItem[]
 }
+
+export interface ReportMatPorAno { ano: number; taxa: number; obitos: number }
 
 export interface ReportData {
   municipio: string
@@ -48,11 +52,15 @@ export interface ReportData {
   matObitos: number
   matTendencia: 'up' | 'down' | 'neutral'
   matTendLabel: string
+  matPorAno: ReportMatPorAno[]
   infBrasil: number | null
   infPiaui: number | null
   infMun: number | null
   infTable: ReportInfRow[]
   pesoDist: ReportPesoRow[]
+  estaturaDist: { label: string; n: number; pct: number }[]
+  cefalicoDist: { label: string; n: number; pct: number }[]
+  braquialDist: { label: string; n: number; pct: number }[]
   estaturaComDados: number; estaturaPct: number
   imcN: number; imcPct: number
   cefalicoComDados: number; cefalicoPct: number
@@ -60,7 +68,8 @@ export interface ReportData {
   matriculados: number; pctMatriculados: number; matUrbana: number; matRural: number
   naoMatriculados: number; pctNaoMatriculados: number; naoUrbana: number; naoRural: number
   bncc: ReportBnccRow[]
-  vacinas: ReportVacina[]
+  encamEspecialidade: ReportEncamEsp[]
+  vacinaGrupos: ReportVacinaGrupo[]
   vacAno: number | string
   monoTotal: number
   assistTotal: number
@@ -283,14 +292,19 @@ const STYLE = `
   .alerta p { font-size:11.5px; color:var(--muted); line-height:1.55; }
 
   /* ─── VACCINE CARDS ─── */
-  .vacina-grid { display:grid; grid-template-columns:repeat(3,1fr); gap:12px; margin-bottom:22px; }
-  .vacina-card { background:#fff; border-radius:13px; padding:16px; border:1px solid var(--line); box-shadow:0 2px 10px rgba(20,35,60,.04); }
-  .vacina-card label { display:block; font-size:10.5px; font-weight:700; color:var(--muted); margin-bottom:11px; text-transform:uppercase; letter-spacing:.5px; }
-  .vacina-progress { height:8px; background:#ece8df; border-radius:100px; overflow:hidden; margin-bottom:9px; }
-  .vacina-progress .fill { height:100%; border-radius:100px; background:var(--green); }
-  .vacina-progress .fill.baixo { background:#d83a3a; } .vacina-progress .fill.medio { background:var(--yellow); }
-  .vacina-pct { font-family:'Bricolage Grotesque',sans-serif; font-size:21px; font-weight:800; color:var(--ink); }
-  .vacina-pct small { font-size:11px; font-weight:400; color:var(--muted); }
+  .vacina-grupo { margin-bottom:20px; }
+  .vacina-grupo-titulo { font-family:'Bricolage Grotesque',sans-serif; font-size:11px; font-weight:700; text-transform:uppercase; letter-spacing:1.4px; color:var(--navy); margin-bottom:10px; padding-bottom:6px; border-bottom:2px solid var(--line); }
+  .vacina-grid { display:grid; grid-template-columns:repeat(4,1fr); gap:10px; }
+  .vacina-card { border-radius:11px; padding:14px 14px 12px; display:flex; flex-direction:column; gap:8px; }
+  .vacina-card.verde { background:#10956d; } .vacina-card.laranja { background:#e8650a; }
+  .vacina-card label { font-size:10.5px; font-weight:600; color:rgba(255,255,255,.85); line-height:1.3; }
+  .vacina-pct { font-family:'Bricolage Grotesque',sans-serif; font-size:22px; font-weight:800; color:#fff; line-height:1; }
+  .vacina-pct small { font-size:10px; font-weight:400; color:rgba(255,255,255,.65); margin-left:2px; }
+  .vacina-progress { height:5px; background:rgba(255,255,255,.25); border-radius:100px; overflow:hidden; }
+  .vacina-progress .fill { height:100%; border-radius:100px; background:rgba(255,255,255,.75); }
+  .vacina-legenda { display:flex; gap:18px; margin-bottom:14px; }
+  .vacina-legenda span { display:flex; align-items:center; gap:7px; font-size:11px; font-weight:600; color:var(--muted); }
+  .vacina-legenda .dot { width:11px; height:11px; border-radius:50%; flex-shrink:0; }
 
   /* ─── INSIGHTS ─── */
   .insight-card { border-radius:14px; padding:18px 22px; margin-bottom:13px; display:flex; gap:16px; align-items:flex-start;
@@ -364,6 +378,139 @@ const STYLE = `
   }
 `
 
+/* ── gráfico de linha SVG (mortalidade por ano) ──────────────────────────── */
+function lineChart(rows: ReportMatPorAno[], color: string, unidade: string): string {
+  if (!rows.length) return ''
+  const W = 666, H = 170, PL = 46, PR = 16, PT = 20, PB = 36
+  const iW = W - PL - PR, iH = H - PT - PB
+  const maxTaxa = Math.max(...rows.map(r => r.taxa), 1)
+  const xOf = (i: number) => PL + (rows.length === 1 ? iW / 2 : i / (rows.length - 1) * iW)
+  const yOf = (v: number) => PT + iH - (v / maxTaxa) * iH
+
+  const pts = rows.map((r, i) => `${xOf(i)},${yOf(r.taxa)}`).join(' ')
+  const area = `${PL},${PT + iH} ` + rows.map((r, i) => `${xOf(i)},${yOf(r.taxa)}`).join(' ') + ` ${xOf(rows.length - 1)},${PT + iH}`
+
+  const labels = rows.map((r, i) => {
+    const x = xOf(i), y = yOf(r.taxa)
+    const isFirst = i === 0, isLast = i === rows.length - 1
+    const anchor = isFirst ? 'start' : isLast ? 'end' : 'middle'
+    const valueLabel = r.taxa > 0 ? `<text x="${x}" y="${y - 7}" text-anchor="${anchor}" font-size="9.5" font-weight="700" fill="${color}">${r.taxa.toFixed(1).replace('.', ',')}</text>` : ''
+    return `
+      <circle cx="${x}" cy="${y}" r="4" fill="${color}" />
+      ${valueLabel}
+      <text x="${x}" y="${H - 6}" text-anchor="${anchor}" font-size="10" fill="#5d6b7e">${r.ano}</text>`
+  }).join('')
+
+  const yLines = [0, 0.25, 0.5, 0.75, 1].map(f => {
+    const v = maxTaxa * f, y = yOf(v)
+    return `<line x1="${PL}" x2="${W - PR}" y1="${y}" y2="${y}" stroke="#e8e3d8" stroke-width="1" />
+      <text x="${PL - 4}" y="${y + 3.5}" text-anchor="end" font-size="9" fill="#8a9ab0">${v.toFixed(0)}</text>`
+  }).join('')
+
+  return `<div style="margin-bottom:22px">
+    <svg viewBox="0 0 ${W} ${H}" xmlns="http://www.w3.org/2000/svg" style="width:100%;display:block;overflow:visible">
+      ${yLines}
+      <polyline points="${pts}" fill="none" stroke="${color}" stroke-width="2.5" stroke-linejoin="round" stroke-linecap="round"/>
+      <polygon points="${area}" fill="${color}" opacity="0.08"/>
+      ${labels}
+    </svg>
+    <div style="text-align:center;font-size:10px;color:#8a9ab0;margin-top:2px">${unidade}</div>
+  </div>`
+}
+
+/* ── gráfico de linha SVG genérico (label + value) ───────────────────────── */
+function lineChartLabels(rows: { label: string; value: number }[], color: string, unidade: string): string {
+  if (!rows.length) return ''
+  const W = 666, H = 180, PL = 46, PR = 16, PT = 28, PB = 44
+  const iW = W - PL - PR, iH = H - PT - PB
+  const maxVal = Math.max(...rows.map(r => r.value), 1)
+  const xOf = (i: number) => PL + (rows.length === 1 ? iW / 2 : i / (rows.length - 1) * iW)
+  const yOf = (v: number) => PT + iH - (v / maxVal) * iH
+
+  const pts = rows.map((r, i) => `${xOf(i)},${yOf(r.value)}`).join(' ')
+  const area = `${xOf(0)},${PT + iH} ` + rows.map((r, i) => `${xOf(i)},${yOf(r.value)}`).join(' ') + ` ${xOf(rows.length - 1)},${PT + iH}`
+
+  const dotRadius = rows.length <= 6 ? 5 : 4
+
+  const nodes = rows.map((r, i) => {
+    const x = xOf(i), y = yOf(r.value)
+    const isFirst = i === 0, isLast = i === rows.length - 1
+    const anchor = isFirst ? 'start' : isLast ? 'end' : 'middle'
+    const lines = r.label.split('/') // "Janeiro/2025" → duas linhas
+    const labelLines = lines.map((l, li) =>
+      `<tspan x="${x}" dy="${li === 0 ? '0' : '13'}">${esc(l)}</tspan>`
+    ).join('')
+    return `
+      <circle cx="${x}" cy="${y}" r="${dotRadius}" fill="${color}" stroke="#fff" stroke-width="1.5"/>
+      <text x="${x}" y="${y - 10}" text-anchor="${anchor}" font-size="10" font-weight="800" fill="${color}">${r.value}</text>
+      <text x="${x}" y="${PT + iH + 14}" text-anchor="${anchor}" font-size="9.5" fill="#5d6b7e">${labelLines}</text>`
+  }).join('')
+
+  const yLines = [0, 0.5, 1].map(f => {
+    const v = Math.round(maxVal * f), y = yOf(maxVal * f)
+    return `<line x1="${PL}" x2="${W - PR}" y1="${y}" y2="${y}" stroke="#e8e3d8" stroke-width="1" stroke-dasharray="${f === 0 || f === 1 ? 'none' : '4,3'}"/>
+      <text x="${PL - 5}" y="${y + 4}" text-anchor="end" font-size="9" fill="#8a9ab0">${v}</text>`
+  }).join('')
+
+  return `<div style="margin-bottom:18px">
+    <svg viewBox="0 0 ${W} ${H}" xmlns="http://www.w3.org/2000/svg" style="width:100%;display:block;overflow:visible">
+      ${yLines}
+      <polygon points="${area}" fill="${color}" opacity="0.09"/>
+      <polyline points="${pts}" fill="none" stroke="${color}" stroke-width="2.5" stroke-linejoin="round" stroke-linecap="round"/>
+      ${nodes}
+    </svg>
+    <div style="text-align:center;font-size:10px;color:#8a9ab0;margin-top:2px">${esc(unidade)}</div>
+  </div>`
+}
+
+/* ── gráfico de barras verticais SVG (distribuição por classificação) ────── */
+function barChartVertical(rows: { label: string; n: number; pct: number }[], title: string): string {
+  if (!rows.length) return ''
+  const BAR_COLORS: Record<string, string> = {
+    'Normal': '#10956d',
+    'Sem dados': '#94a3b8',
+    'Muito Baixo Peso': '#e8650a', 'Baixo Peso': '#e8650a',
+    'Estatura Muito Baixa': '#e8650a', 'Estatura Baixa': '#e8650a',
+    'Magreza Acentuada': '#e8650a', 'Magreza': '#e8650a',
+    'Peso Elevado': '#f0a92e',
+    'Estatura Z-Score 3': '#f0a92e',
+    'Sobrepeso': '#f0a92e', 'Obesidade': '#f0a92e',
+    'Microcefalia': '#e8650a', 'Macrocefalia': '#f0a92e',
+    'Perímetro Baixo': '#e8650a',
+  }
+  const W = 666, H = 200, PB = 50, PT = 40, PL = 10, PR = 10
+  const iW = W - PL - PR, iH = H - PT - PB
+  const n = rows.length
+  const colW = iW / n
+  const barW = Math.min(colW * 0.55, 72)
+  const maxPct = Math.max(...rows.map(r => r.pct), 1)
+
+  const bars = rows.map((r, i) => {
+    const x = PL + colW * i + colW / 2
+    const bH = maxPct > 0 ? (r.pct / maxPct) * iH : 0
+    const by = PT + iH - bH
+    const color = BAR_COLORS[r.label] ?? '#18406e'
+    const isNormal = r.label === 'Normal'
+    const labelLines = r.label.split(' ')
+    const labelY = PT + iH + 14
+    const lineH = 13
+    return `
+      <rect x="${x - barW / 2}" y="${by}" width="${barW}" height="${bH}" rx="5" fill="${color}" opacity="${isNormal ? 1 : 0.85}"/>
+      <text x="${x}" y="${by - 6}" text-anchor="middle" font-size="11" font-weight="800" fill="${color}">${r.pct.toFixed(2).replace('.', ',')}%</text>
+      <text x="${x}" y="${by - 6 - 13}" text-anchor="middle" font-size="10" fill="#5d6b7e">${r.n.toLocaleString('pt-BR')}</text>
+      ${labelLines.map((l, li) => `<text x="${x}" y="${labelY + li * lineH}" text-anchor="middle" font-size="9.5" fill="#5d6b7e">${esc(l)}</text>`).join('')}
+    `
+  }).join('')
+
+  return `<div style="background:#fff;border-radius:13px;border:1px solid var(--line);padding:18px 20px 8px;margin-bottom:20px;box-shadow:0 2px 10px rgba(20,35,60,.04)">
+    <p style="font-family:'Bricolage Grotesque',sans-serif;font-size:11px;font-weight:800;text-transform:uppercase;letter-spacing:1.2px;color:var(--navy);margin-bottom:10px">${esc(title)}</p>
+    <svg viewBox="0 0 ${W} ${H}" xmlns="http://www.w3.org/2000/svg" style="width:100%;display:block;overflow:visible">
+      <line x1="${PL}" x2="${W - PR}" y1="${PT + iH}" y2="${PT + iH}" stroke="#e8e3d8" stroke-width="1"/>
+      ${bars}
+    </svg>
+  </div>`
+}
+
 /* ── render helpers ──────────────────────────────────────────────────────── */
 const topbar = (d: ReportData) => `
   <div class="page-topbar">
@@ -387,7 +534,7 @@ const C = { green: '#10956d', purple: '#9d4cb3', yellow: '#f0a92e', orange: '#e8
 
 const SPARK = `<svg viewBox="0 0 24 24" fill="currentColor"><path d="M12 2l2.2 6.3L20.5 10l-6.3 2.2L12 18.5 9.8 12.2 3.5 10l6.3-1.7z"/></svg>`
 const iaNote = (texto?: string) => texto
-  ? `<div class="ia-note"><span class="tag">${SPARK}IA</span><p><b>Apontamento:</b> ${esc(texto)}</p></div>`
+  ? `<div class="ia-note"><p><b>Apontamento:</b> ${esc(texto)}</p></div>`
   : ''
 
 /* ── build ───────────────────────────────────────────────────────────────── */
@@ -408,15 +555,39 @@ export function buildReportHtml(d: ReportData, n: ReportNarrative): string {
     ? d.infTable.map(r => `<tr><td>${esc(r.grupo)}</td><td class="num">${fmt(r.obitos)}</td><td class="num">${fmt(r.evitaveis)}</td><td>${pct(r.pctEvit)}</td></tr>`).join('')
     : `<tr><td colspan="4" style="text-align:center;color:var(--muted)">Sem óbitos registrados no período</td></tr>`
 
-  const pesoRows = d.pesoDist.map(r => `<tr><td><span class="badge ${r.badge}">${esc(r.label)}</span></td><td class="num">${fmt(r.n)}</td><td>${pct(r.pct)}</td></tr>`).join('')
+  const pesoRows = d.pesoDist.map(r => `<tr><td><span class="badge ${r.badge}">${esc(r.label)}</span></td><td class="num">${fmt(r.n)}</td><td>${pct(r.pct)}</td><td class="num">${fmt(r.n12m)}</td><td class="num">${fmt(r.nMais12m)}</td></tr>`).join('')
+
+  const badgeNut = (label: string) => {
+    const l = label.toLowerCase()
+    if (l === 'sem dados') return 'badge-gray'
+    if (/muito baixo|muito baixa|magreza acentuada|microcefalia|perímetro baixo/i.test(label)) return 'badge-red'
+    if (/baixo|baixa|magreza/i.test(label)) return 'badge-yellow'
+    if (/normal/i.test(label)) return 'badge-green'
+    return 'badge-yellow'
+  }
+  const simpleDistRows = (rows: { label: string; n: number; pct: number }[]) =>
+    rows.map(r => `<tr><td><span class="badge ${badgeNut(r.label)}">${esc(r.label)}</span></td><td class="num">${fmt(r.n)}</td><td>${pct(r.pct)}</td></tr>`).join('')
+
+  const estaturaRows = simpleDistRows(d.estaturaDist)
+  const cefalicoRows = simpleDistRows(d.cefalicoDist)
+  const braquialRows = simpleDistRows(d.braquialDist)
 
   const bnccRows = d.bncc.length
     ? d.bncc.map(r => `<tr><td>${esc(r.indicador)}</td><td class="num">${fmt(r.avaliadas)}</td><td class="num">${fmt(r.encam)}</td><td><span class="badge badge-${r.status}">${esc(r.statusLabel)}</span></td></tr>`).join('')
     : `<tr><td colspan="4" style="text-align:center;color:var(--muted)">Sem avaliações registradas</td></tr>`
 
-  const vacCards = d.vacinas.map(v =>
-    `<div class="vacina-card"><label>${esc(v.label)}</label><div class="vacina-progress"><div class="fill ${v.cls}" style="width:${w(v.pct)}%"></div></div><div class="vacina-pct">${v.pct === null ? '—' : pct(v.pct)} <small>cobertura ${esc(String(d.vacAno))}</small></div></div>`
-  ).join('')
+  const vacGrupos = d.vacinaGrupos.map(g => {
+    const cards = g.items.map(v => {
+      const cls = (v.pct ?? 0) >= 80 ? 'verde' : 'laranja'
+      const wPct = Math.min(100, Math.max(0, v.pct ?? 0))
+      return `<div class="vacina-card ${cls}">
+        <label>${esc(v.label)}</label>
+        <div class="vacina-progress"><div class="fill" style="width:${wPct}%"></div></div>
+        <div class="vacina-pct">${v.pct === null ? '—' : pct(v.pct)}<small>/${esc(String(d.vacAno))}</small></div>
+      </div>`
+    }).join('')
+    return `<div class="vacina-grupo"><div class="vacina-grupo-titulo">${esc(g.titulo)}</div><div class="vacina-grid">${cards}</div></div>`
+  }).join('')
 
   const rendaBars = d.renda.map(r =>
     `<div class="bar-row"><div class="bar-label">${esc(r.label)}</div><div class="bar-track"><div class="bar-fill ${r.cls}" style="width:${w(r.pct)}%"></div></div><div class="bar-pct">${pct(r.pct)}</div><div class="bar-value">${fmt(r.n)}</div></div>`
@@ -540,8 +711,12 @@ export function buildReportHtml(d: ReportData, n: ReportNarrative): string {
       <div class="stat-card c-yellow"><label>Alto risco identificado</label><div class="value">${fmt(d.gestAltoRisco)}</div><div class="sub">Estratificação exclusiva do PPI</div></div>
     </div>
     <div class="alerta amarelo"><div class="alerta-icon">⚠️</div><div><h4>Estratificação de risco — funcionalidade exclusiva do PPI</h4><p>A estratificação de risco gestacional é uma funcionalidade nova e exclusiva da plataforma PPI, não disponível no sistema PEC. Permite ao município identificar proativamente gestantes que necessitam de atenção reforçada, antecipando complicações e garantindo um pré-natal mais seguro.</p></div></div>
+    <div class="alerta verde"><div class="alerta-icon">🩺</div><div><h4>Gestantes de alto risco — Acompanhamento com Piauí Saúde Digital</h4><p>As gestantes classificadas como alto risco devem realizar <strong>acompanhamento conjunto com o Piauí Saúde Digital</strong>, programa do Governo do Estado que oferece telemedicina para todos os hospitais estaduais do Piauí. Condutas especializadas — incluindo obstetrícia de alto risco  — podem ser solicitadas diretamente pela plataforma, garantindo acesso sem deslocamento. Certifique-se de que todas essas gestantes estão <strong>cadastradas e atualizadas no PPI</strong> para melhor rastreabilidade e gestão dos dados.</p></div></div>
     <p class="subsection-title">Meses prováveis de parto</p>
-    <div class="table-wrap"><table><thead><tr><th>Mês</th><th>Nº de gestantes</th><th>% do total</th><th>Relevância</th></tr></thead><tbody>${mesesRows}</tbody></table></div>
+    ${d.mesesParto.length
+      ? lineChartLabels(d.mesesParto.map(m => ({ label: m.mes, value: m.n })), '#9d4cb3', 'Nº de gestantes com parto previsto por mês')
+      : '<div class="note">Sem dados de data provável de parto registrados.</div>'}
+    ${d.mesesParto.length ? `<div class="table-wrap"><table><thead><tr><th>Mês</th><th>Nº de gestantes</th><th>% do total</th><th>Relevância</th></tr></thead><tbody>${mesesRows}</tbody></table></div>` : ''}
     <div class="note">💡 O mês provável de parto é fundamental para organizar a rede de saúde: garantia de leitos, escalas de equipes obstétricas e provisão de insumos.</div>
     ${iaNote(n.notas?.gestantes)}
   </div>
@@ -557,6 +732,7 @@ export function buildReportHtml(d: ReportData, n: ReportNarrative): string {
       <div class="stat-card c-orange"><label>Óbitos maternos totais</label><div class="value">${fmt(d.matObitos)}</div><div class="sub">No período de referência</div></div>
       <div class="stat-card"><label>Tendência histórica</label><div class="value">${d.matTendencia === 'up' ? '↑' : d.matTendencia === 'down' ? '↓' : '→'}</div><span class="trend ${d.matTendencia === 'down' ? 'up' : d.matTendencia === 'up' ? 'down' : 'neutral'}">${esc(d.matTendLabel)}</span></div>
     </div>
+    ${d.matPorAno.length ? `<p class="subsection-title">Evolução histórica da taxa de mortalidade materna</p>${lineChart(d.matPorAno, '#f0a92e', 'Taxa por 100 mil nascidos vivos · Fonte: SIM/DATASUS')}` : ''}
     <div class="fontes-box"><h4>Fonte dos dados</h4><ul><li><strong>Mortalidade materna</strong> Sistema de Informação sobre Mortalidade — SIM (DATASUS / Ministério da Saúde)</li></ul></div>
     ${iaNote(n.notas?.mortMaterna)}
   </div>
@@ -580,19 +756,15 @@ export function buildReportHtml(d: ReportData, n: ReportNarrative): string {
   ${sec('6', C.purple, 'Nutrição', 'Estado Nutricional das Crianças', 'Peso · Estatura · IMC · Perímetro Cefálico · Perímetro Braquial')}
   <div class="section-body">
     <p class="subsection-title">Peso (valores absolutos e %)</p>
-    <div class="table-wrap"><table><thead><tr><th>Classificação</th><th>Nº de crianças</th><th>Percentual</th></tr></thead><tbody>${pesoRows}</tbody></table></div>
-    <div class="note">ℹ️ Crianças classificadas como "Sem dados" estão cadastradas no PPI, mas ainda não possuem nenhuma medida registrada.</div>
-    <div class="stat-grid cols-3" style="margin-top:20px">
-      <div class="stat-card c-purple"><label>Estatura</label><div class="value">${fmt(d.estaturaComDados)}</div><div class="sub">${pct(d.estaturaPct)} com dados registrados</div></div>
-      <div class="stat-card c-purple"><label>IMC registrado</label><div class="value">${fmt(d.imcN)}</div><div class="sub">${pct(d.imcPct)} do total avaliado</div></div>
-      <div class="stat-card c-purple"><label>Perímetro Cefálico</label><div class="value">${fmt(d.cefalicoComDados)}</div><div class="sub">${pct(d.cefalicoPct)} com dados registrados</div></div>
-    </div>
-    <div class="alerta amarelo"><div class="alerta-icon">📏</div><div><h4>Atenção ao Perímetro Cefálico</h4><p>Discrepâncias nos dados de perímetro cefálico podem refletir diferenças de preenchimento entre o PPI e o PEC. Reforçamos a importância do registro correto e padronizado diretamente no PPI.</p></div></div>
-    <div class="alerta verde" style="border-left-color:var(--orange);background:var(--orange-bg);border-color:#f3cba0">
-      <div class="alerta-icon">📊</div>
-      <div><h4 style="color:var(--orange)">Perímetro Braquial — ${fmt(d.braquialN)} registros</h4>
-      <p>⚠️ O PEC <strong>não possui este campo</strong>. O PPI é o único sistema capaz de capturar o perímetro braquial, dado essencial para identificação precoce de desnutrição aguda.</p></div>
-    </div>
+    <div class="table-wrap"><table><thead><tr><th>Classificação</th><th>Nº de crianças</th><th>Percentual</th><th>Menos de 12 meses</th><th>Mais de 12 meses</th></tr></thead><tbody>${pesoRows}</tbody></table></div>
+    <div class="note">ℹ️ Crianças classificadas como "Sem dados" estão cadastradas no PPI, mas ainda não possuem nenhuma medida de peso registrada.</div>
+    ${d.estaturaDist.length ? `<p class="subsection-title" style="margin-top:20px">Estatura (valores absolutos e %)</p>
+    <div class="table-wrap"><table><thead><tr><th>Classificação</th><th>Nº de crianças</th><th>Percentual</th></tr></thead><tbody>${estaturaRows}</tbody></table></div>` : ''}
+    ${d.cefalicoDist.length ? `<p class="subsection-title">Perímetro Cefálico (valores absolutos e %)</p>
+    <div class="table-wrap"><table><thead><tr><th>Classificação</th><th>Nº de crianças</th><th>Percentual</th></tr></thead><tbody>${cefalicoRows}</tbody></table></div>` : ''}
+    ${d.braquialDist.length ? `<p class="subsection-title">Perímetro Braquial (valores absolutos e %)</p>
+    <div class="table-wrap"><table><thead><tr><th>Classificação</th><th>Nº de crianças</th><th>Percentual</th></tr></thead><tbody>${braquialRows}</tbody></table></div>` : ''}
+    <div class="note">📊 O <strong>Perímetro Braquial</strong> é exclusivo do PPI — o PEC não possui este campo. Dado essencial para identificação precoce de desnutrição aguda.</div>
     ${iaNote(n.notas?.nutricao)}
   </div>
   ${pageFooter}
@@ -602,14 +774,31 @@ export function buildReportHtml(d: ReportData, n: ReportNarrative): string {
 <div class="page">${topbar(d)}
   ${sec('7', C.green, 'Educação', 'Educação e Matrícula Escolar', 'Crianças de 0 a 6 anos · rede pública apenas')}
   <div class="section-body">
-    <div class="alerta amarelo"><div class="alerta-icon">🏫</div><div><h4>Limitação dos dados de matrícula</h4><p>A plataforma PPI integra apenas dados de matrícula da rede pública de ensino. Crianças matriculadas em instituições privadas não são contabilizadas, o que pode subestimar as taxas reais de cobertura.</p></div></div>
+    <div class="alerta amarelo"><div class="alerta-icon">🏫</div><div><h4>Atenção: dados de matrícula são parciais</h4><p>Existem <strong>plataformas de matrícula não integradas ao PPI</strong> que armazenam esses dados de forma independente. Por isso, <strong>não utilize os números de matrícula do PPI como referência absoluta</strong> — eles refletem apenas o que foi registrado nesta plataforma. Para conhecer a realidade do município, recomenda-se consultar diretamente as secretarias de educação e verificar quantas crianças estão matriculadas na rede privada.</p></div></div>
     <div class="stat-grid cols-2" style="margin-top:14px">
-      <div class="stat-card"><label>Crianças matriculadas (rede pública)</label><div class="value">${fmt(d.matriculados)}</div><div class="sub">${pct(d.pctMatriculados)} do total · Urbana: ${fmt(d.matUrbana)} · Rural: ${fmt(d.matRural)}</div><span class="trend up">✓ Cobertura</span></div>
-      <div class="stat-card c-orange"><label>Crianças NÃO matriculadas</label><div class="value">${fmt(d.naoMatriculados)}</div><div class="sub">${pct(d.pctNaoMatriculados)} do total · Urbana: ${fmt(d.naoUrbana)} · Rural: ${fmt(d.naoRural)}</div><span class="trend down">⚠ Atenção</span></div>
+      <div class="stat-card"><label>Com matrícula registrada (rede pública)</label><div class="value">${fmt(d.matriculados)}</div><div class="sub">${pct(d.pctMatriculados)} do total · Urbana: ${fmt(d.matUrbana)} · Rural: ${fmt(d.matRural)}</div><span class="trend up">✓ Cobertura pública</span></div>
+      <div class="stat-card c-orange"><label>Sem informação de matrícula no PPI</label><div class="value">${fmt(d.naoMatriculados)}</div><div class="sub">${pct(d.pctNaoMatriculados)} do total · Podem estar na rede privada · Urbana: ${fmt(d.naoUrbana)} · Rural: ${fmt(d.naoRural)}</div><span class="trend neutral">⚠ Verificar</span></div>
     </div>
     <p class="subsection-title" style="margin-top:20px">Avaliações pela equipe de educação</p>
     <div class="table-wrap"><table><thead><tr><th>Indicador BNCC</th><th>Crianças avaliadas</th><th>Com encaminhamento</th><th>Status</th></tr></thead><tbody>${bnccRows}</tbody></table></div>
     <div class="note">📚 As avaliações seguem os descritores da Base Nacional Comum Curricular (BNCC), com encaminhamentos recomendados pelos professores responsáveis.</div>
+    ${d.encamEspecialidade.length ? `
+    <p class="subsection-title" style="margin-top:20px">Taxa de recomendação por especialidade</p>
+    <div style="background:#fff;border-radius:13px;border:1px solid var(--line);padding:20px 24px;margin-bottom:16px;box-shadow:0 2px 10px rgba(20,35,60,.04)">
+      <p style="font-family:'Bricolage Grotesque',sans-serif;font-size:12px;font-weight:800;text-transform:uppercase;letter-spacing:1.2px;color:var(--navy);text-align:center;margin-bottom:18px">Taxa de recomendação por especialidade</p>
+      ${d.encamEspecialidade.map((e, i) => {
+        const bg = i % 2 === 0 ? '#e8650a' : '#18406e'
+        const barW = Math.min(100, Math.max(2, e.pct))
+        return `<div style="margin-bottom:14px">
+          <p style="font-size:12px;font-weight:600;color:var(--ink);margin-bottom:6px">${esc(e.label)}</p>
+          <div style="background:#e8e3d8;border-radius:8px;overflow:hidden;height:36px;position:relative">
+            <div style="width:${barW}%;background:${bg};height:100%;border-radius:8px;display:flex;align-items:center;padding-left:12px;min-width:90px">
+              <span style="color:#fff;font-family:'Bricolage Grotesque',sans-serif;font-size:13px;font-weight:800;white-space:nowrap">${pct(e.pct)}&nbsp;&nbsp;${fmt(e.n)}</span>
+            </div>
+          </div>
+        </div>`
+      }).join('')}
+    </div>` : ''}
     ${iaNote(n.notas?.educacao)}
   </div>
   ${pageFooter}
@@ -618,8 +807,13 @@ export function buildReportHtml(d: ReportData, n: ReportNarrative): string {
 <div class="page">${topbar(d)}
   ${sec('9', C.teal, 'Imunização', 'Cobertura Vacinal', 'Crianças de 0 a 6 anos · calendário básico nacional')}
   <div class="section-body">
-    <div class="vacina-grid">${vacCards}</div>
-    <div class="note">📊 A cobertura vacinal é um índice (pode exceder 100% por captação de doses de não residentes).<br><strong>Fonte:</strong> Rede Nacional de Dados em Saúde — RNDS / SI-PNI</div>
+    <div class="vacina-legenda">
+      <span><span class="dot" style="background:#10956d"></span>Meta atingida (≥ 80%)</span>
+      <span><span class="dot" style="background:#e8650a"></span>Abaixo da meta (&lt; 80%)</span>
+      <span style="margin-left:auto;font-style:italic">Ano de referência: ${esc(String(d.vacAno))}</span>
+    </div>
+    ${vacGrupos}
+    <div class="note">📊 A cobertura vacinal é um índice — pode exceder 100% por captação de doses de não residentes. Meta mínima: 80%. Meta ideal: 95%.<br><strong>Fonte:</strong> Rede Nacional de Dados em Saúde — RNDS / SI-PNI</div>
     ${iaNote(n.notas?.vacinal)}
   </div>
   ${pageFooter}
@@ -636,6 +830,12 @@ export function buildReportHtml(d: ReportData, n: ReportNarrative): string {
     </div>
     ${d.renda.length ? `<p class="subsection-title">Famílias por faixa de renda per capita</p><div class="bar-chart">${rendaBars}</div>` : ''}
     ${d.beneficios.length ? `<p class="subsection-title">Principais benefícios sociais acessados</p><div class="bar-chart">${benefBars}</div>` : ''}
+    <div class="alerta verde" style="margin-top:8px"><div class="alerta-icon">🤝</div><div><h4>Encaminhamentos recomendados — Assistência Social</h4><p>Com base no perfil socioeconômico identificado, recomenda-se fortalecer as seguintes ações de encaminhamento:</p><ul style="margin-top:8px;padding-left:18px;font-size:11.5px;color:var(--muted);line-height:1.8">
+      <li><strong>Bolsa Família e programas sociais:</strong> identificar famílias com renda abaixo do corte elegível que ainda não recebem o benefício e encaminhá-las ao CRAS para inclusão ou atualização cadastral no CadÚnico.</li>
+      <li><strong>Fortalecimento junto à Assistência Social:</strong> articular com o CRAS/CREAS o acompanhamento sistemático das famílias em vulnerabilidade extrema, priorizando aquelas com insegurança alimentar e crianças na primeira infância.</li>
+      <li><strong>Outros programas sociais:</strong> verificar elegibilidade para BPC/LOAS, Tarifa Social de Energia Elétrica, Leite das Crianças e demais programas estaduais e federais disponíveis.</li>
+      <li><strong>Cadastro e atualização no PPI:</strong> manter os dados socioeconômicos atualizados na plataforma PPI para que as famílias em situação de vulnerabilidade sejam corretamente identificadas e priorizadas.</li>
+    </ul></div></div>
     ${iaNote(n.notas?.socioeconomico)}
   </div>
   ${pageFooter}
@@ -645,6 +845,7 @@ export function buildReportHtml(d: ReportData, n: ReportNarrative): string {
 <div class="page">${topbar(d)}
   ${sec('11', '#c0392b', 'Prioridade Máxima', 'Segurança Alimentar', 'Escala EBIA · percepção das famílias nos últimos 3 meses')}
   <div class="section-body">
+    <div class="note" style="margin-bottom:16px">📋 <strong>Fonte:</strong> dados coletados e registrados diretamente na <strong>plataforma PPI</strong>.</div>
     ${insegLegend}
     ${insegBlock || '<div class="note">Sem respostas registradas para as perguntas de segurança alimentar.</div>'}
     <div class="alerta-critico" style="margin-top:8px">
@@ -715,7 +916,10 @@ ${d.carretinha ? `<div class="page">${topbar(d)}
 <!-- INSIGHTS + CARTA -->
 <div class="page">${topbar(d)}
   ${sec('13', C.gold, 'Inteligência', 'Orientações e Insights (Pactos pelas crianças)', `Recomendações estratégicas com base nos dados ${isEst ? 'do estado' : 'do município'}`)}
-  <div class="section-body">${insightCards}</div>
+  <div class="section-body">
+    ${insightCards}
+    <div class="alerta verde" style="margin-top:6px"><div class="alerta-icon">💻</div><div><h4>Piauí Saúde Digital — Telemedicina para condutas especializadas</h4><p>Para todos os casos que demandem conduta especializada — incluindo gestantes de alto risco, crianças com alterações nutricionais graves, suspeita de microcefalia ou macrocefalia, e situações de saúde mental —, recomenda-se acionar o <strong>Piauí Saúde Digital</strong>, programa do Governo do Estado que conecta todos os hospitais estaduais à telemedicina. O acesso facilita segunda opinião especializada, teleconsulta e telediagnóstico sem necessidade de deslocamento da família. Manter o cadastro atualizado no <strong>PPI</strong> garante que essas crianças e gestantes sejam corretamente identificadas e acompanhadas pela rede.</p></div></div>
+  </div>
   ${pageFooter}
 </div>
 
@@ -733,7 +937,7 @@ ${d.carretinha ? `<div class="page">${topbar(d)}
       <li><strong>Mortalidade materna e infantil</strong> Sistema de Informação sobre Mortalidade — SIM (DATASUS / MS)</li>
       <li><strong>Cobertura vacinal</strong> Rede Nacional de Dados em Saúde — RNDS / SI-PNI</li>
       <li><strong>Matrícula escolar (rede pública)</strong> Plataforma PPI / SEDUC</li>
-      <li><strong>Dados socioeconômicos</strong> CadÚnico / MDS / IBGE</li>
+      <li><strong>Dados socioeconômicos e insegurança alimentar</strong> CadÚnico / MDS / IBGE · Escala EBIA coletada pelas equipes de Assistência Social via Plataforma PPI</li>
     </ul></div>
   </div>
   <div class="brand-strip"></div>

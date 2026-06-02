@@ -46,6 +46,8 @@ const sqlPerchild = (loc: LocationFilter) => `
       ELSE 'Peso Elevado'
     END AS peso_b,
 
+    mp.data_registro AS peso_data,
+
     CASE
       WHEN ma.altura IS NULL OR za.\`class-2\` IS NULL THEN 'Sem dados'
       WHEN ma.altura < za.\`class-3\`                  THEN 'Estatura Muito Baixa'
@@ -143,24 +145,38 @@ interface PerChild {
   sexo: 'masculino' | 'feminino'
   idade: number
   peso_b: string; est_b: string; imc_b: string; cef_b: string; bra_b: string
+  peso_data: string | null
 }
 
 const round2 = (n: number) => Math.round(n * 100) / 100
 
-function buildMetric(rows: PerChild[], def: typeof METRIC_DEF[MetricKey]) {
+function buildMetric(rows: PerChild[], def: typeof METRIC_DEF[MetricKey], dateCol?: keyof PerChild) {
   const avaliadas = rows.length
+  const cutoff = new Date(); cutoff.setFullYear(cutoff.getFullYear() - 1)
 
   // distribuição por bucket
   const counts: Record<string, number> = {}
-  for (const b of def.order) counts[b] = 0
+  const counts12m: Record<string, number> = {}
+  const countsMais12m: Record<string, number> = {}
+  for (const b of def.order) { counts[b] = 0; counts12m[b] = 0; countsMais12m[b] = 0 }
   for (const r of rows) {
     const v = r[def.col] as string
     counts[v] = (counts[v] ?? 0) + 1
+    if (dateCol) {
+      const raw = r[dateCol] as string | null
+      const d = raw ? new Date(raw) : null
+      if (d && !isNaN(d.getTime())) {
+        if (d >= cutoff) counts12m[v] = (counts12m[v] ?? 0) + 1
+        else countsMais12m[v] = (countsMais12m[v] ?? 0) + 1
+      }
+    }
   }
   const dist = def.order.map(bucket => ({
     bucket,
     value: counts[bucket] ?? 0,
     pct:   avaliadas > 0 ? round2(((counts[bucket] ?? 0) / avaliadas) * 100) : 0,
+    n12m:  counts12m[bucket] ?? 0,
+    nMais12m: countsMais12m[bucket] ?? 0,
   }))
 
   const isLow  = (v: string) => def.low.includes(v)
@@ -225,7 +241,7 @@ export async function GET(req: Request) {
     const avaliadas = rows.length
 
     const metrics = {
-      peso:     buildMetric(rows, METRIC_DEF.peso),
+      peso:     buildMetric(rows, METRIC_DEF.peso, 'peso_data'),
       estatura: buildMetric(rows, METRIC_DEF.estatura),
       imc:      buildMetric(rows, METRIC_DEF.imc),
       cefalico: buildMetric(rows, METRIC_DEF.cefalico),

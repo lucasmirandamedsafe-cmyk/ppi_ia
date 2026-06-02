@@ -118,32 +118,75 @@ function segText(count: number, pct: number, decimals: boolean) {
 }
 
 /* ─────────────── Barras horizontais empilhadas (zona, cor) ──────────────── */
+const MIN_SIM_H = 10  // % mínimo de largura para o segmento Sim (horizontal)
+
 function HStackedBar({ rows, decimals }: { rows: ChartRow[]; decimals: boolean }) {
+  const displayRows = rows.map(r => {
+    const simD = r.sim > 0 ? Math.max(r.pctSim, MIN_SIM_H) : 0
+    return { ...r, pctSimDisplay: simD, pctNaoDisplay: 100 - simD }
+  })
+
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   const label = (field: 'Nao' | 'Sim') => (props: any) => {
     const { x, y, width, height, index } = props
-    const it = rows[index]
-    if (!it || Number(width) < 38) return null
-    const t = segText(field === 'Nao' ? it.nao : it.sim, field === 'Nao' ? it.pctNao : it.pctSim, decimals)
+    if (!displayRows[index]) return null
+    const realPct = field === 'Nao' ? rows[index].pctNao : rows[index].pctSim
+    const realVal = field === 'Nao' ? rows[index].nao    : rows[index].sim
+    const w  = Number(width)
+    const cy = Number(y) + Number(height) / 2
+    if (w < 20) return null
+    const t = segText(realVal, realPct, decimals)
+
+    if (field === 'Nao') {
+      // Não: alinhado à direita, próximo ao divisor — sempre visível independente da largura
+      const xRight = Number(x) + w - 10
+      if (w < 100) {
+        return (
+          <text x={xRight} y={cy} textAnchor="end" dominantBaseline="central"
+            fontFamily="'Barlow', sans-serif" fontSize={12} fontWeight={700} fill="#fff">
+            {t.pct}
+          </text>
+        )
+      }
+      return (
+        <text x={xRight} y={cy} textAnchor="end" dominantBaseline="central"
+          fontFamily="'Barlow', sans-serif" fill="#fff">
+          <tspan fontSize={15} fontWeight={800}>{t.count}</tspan>
+          <tspan fontSize={14} fontWeight={500} dx={4} fillOpacity={0.85}>{t.pct}</tspan>
+        </text>
+      )
+    }
+
+    // Sim: centralizado no segmento
+    const cx = Number(x) + w / 2
+    if (w < 80) {
+      return (
+        <text x={cx} y={cy} textAnchor="middle" dominantBaseline="central"
+          fontFamily="'Barlow', sans-serif" fontSize={12} fontWeight={700} fill="#fff">
+          {t.pct}
+        </text>
+      )
+    }
     return (
-      <text x={Number(x) + Number(width) / 2} y={Number(y) + Number(height) / 2}
-        textAnchor="middle" dominantBaseline="central" fontFamily="'Barlow', sans-serif" fill="#fff">
+      <text x={cx} y={cy} textAnchor="middle" dominantBaseline="central"
+        fontFamily="'Barlow', sans-serif" fill="#fff">
         <tspan fontSize={15} fontWeight={800}>{t.count}</tspan>
         <tspan fontSize={14} fontWeight={500} dx={4} fillOpacity={0.85}>{t.pct}</tspan>
       </text>
     )
   }
+
   return (
     <ResponsiveContainer width="100%" height="100%">
-      <BarChart data={rows} layout="vertical" margin={{ top: 4, right: 8, left: 4, bottom: 4 }} barCategoryGap="22%">
+      <BarChart data={displayRows} layout="vertical" margin={{ top: 4, right: 8, left: 4, bottom: 4 }} barCategoryGap="22%">
         <XAxis type="number" domain={[0, 100]} hide />
         <YAxis type="category" dataKey="label" width={104} interval={0}
           tick={{ fontSize: 15, fontFamily: "'Barlow', sans-serif", fill: '#334155', fontWeight: 600 }}
           axisLine={false} tickLine={false} />
-        <Bar dataKey="pctNao" stackId="a" fill={C_NAO} isAnimationActive={false}>
+        <Bar dataKey="pctNaoDisplay" stackId="a" fill={C_NAO} isAnimationActive={false}>
           <LabelList content={label('Nao')} />
         </Bar>
-        <Bar dataKey="pctSim" stackId="a" fill={C_SIM} isAnimationActive={false} radius={[0, 4, 4, 0]}>
+        <Bar dataKey="pctSimDisplay" stackId="a" fill={C_SIM} isAnimationActive={false} radius={[0, 4, 4, 0]}>
           <LabelList content={label('Sim')} />
         </Bar>
       </BarChart>
@@ -152,15 +195,34 @@ function HStackedBar({ rows, decimals }: { rows: ChartRow[]; decimals: boolean }
 }
 
 /* ─────────────── Barras verticais empilhadas (idade escolar) ────────────── */
+const MIN_SIM_V = 18  // % mínimo de altura para o segmento Sim (vertical, domínio 0-100)
+
 function VStackedBar({ rows }: { rows: ChartRow[] }) {
+  const displayRows = rows.map(r => {
+    const simD = r.sim > 0 ? Math.max(r.pctSim, MIN_SIM_V) : 0
+    return { ...r, pctSimDisplay: simD, pctNaoDisplay: 100 - simD }
+  })
+
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   const label = (field: 'Nao' | 'Sim') => (props: any) => {
     const { x, y, width, height, index } = props
-    const it = rows[index]
-    if (!it || Number(height) < 20) return null
-    const t = segText(field === 'Nao' ? it.nao : it.sim, field === 'Nao' ? it.pctNao : it.pctSim, false)
+    const it = displayRows[index]
+    if (!it) return null
+    const realPct = field === 'Nao' ? rows[index].pctNao : rows[index].pctSim
+    const realVal = field === 'Nao' ? rows[index].nao    : rows[index].sim
+    const h = Number(height)
+    if (h < 18) return null
+    const t = segText(realVal, realPct, false)
     const cx = Number(x) + Number(width) / 2
-    const cy = Number(y) + Number(height) / 2
+    const cy = Number(y) + h / 2
+    if (h < 36) {
+      return (
+        <text x={cx} y={cy} textAnchor="middle" dominantBaseline="central"
+          fontFamily="'Barlow', sans-serif" fontSize={13} fontWeight={700} fill="#fff">
+          {t.pct}
+        </text>
+      )
+    }
     return (
       <text x={cx} textAnchor="middle" fontFamily="'Barlow', sans-serif" fill="#fff">
         <tspan x={cx} y={cy - 7} fontSize={16} fontWeight={800}>{t.count}</tspan>
@@ -168,17 +230,18 @@ function VStackedBar({ rows }: { rows: ChartRow[] }) {
       </text>
     )
   }
+
   return (
     <ResponsiveContainer width="100%" height="100%">
-      <BarChart data={rows} margin={{ top: 4, right: 8, left: 4, bottom: 4 }} barCategoryGap="28%">
+      <BarChart data={displayRows} margin={{ top: 4, right: 8, left: 4, bottom: 4 }} barCategoryGap="28%">
         <XAxis dataKey="label" interval={0}
           tick={{ fontSize: 15, fontFamily: "'Barlow', sans-serif", fill: '#334155', fontWeight: 600 }}
           axisLine={false} tickLine={false} />
         <YAxis type="number" domain={[0, 100]} hide />
-        <Bar dataKey="pctNao" stackId="a" fill={C_NAO} isAnimationActive={false}>
+        <Bar dataKey="pctNaoDisplay" stackId="a" fill={C_NAO} isAnimationActive={false}>
           <LabelList content={label('Nao')} />
         </Bar>
-        <Bar dataKey="pctSim" stackId="a" fill={C_SIM} isAnimationActive={false} radius={[4, 4, 0, 0]}>
+        <Bar dataKey="pctSimDisplay" stackId="a" fill={C_SIM} isAnimationActive={false} radius={[4, 4, 0, 0]}>
           <LabelList content={label('Sim')} />
         </Bar>
       </BarChart>
@@ -401,7 +464,12 @@ function AvaliacoesTab({ data, onRefresh }: { data: AvaliacoesMetrics | null; on
     )
   }
 
-  const idadeRows = data.porIdade.map(r => ({ ...r, label: String(r.idade) }))
+  const rawMax = Math.max(...data.porIdade.map(r => r.pctSocial + r.pctSaude), 1)
+  const MIN_SOC = rawMax * 0.18  // mínimo proporcional para o segmento Social
+  const idadeRows = data.porIdade.map(r => {
+    const socD = r.social > 0 ? Math.max(r.pctSocial, MIN_SOC) : 0
+    return { ...r, label: String(r.idade), pctSocialDisplay: socD }
+  })
 
   /* Barras horizontais (por especialidade) */
   const maxPct = Math.max(...data.porEspecialidade.map(r => r.pct), 1)
@@ -414,7 +482,7 @@ function AvaliacoesTab({ data, onRefresh }: { data: AvaliacoesMetrics | null; on
   }
 
   /* eixo Y: calcular max do stacked para não cortar barras */
-  const yMax = Math.max(...data.porIdade.map(r => r.pctSocial + r.pctSaude), 10)
+  const yMax = Math.max(...idadeRows.map(r => r.pctSocialDisplay + r.pctSaude), 10)
   const yDomain: [number, number] = [0, Math.ceil(yMax * 1.12)]
 
   return (
@@ -440,7 +508,7 @@ function AvaliacoesTab({ data, onRefresh }: { data: AvaliacoesMetrics | null; on
                   axisLine={false} tickLine={false} />
                 <YAxis type="number" domain={yDomain} hide />
                 {/* social (laranja) na base, saúde (navy) no topo — igual ao BI */}
-                <Bar dataKey="pctSocial" stackId="a" fill={C_SOCIAL} isAnimationActive={false}>
+                <Bar dataKey="pctSocialDisplay" stackId="a" fill={C_SOCIAL} isAnimationActive={false}>
                   <LabelList content={bnccLabel('social')} />
                 </Bar>
                 <Bar dataKey="pctSaude" stackId="a" fill={C_SAUDE} isAnimationActive={false} radius={[4, 4, 0, 0]}>
@@ -525,23 +593,34 @@ function PpaicTab({ data, onRefresh }: { data: PpaicMetrics | null; onRefresh: (
     </div>
   )
 
-  const chartRows = data.respostas.map(r => ({
-    sigla: r.sigla,
-    pctSim: r.pctSim,
-    pctNao: r.pctNao,
-    sim: r.sim,
-    nao: r.nao,
+  const MIN_SIM_PPAIC = 18  // % mínimo de altura para segmento Sim no PPAIC
+  const rawRows = data.respostas.map(r => ({
+    sigla: r.sigla, pctSim: r.pctSim, pctNao: r.pctNao, sim: r.sim, nao: r.nao,
   }))
+  const chartRows = rawRows.map(r => {
+    const simD = r.sim > 0 ? Math.max(r.pctSim, MIN_SIM_PPAIC) : 0
+    return { ...r, pctSimDisplay: simD, pctNaoDisplay: 100 - simD }
+  })
 
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   const ppaicLabel = (field: 'sim' | 'nao') => (props: any) => {
     const { x, y, width, height, index } = props
-    const it = chartRows[index]
-    if (!it || Number(height) < 20) return null
-    const val = field === 'sim' ? it.sim : it.nao
-    const pv  = field === 'sim' ? it.pctSim : it.pctNao
+    const raw = rawRows[index]
+    if (!raw) return null
+    const val = field === 'sim' ? raw.sim : raw.nao
+    const pv  = field === 'sim' ? raw.pctSim : raw.pctNao
+    const h = Number(height)
+    if (h < 18) return null
     const cx = Number(x) + Number(width) / 2
-    const cy = Number(y) + Number(height) / 2
+    const cy = Number(y) + h / 2
+    if (h < 36) {
+      return (
+        <text x={cx} y={cy} textAnchor="middle" dominantBaseline="central"
+          fontFamily="'Barlow', sans-serif" fontSize={13} fontWeight={700} fill="#fff">
+          {pv.toFixed(2).replace('.', ',')}%
+        </text>
+      )
+    }
     return (
       <text x={cx} textAnchor="middle" fontFamily="'Barlow', sans-serif" fill="#fff">
         <tspan x={cx} y={cy - 7} fontSize={15} fontWeight={800}>{val}</tspan>
@@ -586,10 +665,10 @@ function PpaicTab({ data, onRefresh }: { data: PpaicMetrics | null; onRefresh: (
             <BarChart data={chartRows} margin={{ top: 4, right: 8, left: 4, bottom: 60 }} barCategoryGap="18%">
               <XAxis dataKey="sigla" interval={0} tick={xTick} axisLine={false} tickLine={false} height={70} />
               <YAxis type="number" domain={[0, 100]} hide />
-              <Bar dataKey="pctNao" stackId="a" fill={C_NAO_PPAIC} isAnimationActive={false}>
+              <Bar dataKey="pctNaoDisplay" stackId="a" fill={C_NAO_PPAIC} isAnimationActive={false}>
                 <LabelList content={ppaicLabel('nao')} />
               </Bar>
-              <Bar dataKey="pctSim" stackId="a" fill={C_SIM_PPAIC} isAnimationActive={false} radius={[4, 4, 0, 0]}>
+              <Bar dataKey="pctSimDisplay" stackId="a" fill={C_SIM_PPAIC} isAnimationActive={false} radius={[4, 4, 0, 0]}>
                 <LabelList content={ppaicLabel('sim')} />
               </Bar>
             </BarChart>

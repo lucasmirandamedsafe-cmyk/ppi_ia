@@ -147,35 +147,64 @@ function DistChart({ rows, colors }: { rows: DistRow[]; colors: Record<string, s
 }
 
 /* ─────────── Taxa fora do normal por sexo / idade (barras empilhadas) ───── */
-interface SplitChartRow { nome: string; pctLow: number; low: number; pctHigh: number; high: number; totalPct: number }
+interface SplitChartRow { nome: string; pctLow: number; low: number; pctHigh: number; high: number; totalPct: number; pctLowDisplay?: number }
+
+// Mínimo como fração do maxTotal para garantir pixels suficientes para o label
+const MIN_LOW_FRAC = 0.22  // 22% do maior total → ~30px num chart de ~140px
 
 function SplitChart({ rows, hasHigh }: { rows: SplitChartRow[]; hasHigh: boolean }) {
-  const maxTotal = Math.max(1, ...rows.map(r => r.totalPct))
+  const rawMax = Math.max(1, ...rows.map(r => r.pctLow + r.pctHigh))
+  const minLow  = rawMax * MIN_LOW_FRAC
+  // Recalcula display dentro do componente para ter acesso ao rawMax
+  const displayRows = rows.map(r => ({
+    ...r,
+    pctLowDisplay: r.low > 0 ? Math.max(r.pctLow, minLow) : 0,
+  }))
+  const maxTotal = Math.max(1, ...displayRows.map(r => r.pctLowDisplay + r.pctHigh))
 
   const segLabel = (field: 'Low' | 'High') => (props: any) => {  // eslint-disable-line @typescript-eslint/no-explicit-any
     const { x, y, width, height, index } = props
-    const it = rows[index]
-    if (!it || Number(height) < 15) return null
+    const it = displayRows[index]
+    if (!it) return null
     const pct = field === 'Low' ? it.pctLow : it.pctHigh
     const val = field === 'Low' ? it.low : it.high
     if (!val) return null
+    const cx = Number(x) + Number(width) / 2
+    const h = Number(height)
+    if (h < 14) return null
+
+    const cy = Number(y) + h / 2
+    // Duas linhas quando há espaço; uma linha (só %) quando apertado
+    if (h < 28) {
+      return (
+        <text x={cx} y={cy} textAnchor="middle" dominantBaseline="central"
+          fontFamily="'Barlow', sans-serif" fontSize={11} fontWeight={700} fill="#fff">
+          {fmtPct(pct)}
+        </text>
+      )
+    }
     return (
-      <text x={Number(x) + Number(width) / 2} y={Number(y) + Number(height) / 2}
-        textAnchor="middle" dominantBaseline="central"
-        fontFamily="'Barlow', sans-serif" fontSize={16} fontWeight={700} fill="#fff">
-        {fmtPct(pct)} {fmtMil(val)}
-      </text>
+      <g>
+        <text x={cx} y={cy - 8} textAnchor="middle" dominantBaseline="central"
+          fontFamily="'Barlow', sans-serif" fontSize={13} fontWeight={700} fill="#fff">
+          {fmtPct(pct)}
+        </text>
+        <text x={cx} y={cy + 8} textAnchor="middle" dominantBaseline="central"
+          fontFamily="'Barlow', sans-serif" fontSize={11} fontWeight={500} fill="#fff">
+          {fmtMil(val)}
+        </text>
+      </g>
     )
   }
 
   return (
     <ResponsiveContainer width="100%" height="100%">
-      <BarChart data={rows} barCategoryGap="32%" margin={{ top: 24, right: 8, left: 4, bottom: 4 }}>
+      <BarChart data={displayRows} barCategoryGap="32%" margin={{ top: 24, right: 8, left: 4, bottom: 4 }}>
         <XAxis dataKey="nome" interval={0}
           tick={{ fontSize: 16, fontFamily: "'Barlow', sans-serif", fill: '#475569', fontWeight: 600 }}
           axisLine={{ stroke: '#E2E8F0' }} tickLine={false} />
         <YAxis hide domain={[0, maxTotal * 1.22]} />
-        <Bar dataKey="pctLow" stackId="a" fill={LOW_COLOR} isAnimationActive={false} radius={hasHigh ? 0 : [4, 4, 0, 0]}>
+        <Bar dataKey="pctLowDisplay" stackId="a" fill={LOW_COLOR} isAnimationActive={false} radius={hasHigh ? 0 : [4, 4, 0, 0]}>
           <LabelList content={segLabel('Low')} />
         </Bar>
         {hasHigh && (
@@ -278,15 +307,17 @@ export default function NutricaoView({ totalCriancas, territorio = '', cidade = 
   const block = d?.metrics?.[tab]
 
   const sexoRows: SplitChartRow[] = (block?.sexo ?? []).map(s => ({
-    nome:     s.sexo === 'masculino' ? 'Masculino' : 'Feminino',
-    pctLow:   s.pctLow, low: s.low, pctHigh: s.pctHigh, high: s.high,
-    totalPct: Math.round((s.pctLow + s.pctHigh) * 10) / 10,
+    nome:          s.sexo === 'masculino' ? 'Masculino' : 'Feminino',
+    pctLow:        s.pctLow, low: s.low, pctHigh: s.pctHigh, high: s.high,
+    totalPct:      Math.round((s.pctLow + s.pctHigh) * 10) / 10,
+    pctLowDisplay: s.pctLow,
   }))
 
   const idadeRows: SplitChartRow[] = (block?.idade ?? []).map(s => ({
-    nome:     `${s.idade} ${s.idade === 1 ? 'ano' : 'anos'}`,
-    pctLow:   s.pctLow, low: s.low, pctHigh: s.pctHigh, high: s.high,
-    totalPct: Math.round((s.pctLow + s.pctHigh) * 10) / 10,
+    nome:          `${s.idade} ${s.idade === 1 ? 'ano' : 'anos'}`,
+    pctLow:        s.pctLow, low: s.low, pctHigh: s.pctHigh, high: s.high,
+    totalPct:      Math.round((s.pctLow + s.pctHigh) * 10) / 10,
+    pctLowDisplay: s.pctLow,
   }))
 
   return (
@@ -326,10 +357,10 @@ export default function NutricaoView({ totalCriancas, territorio = '', cidade = 
       </div>
 
       {/* Conteúdo da métrica selecionada */}
-      <div className="flex-1 flex flex-col gap-3 min-h-0">
+      <div className="flex-1 flex flex-col gap-3 min-h-0 overflow-hidden">
 
         {/* Linha 1: distribuição + por sexo */}
-        <div className="grid gap-3 min-h-0" style={{ gridTemplateColumns: '1.5fr 1fr', flex: '1 1 0' }}>
+        <div className="grid gap-3 min-h-0" style={{ gridTemplateColumns: '1.5fr 1fr', flex: '1 1 0', minHeight: 0 }}>
 
           <div className="bg-white rounded-2xl p-5 shadow-sm flex flex-col gap-2 min-h-0">
             <PanelTitle>Distribuição de Crianças por Classificação de {meta.noun}</PanelTitle>

@@ -50,15 +50,31 @@ const sqlMesesParto = (loc: LocationFilter) => `
   GROUP BY ano, mes ORDER BY n DESC, ano, mes LIMIT 3
 `
 
-const VACINA_MAP: { label: string; cands: string[]; cls: '' | 'medio' | 'baixo' }[] = [
-  { label: 'BCG', cands: ['bcg'], cls: '' },
-  { label: 'Hepatite B (ao nascer)', cands: ['hepatite b'], cls: '' },
-  { label: 'Pentavalente (DTP-HB-Hib)', cands: ['pentavalente', 'penta', 'dtp'], cls: 'medio' },
-  { label: 'Poliomielite (VIP/VOP)', cands: ['polio injet', 'polio oral', 'polio', 'vip', 'vop'], cls: 'baixo' },
-  { label: 'Rotavírus', cands: ['rotav', 'rota'], cls: '' },
-  { label: 'Pneumocócica 10-valente', cands: ['pneumo 10', 'pneumo', 'pneumoc'], cls: 'medio' },
+const VACINA_GRUPOS: { titulo: string; chaves: string[] }[] = [
+  { titulo: 'Ao Nascer', chaves: ['bcg', 'hepatite b (< 30', 'hepatite b (<30', 'hepatite b (30'] },
+  { titulo: 'Menores de 1 Ano de Idade', chaves: ['pneumo 10', 'polio injet', 'polio oral', 'febre amarela', 'rotav', 'rotavirus', 'penta (dtp', 'pentavalente', 'meningo c', 'dtp', 'poliomielite'] },
+  { titulo: '1 Ano de Idade', chaves: ['varicela', 'hepatite a', 'triplice viral', 'tríplice viral', 'pneumo 10 (1', 'dtp (1', 'meningo c (reforco', 'meningo c (reforç'] },
 ]
 const norm = (s: string) => s.toLowerCase().normalize('NFD').replace(/\p{Diacritic}/gu, '')
+
+function agruparVacinas(vacMap: Record<string, number>) {
+  const grupos: { titulo: string; items: { label: string; pct: number | null }[] }[] = VACINA_GRUPOS.map(g => ({ titulo: g.titulo, items: [] }))
+  const usadas = new Set<string>()
+  for (const grupo of grupos) {
+    const def = VACINA_GRUPOS.find(g => g.titulo === grupo.titulo)!
+    const entries = Object.entries(vacMap).sort(([a], [b]) => a.localeCompare(b))
+    for (const [nome, pct] of entries) {
+      if (usadas.has(nome)) continue
+      if (def.chaves.some(c => norm(nome).includes(c))) {
+        grupo.items.push({ label: nome, pct })
+        usadas.add(nome)
+      }
+    }
+  }
+  const restantes = Object.entries(vacMap).filter(([n]) => !usadas.has(n)).sort(([a], [b]) => a.localeCompare(b))
+  if (restantes.length) grupos.push({ titulo: 'Outras Vacinas', items: restantes.map(([label, pct]) => ({ label, pct })) })
+  return grupos.filter(g => g.items.length > 0)
+}
 
 /* eslint-disable @typescript-eslint/no-explicit-any */
 type AnyObj = Record<string, any>
@@ -159,7 +175,7 @@ export async function GET(req: Request) {
       infRow('Neonatal (0–27 dias)', infNeoR),
       infRow('Pós-neonatal (28d–1 ano)', infPosR),
       infRow('Infantil (total < 1 ano)', infIMunR),
-    ].filter(r => r.obitos > 0 || r.evitaveis > 0)
+    ]
 
     /* ── Nutrição ─────────────────────────────────────────────────────────── */
     const M = nut.metrics ?? {}
@@ -171,7 +187,7 @@ export async function GET(req: Request) {
         : /normal/i.test(label) ? 'badge-green'
         : /elevado/i.test(label) ? 'badge-yellow'
         : 'badge-gray'
-    const pesoDist = pesoDistSrc.map(r => ({ label: String(r.bucket), n: num(r.value), pct: num(r.pct), badge: badgeFor(String(r.bucket)) }))
+    const pesoDist = pesoDistSrc.map(r => ({ label: String(r.bucket), n: num(r.value), pct: num(r.pct), badge: badgeFor(String(r.bucket)), n12m: num(r.n12m), nMais12m: num(r.nMais12m) }))
     const semDados = (metric: AnyObj) => num((metric?.dist ?? []).find((x: AnyObj) => x.bucket === 'Sem dados')?.value)
     const comDados = (metric: AnyObj) => Math.max(0, aval - semDados(metric))
     const estaturaComDados = comDados(M.estatura)
@@ -189,12 +205,9 @@ export async function GET(req: Request) {
       : []
 
     /* ── Vacinas ──────────────────────────────────────────────────────────── */
-    const vacMap: AnyObj = cob.vacinas ?? {}
-    const vacKeys = Object.keys(vacMap)
-    const vacinas = VACINA_MAP.map(v => {
-      const key = vacKeys.find(k => v.cands.some(c => norm(k).includes(c)))
-      return { label: v.label, pct: key ? num(vacMap[key]) : null, cls: v.cls }
-    })
+    const vacMap: Record<string, number> = {}
+    for (const [k, v] of Object.entries(cob.vacinas ?? {})) vacMap[k] = num(v)
+    const vacinaGrupos = agruparVacinas(vacMap)
 
     /* ── Socioeconômico ───────────────────────────────────────────────────── */
     const insegPct = num(seg.totalAvaliadas) ? num(par.insegAlimentar) / num(seg.totalAvaliadas) * 100 : num(par.pctInsegAlimentar)
@@ -214,14 +227,20 @@ export async function GET(req: Request) {
       cor,
       gestTotal: num(saude.total), gestAdolescentes: num(saude.adolescentes), gestPctAdolescentes: num(saude.pctAdolescentes), gestAltoRisco: num(saude.altoRisco),
       mesesParto,
-      matBrasil: BR_MAT, matPiaui: num(matPiR.taxa) || null, matMun: num(matMunR.taxa) || null, matObitos: num(matMunR.obitos), matTendencia: matTend, matTendLabel,
-      infBrasil: BR_INF, infPiaui: num(infIPiR.taxaTotais) || null, infMun: num(infIMunR.taxaTotais) || null, infTable,
-      pesoDist, estaturaComDados, estaturaPct: pctOf(estaturaComDados), imcN: imcComDados, imcPct: pctOf(imcComDados),
+      matBrasil: BR_MAT, matPiaui: num(matPiR.taxa) || null, matMun: num(matMunR.taxa), matObitos: num(matMunR.obitos), matTendencia: matTend, matTendLabel,
+      matPorAno: (matMunR.porAno ?? []).map((r: AnyObj) => ({ ano: num(r.ano), taxa: num(r.taxa), obitos: num(r.obitos) })),
+      infBrasil: BR_INF, infPiaui: num(infIPiR.taxaTotais) || null, infMun: num(infIMunR.taxaTotais), infTable,
+      pesoDist,
+      estaturaDist: (M.estatura?.dist ?? []).map((r: AnyObj) => ({ label: String(r.bucket), n: num(r.value), pct: num(r.pct) })),
+      cefalicoDist: (M.cefalico?.dist ?? []).map((r: AnyObj) => ({ label: String(r.bucket), n: num(r.value), pct: num(r.pct) })),
+      braquialDist: (M.braquial?.dist ?? []).map((r: AnyObj) => ({ label: String(r.bucket), n: num(r.value), pct: num(r.pct) })),
+      estaturaComDados, estaturaPct: pctOf(estaturaComDados), imcN: imcComDados, imcPct: pctOf(imcComDados),
       cefalicoComDados, cefalicoPct: pctOf(cefalicoComDados), braquialN: braquialComDados,
       matriculados: num(edu.matriculados), pctMatriculados: num(edu.pctMatriculados), matUrbana: num(urb.sim), matRural: num(rur.sim),
       naoMatriculados: num(edu.semMatricula), pctNaoMatriculados: num(edu.pctSemMatricula), naoUrbana: num(urb.nao), naoRural: num(rur.nao),
       bncc,
-      vacinas, vacAno: num(cob.anoRecente) || '—',
+      encamEspecialidade: (edu.encamEspecialidade ?? []).map((r: AnyObj) => ({ label: String(r.label), n: num(r.n), pct: num(r.pct) })),
+      vacinaGrupos, vacAno: num(cob.anoRecente) || '—',
       monoTotal: num(par.monoparental), assistTotal: num(seg.totalAvaliadas), bolsaFamilia: num(seg.beneficio),
       renda: (seg.renda ?? []).map((r: AnyObj) => ({ label: String(r.label), n: num(r.n), pct: num(r.pct), cls: 'c-orange' })),
       beneficios: (seg.beneficios ?? []).map((r: AnyObj) => ({ label: String(r.label), n: num(r.n), pct: num(r.pct) })),
@@ -268,7 +287,7 @@ async function gerarNarrativa(d: ReportData): Promise<ReportNarrative> {
     nutricao_peso: d.pesoDist.map(p => ({ classe: p.label, n: p.n, pct: p.pct })),
     nutricao_outros: { estatura_com_dados: d.estaturaComDados, imc: d.imcN, cefalico: d.cefalicoComDados, braquial: d.braquialN },
     educacao: { matriculados: d.matriculados, pct_matriculados: d.pctMatriculados, nao_matriculados: d.naoMatriculados, pct_nao_matriculados: d.pctNaoMatriculados, mat_rural: d.matRural, nao_rural: d.naoRural },
-    cobertura_vacinal: d.vacinas.map(v => ({ vacina: v.label, cobertura: v.pct })),
+    cobertura_vacinal: d.vacinaGrupos.flatMap(g => g.items.map(v => ({ grupo: g.titulo, vacina: v.label, cobertura: v.pct }))),
     socioeconomico: { monoparentais: d.monoTotal, avaliadas_assist: d.assistTotal, beneficio_social: d.bolsaFamilia, inseg_alimentar: d.insegGrave, pct_inseg: d.insegPct },
     renda_per_capita: d.renda.map(r => ({ faixa: r.label, n: r.n, pct: r.pct })),
     beneficios_sociais: d.beneficios.map(b => ({ beneficio: b.label, n: b.n, pct: b.pct })),
@@ -285,40 +304,46 @@ async function gerarNarrativa(d: ReportData): Promise<ReportNarrative> {
           role: 'system',
           content: `Você é um analista sênior de saúde pública e primeira infância do programa "Pactos pelas Crianças" do Governo do Piauí.
 Receberá os DADOS REAIS consolidados de ${d.escopo === 'estadual' ? 'todo o estado do Piauí' : 'um município'} (cadastros PPI + mortalidade SIM/DATASUS + cobertura vacinal RNDS).
-Sua tarefa é ANALISAR o conjunto e produzir o conteúdo analítico do relatório.
+Sua tarefa é produzir o conteúdo analítico do relatório com um tom acolhedor e encorajador.
 
-REGRAS:
+TOM E ESTILO — MUITO IMPORTANTE:
+- Escreva como quem reconhece o esforço do município e oferece apoio, nunca como quem julga ou aponta falhas.
+- Prefira "oportunidade de melhoria" a "problema", "atenção" a "crítico", "fortalecer" a "corrigir".
+- Comece sempre destacando o que está bem ou o progresso do cadastro antes de mencionar qualquer ponto de atenção.
+- Nunca use linguagem alarmista, palavras como "grave", "preocupante", "crítico", "urgente" ou "alerta" de forma isolada.
+- O tom deve ser de parceria — o Estado caminha junto com o município, não cobra.
+- A leitura deve ser tranquila e motivadora para os gestores, sem gerar ansiedade.
+
+REGRAS DOS DADOS:
 - NUNCA invente números; baseie-se SOMENTE nos dados fornecidos. Se um dado for null/ausente, não o cite.
-- Considere o PORTE (escala) do local ao interpretar (um número absoluto pequeno pode ser % alto e vice-versa).
+- Considere o PORTE do local: número pequeno pode representar % alto e vice-versa.
 - Cobertura vacinal é um ÍNDICE (pode passar de 100%); não a trate como proporção simples.
-- Priorize os PONTOS MAIS IMPORTANTES: o que está crítico, o que merece atenção e o que é positivo.
-- Linguagem institucional, objetiva e propositiva, dirigida à 1ª Dama e gestores municipais.
-- Recomendações CONCRETAS e acionáveis (busca ativa, articulação intersetorial, capacitação, etc.).
+- Dados de matrícula no PPI refletem apenas a rede pública; crianças sem registro podem estar em escolas privadas ou em plataformas não integradas — não conclua que estão fora da escola.
 
 Retorne SOMENTE JSON no formato:
 {
-  "resumoExecutivo": "Parágrafo único (3-5 frases) de panorama geral, em tom institucional e propositivo, sintetizando a situação da primeira infância e os pontos que mais demandam atenção.",
+  "resumoExecutivo": "Parágrafo único (3-5 frases) em tom acolhedor e propositivo, destacando o esforço do município no cadastro e acompanhamento da primeira infância, com menção gentil aos pontos que podem ser fortalecidos.",
   "notas": {
-    "criancas": "1 frase analítica sobre os dados de crianças cadastradas (faixas, zona, cor/raça).",
-    "gestantes": "1 frase analítica sobre as gestantes (adolescentes, alto risco, meses de parto).",
-    "mortMaterna": "1 frase analítica comparando a mortalidade materna do local com Piauí/Brasil.",
-    "mortInfantil": "1 frase analítica sobre a mortalidade infantil e causas evitáveis.",
-    "nutricao": "1 frase analítica sobre o estado nutricional (peso, completude dos registros).",
-    "educacao": "1 frase analítica sobre matrícula na rede pública e não matriculados.",
-    "vacinal": "1 frase analítica sobre a cobertura vacinal (lembrando que é índice).",
-    "socioeconomico": "1 frase analítica sobre renda per capita e benefícios sociais (dependência do Bolsa Família, concentração em baixa renda).",
-    "insegurancaAlimentar": "1-2 frases analíticas e propositivas sobre a insegurança alimentar (parcela de famílias que responderam SIM às perguntas EBIA) — este é o ponto mais sensível."
+    "criancas": "1 frase valorizando o cadastro das crianças e destacando o perfil (faixas, zona, cor/raça) de forma positiva.",
+    "gestantes": "1 frase reconhecendo o acompanhamento das gestantes e orientando com suavidade sobre adolescentes ou alto risco.",
+    "mortMaterna": "1 frase comparando com Piauí/Brasil em tom contextualizado, sem alarmismo.",
+    "mortInfantil": "1 frase contextualizada sobre mortalidade infantil, reconhecendo o contexto e orientando ações preventivas.",
+    "nutricao": "1 frase valorizando os registros nutricionais existentes e incentivando a completude.",
+    "educacao": "1 frase sobre matrícula. Se houver muitas crianças sem registro, oriente a verificar rede privada e plataformas não integradas antes de qualquer conclusão. Tom neutro e investigativo, nunca alarmista.",
+    "vacinal": "1 frase sobre cobertura vacinal em tom de incentivo, lembrando que é índice e pode passar de 100%.",
+    "socioeconomico": "1 frase sobre o perfil socioeconômico em tom de reconhecimento da realidade e de orientação para fortalecer a rede de proteção.",
+    "insegurancaAlimentar": "1-2 frases gentis e propositivas sobre a insegurança alimentar, reconhecendo a sensibilidade do tema e orientando a articulação com a rede socioassistencial de forma encorajadora."
   },
   "insights": [
-    {"titulo": "string curto", "texto": "2-3 frases com recomendação concreta baseada nos dados"},
+    {"titulo": "título curto e positivo", "texto": "2-3 frases com orientação concreta em tom de parceria, começando com o que já existe de bom"},
     {"titulo": "...", "texto": "..."},
     {"titulo": "...", "texto": "..."}
   ],
   "cartaBullets": [
-    "Reconhecimento dos avanços identificados nos dados",
-    "Ponto de atenção prioritário em SAÚDE com recomendação concreta",
-    "Ponto de atenção prioritário em EDUCAÇÃO com recomendação concreta",
-    "Ponto de atenção prioritário em ASSISTÊNCIA SOCIAL com recomendação concreta"
+    "Reconhecimento caloroso dos avanços e do esforço do município no PPI",
+    "Orientação gentil em SAÚDE — o que fortalecer, não o que falta",
+    "Orientação gentil em EDUCAÇÃO — investigar antes de concluir",
+    "Orientação gentil em ASSISTÊNCIA SOCIAL — ampliar a rede de proteção"
   ]
 }`,
         },
@@ -336,28 +361,28 @@ Retorne SOMENTE JSON no formato:
   }
   // fallback se IA indisponível
   return {
-    resumoExecutivo: `Este relatório consolida os indicadores da primeira infância de ${d.municipio}, integrando cadastros da plataforma PPI, dados de mortalidade (SIM/DATASUS) e cobertura vacinal. Os números reunidos a seguir orientam a priorização de ações intersetoriais em saúde, educação e assistência social.`,
+    resumoExecutivo: `O município de ${d.municipio} demonstra comprometimento com o acompanhamento da primeira infância por meio da plataforma PPI, reunindo dados valiosos de saúde, nutrição, educação e assistência social. Este relatório apresenta um panorama integrado dos indicadores registrados, com orientações de apoio para fortalecer ainda mais as ações já em curso junto às famílias.`,
     notas: {
-      criancas: 'A distribuição por faixa etária, zona e cor/raça orienta o planejamento territorial das ações de primeira infância.',
-      gestantes: 'O acompanhamento de gestantes adolescentes e de alto risco deve ser priorizado no pré-natal.',
-      mortMaterna: 'A taxa local deve ser monitorada em relação às médias estadual e nacional.',
-      mortInfantil: 'A parcela de óbitos por causas evitáveis indica oportunidades concretas de prevenção.',
-      nutricao: 'A completude dos registros nutricionais no PPI é essencial para a vigilância do estado nutricional.',
-      educacao: 'A parcela de crianças não matriculadas na rede pública merece busca ativa, sobretudo na zona rural.',
-      vacinal: 'A cobertura vacinal é um índice de captação; vacinas abaixo da meta exigem reforço da rotina.',
-      socioeconomico: 'A forte concentração em faixas de baixa renda e a dependência do Bolsa Família reforçam a vulnerabilidade das famílias.',
-      insegurancaAlimentar: 'A parcela expressiva de famílias que relatam ter ficado sem alimentos exige ação imediata de segurança alimentar e articulação com a rede socioassistencial.',
+      criancas: 'O cadastro das crianças na plataforma PPI reflete o esforço das equipes locais em mapear e acompanhar a primeira infância do município.',
+      gestantes: 'O acompanhamento das gestantes no PPI é um passo importante para garantir um pré-natal de qualidade — recomenda-se manter os registros sempre atualizados.',
+      mortMaterna: 'Os dados de mortalidade materna devem ser analisados em contexto, considerando o porte do município e as tendências estaduais e nacionais.',
+      mortInfantil: 'O monitoramento da mortalidade infantil permite identificar oportunidades de fortalecimento das ações preventivas junto às famílias.',
+      nutricao: 'Os registros nutricionais no PPI contribuem para o acompanhamento do crescimento saudável das crianças — ampliar a completude dos dados potencializa ainda mais esse cuidado.',
+      educacao: 'Os dados de matrícula no PPI refletem a rede pública; recomenda-se verificar junto à secretaria de educação e à rede privada para ter um panorama completo da situação escolar.',
+      vacinal: 'A cobertura vacinal registrada reflete o trabalho das equipes de saúde — manter o calendário em dia é um dos maiores presentes que o município pode oferecer às crianças.',
+      socioeconomico: 'Conhecer o perfil socioeconômico das famílias permite direcionar melhor os programas de proteção social e ampliar o acesso a benefícios.',
+      insegurancaAlimentar: 'Os dados de segurança alimentar orientam a articulação com a rede socioassistencial para apoiar as famílias que mais precisam, reforçando o compromisso do município com o bem-estar das crianças.',
     },
     insights: [
-      { titulo: 'Qualidade e completude dos dados', texto: 'Reforçar o preenchimento regular do PPI por todas as equipes para ampliar a confiabilidade das análises e o alcance das políticas.' },
-      { titulo: 'Busca ativa em saúde', texto: 'Articular com os ACS a busca ativa de crianças e gestantes com acompanhamento incompleto, priorizando zonas rurais.' },
-      { titulo: 'Articulação intersetorial', texto: 'Integrar saúde, educação e assistência social no acompanhamento das famílias mais vulneráveis identificadas nos dados.' },
+      { titulo: 'Fortalecer os registros no PPI', texto: 'Manter o PPI atualizado pelas equipes de saúde, educação e assistência social amplia a precisão dos dados e garante que nenhuma criança fique sem acompanhamento.' },
+      { titulo: 'Parceria com o Piauí Saúde Digital', texto: 'Para casos que demandem conduta especializada, o Piauí Saúde Digital oferece telemedicina conectada a todos os hospitais estaduais, facilitando o acesso sem deslocamento das famílias.' },
+      { titulo: 'Rede de proteção integrada', texto: 'A articulação entre saúde, educação e assistência social fortalece o cuidado integral das crianças e garante que as famílias em situação de vulnerabilidade recebam o suporte adequado.' },
     ],
     cartaBullets: [
-      'Reconhecemos o empenho do município no cadastro e acompanhamento da primeira infância na plataforma PPI.',
-      'Em saúde, recomenda-se reforço do pré-natal e da estratificação de risco gestacional.',
-      'Em educação, ampliar a cobertura de matrícula da primeira infância, com atenção à zona rural.',
-      'Na assistência social, priorizar as famílias em insegurança alimentar identificadas no relatório.',
+      'Reconhecemos e valorizamos o esforço do município no cadastro e acompanhamento das crianças e gestantes na plataforma PPI.',
+      'Em saúde, seguimos juntos no fortalecimento do pré-natal e no uso da estratificação de risco gestacional para garantir um acompanhamento ainda mais seguro.',
+      'Em educação, recomendamos verificar junto às escolas privadas e à secretaria a situação real de matrícula antes de definir estratégias.',
+      'Na assistência social, contamos com o município para ampliar a articulação com o CRAS e CREAS, apoiando as famílias identificadas nos dados.',
     ],
   }
 }
