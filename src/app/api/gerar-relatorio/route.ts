@@ -231,7 +231,10 @@ export async function GET(req: Request) {
       mesesParto,
       matBrasil: BR_MAT, matPiaui: num(matPiR.taxa) || null, matMun: num(matMunR.taxa), matObitos: num(matMunR.obitos), matTendencia: matTend, matTendLabel,
       matPorAno: (matMunR.porAno ?? []).map((r: AnyObj) => ({ ano: num(r.ano), taxa: num(r.taxa), obitos: num(r.obitos) })),
+      matAnoRecente: num(matMunR.anoRecente) || null,
       infBrasil: BR_INF, infPiaui: num(infIPiR.taxaTotais) || null, infMun: num(infIMunR.taxaTotais), infTable,
+      infPorAno: (infIMunR.porAno ?? []).map((r: AnyObj) => ({ ano: num(r.ano), taxa: num(r.taxaTotais), obitos: num(r.obitosTotais) })),
+      infAnoRecente: num(infIMunR.anoRecente) || null,
       pesoDist,
       estaturaDist: (M.estatura?.dist ?? []).map((r: AnyObj) => ({ label: String(r.bucket), n: num(r.value), pct: num(r.pct) })),
       cefalicoDist: (M.cefalico?.dist ?? []).map((r: AnyObj) => ({ label: String(r.bucket), n: num(r.value), pct: num(r.pct) })),
@@ -324,7 +327,7 @@ REGRAS DOS DADOS:
 
 Retorne SOMENTE JSON no formato:
 {
-  "resumoExecutivo": "Parágrafo único (3-5 frases) em tom acolhedor e propositivo, destacando o esforço do município no cadastro e acompanhamento da primeira infância, com menção gentil aos pontos que podem ser fortalecidos.",
+  "resumoExecutivo": "Parágrafo único (3-5 frases) em tom acolhedor e propositivo, destacando o esforço do município no cadastro e acompanhamento da primeira infância (saúde, gestantes, nutrição, mortalidade, proteção social), com menção gentil aos pontos que podem ser fortalecidos. NÃO mencione matrícula escolar nem dados educacionais nesta síntese — esse tema é tratado apenas na seção própria de Educação.",
   "notas": {
     "criancas": "1 frase valorizando o cadastro das crianças e destacando o perfil (faixas, zona, cor/raça) de forma positiva.",
     "gestantes": "1 frase reconhecendo o acompanhamento das gestantes e orientando com suavidade sobre adolescentes ou alto risco.",

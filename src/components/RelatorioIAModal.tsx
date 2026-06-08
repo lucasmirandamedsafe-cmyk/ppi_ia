@@ -33,14 +33,17 @@ function PpiIcon({ size = 56 }: { size?: number }) {
   )
 }
 
+/* Paleta alinhada ao design system da plataforma (cores por domínio das abas) */
+const NAVY = '#1B3A6B'
+const ACCENT = '#2DBE7A'
 const ETAPAS = [
-  { label: 'Coletando dados demográficos',     color: '#18406e', dot: '#60a5fa' },
-  { label: 'Analisando indicadores de saúde',  color: '#10956d', dot: '#34d399' },
-  { label: 'Processando dados de nutrição',    color: '#f7b71b', dot: '#fbbf24' },
-  { label: 'Avaliando métricas de educação',   color: '#f26b00', dot: '#fb923c' },
-  { label: 'Verificando parentalidade',        color: '#9d4cb3', dot: '#c084fc' },
-  { label: 'Calculando mortalidade infantil',  color: '#ed4da3', dot: '#f472b6' },
-  { label: 'Sintetizando o relatório com IA',  color: '#2DBE7A', dot: '#4ade80' },
+  { label: 'Coletando dados demográficos',    color: '#7C3AED' },
+  { label: 'Analisando indicadores de saúde', color: '#D97706' },
+  { label: 'Processando dados de nutrição',   color: '#F97316' },
+  { label: 'Avaliando métricas de educação',  color: '#059669' },
+  { label: 'Verificando parentalidade',       color: '#1E293B' },
+  { label: 'Calculando mortalidade infantil', color: '#1B3A6B' },
+  { label: 'Sintetizando o relatório com IA', color: '#2DBE7A' },
 ]
 
 function LoadingScreen({ municipio }: { municipio: string | null }) {
@@ -62,131 +65,118 @@ function LoadingScreen({ municipio }: { municipio: string | null }) {
 
   return (
     <div className="h-full w-full flex flex-col items-center justify-center relative overflow-hidden select-none"
-      style={{ background: 'linear-gradient(145deg, #0d1f3c 0%, #0f2d4a 45%, #0a1e2e 100%)' }}>
+      style={{ background: '#f5f8ff' }}>
 
-      {/* grade sutil de fundo */}
+      {/* grade navy sutil — mesma textura do painel */}
       <div style={{
-        position: 'absolute', inset: 0, opacity: 0.04,
-        backgroundImage: 'linear-gradient(#fff 1px, transparent 1px), linear-gradient(90deg, #fff 1px, transparent 1px)',
-        backgroundSize: '40px 40px',
+        position: 'absolute', inset: 0,
+        backgroundImage: 'linear-gradient(to right, rgba(27,58,107,0.04) 1px, transparent 1px), linear-gradient(to bottom, rgba(27,58,107,0.04) 1px, transparent 1px)',
+        backgroundSize: '44px 44px',
+        maskImage: 'radial-gradient(ellipse 110% 90% at 50% 30%, black, transparent 75%)',
+        WebkitMaskImage: 'radial-gradient(ellipse 110% 90% at 50% 30%, black, transparent 75%)',
       }} />
 
-      {/* halo colorido atrás do ícone */}
-      <div style={{
-        position: 'absolute',
-        width: 320, height: 320,
-        borderRadius: '50%',
-        background: `radial-gradient(circle, ${atual.dot}22 0%, transparent 70%)`,
-        transition: 'background 0.8s ease',
-        animation: 'ppiPulse 3s ease-in-out infinite',
-      }} />
+      {/* card branco central — rounded-2xl + shadow, como os painéis */}
+      <div className="relative bg-white rounded-2xl flex flex-col items-center"
+        style={{ zIndex: 2, padding: '40px 48px 36px', border: '1px solid #d0daf0', boxShadow: '0 12px 40px -16px rgba(27,58,107,0.28)', width: 420, maxWidth: '90vw' }}>
 
-      {/* anel animado */}
-      <div style={{
-        position: 'absolute',
-        width: 200, height: 200,
-        borderRadius: '50%',
-        border: `1.5px solid ${atual.dot}44`,
-        animation: 'ppiRing 3s ease-in-out infinite',
-      }} />
-      <div style={{
-        position: 'absolute',
-        width: 240, height: 240,
-        borderRadius: '50%',
-        border: `1px solid ${atual.dot}22`,
-        animation: 'ppiRing 3s ease-in-out infinite 0.5s',
-      }} />
-
-      {/* ícone central */}
-      <div style={{ position: 'relative', zIndex: 2, animation: 'ppiFloat 4s ease-in-out infinite' }}>
-        <PpiIcon size={72} />
-      </div>
-
-      {/* estado atual */}
-      <div style={{
-        position: 'relative', zIndex: 2,
-        marginTop: 36,
-        display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 12,
-        width: 420, textAlign: 'center',
-      }}>
-        {/* dot colorido + texto da etapa */}
-        <div style={{
-          display: 'flex', alignItems: 'center', gap: 10,
-          opacity: visible ? 1 : 0,
-          transform: visible ? 'translateY(0)' : 'translateY(6px)',
-          transition: 'opacity 0.35s ease, transform 0.35s ease',
-        }}>
-          <span style={{
-            width: 8, height: 8, borderRadius: '50%',
-            background: atual.dot,
-            boxShadow: `0 0 10px ${atual.dot}`,
-            flexShrink: 0,
-            animation: 'ppiBlink 1.4s ease-in-out infinite',
-          }} />
-          <span style={{
-            fontSize: 15, fontWeight: 700, color: '#e2e8f0',
-            fontFamily: "'Barlow', sans-serif", letterSpacing: '0.02em',
-          }}>
-            {atual.label}
-          </span>
-        </div>
-
-        {/* barra de progresso animada */}
-        <div style={{
-          width: 280, height: 2,
-          background: 'rgba(255,255,255,0.08)',
-          borderRadius: 2, overflow: 'hidden',
-        }}>
+        {/* ícone com anel girando */}
+        <div style={{ position: 'relative', width: 116, height: 116, display: 'grid', placeItems: 'center' }}>
+          <svg width={116} height={116} viewBox="0 0 116 116" style={{ position: 'absolute', inset: 0 }}>
+            <circle cx="58" cy="58" r="54" fill="none" stroke="#eef2fa" strokeWidth="4" />
+            <circle
+              cx="58" cy="58" r="54" fill="none"
+              stroke={atual.color} strokeWidth="4" strokeLinecap="round"
+              strokeDasharray="78 261"
+              style={{ transition: 'stroke 0.8s ease', transformOrigin: '58px 58px', animation: 'ppiSpin 2.2s linear infinite' }}
+            />
+          </svg>
           <div style={{
-            height: '100%',
-            background: `linear-gradient(90deg, ${atual.dot}, ${atual.dot}88)`,
-            borderRadius: 2,
-            animation: 'ppiBar 2.2s ease-in-out infinite',
-            transition: 'background 0.8s ease',
+            position: 'absolute', width: 82, height: 82, borderRadius: '50%',
+            background: `${atual.color}10`, transition: 'background 0.8s ease', animation: 'ppiPulse 3s ease-in-out infinite',
           }} />
+          <div style={{ position: 'relative', zIndex: 2, animation: 'ppiFloat 4s ease-in-out infinite' }}>
+            <PpiIcon size={44} />
+          </div>
         </div>
 
-        {/* subtítulo */}
+        {/* eyebrow + título no estilo do painel (Barlow Condensed, uppercase) */}
+        <span style={{
+          marginTop: 26, fontSize: 12, fontWeight: 700, letterSpacing: '0.2em', textTransform: 'uppercase',
+          color: ACCENT, fontFamily: "'Barlow Condensed','Barlow',sans-serif",
+        }}>
+          Relatório IA
+        </span>
+        <h2 style={{
+          marginTop: 4, fontSize: '1.6rem', fontWeight: 900, letterSpacing: '0.1em', textTransform: 'uppercase',
+          color: NAVY, fontFamily: "'Barlow Condensed','Barlow',sans-serif", lineHeight: 1,
+        }}>
+          Gerando relatório
+        </h2>
         {municipio && (
           <span style={{
-            fontSize: 12, color: 'rgba(255,255,255,0.4)',
-            fontFamily: "'Barlow', sans-serif", letterSpacing: '0.08em',
-            textTransform: 'uppercase',
+            marginTop: 8, fontSize: 13, fontWeight: 600, letterSpacing: '0.04em',
+            color: '#64748b', fontFamily: "'Barlow','Inter',sans-serif",
           }}>
             {municipio}
           </span>
         )}
 
-        {/* dots de etapa */}
-        <div style={{ display: 'flex', gap: 6, marginTop: 4 }}>
-          {ETAPAS.map((e, i) => (
-            <span key={i} style={{
-              width: i === etapa ? 20 : 6, height: 6,
-              borderRadius: 3,
-              background: i === etapa ? e.dot : 'rgba(255,255,255,0.15)',
-              transition: 'all 0.4s ease',
-              boxShadow: i === etapa ? `0 0 8px ${e.dot}` : 'none',
+        {/* estado atual */}
+        <div style={{ marginTop: 26, display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 14, width: '100%' }}>
+          <div style={{
+            display: 'flex', alignItems: 'center', gap: 9,
+            opacity: visible ? 1 : 0,
+            transform: visible ? 'translateY(0)' : 'translateY(6px)',
+            transition: 'opacity 0.35s ease, transform 0.35s ease',
+          }}>
+            <span style={{
+              width: 7, height: 7, borderRadius: '50%',
+              background: atual.color, flexShrink: 0,
+              animation: 'ppiBlink 1.4s ease-in-out infinite',
             }} />
-          ))}
+            <span style={{
+              fontSize: 14, fontWeight: 600, color: '#1e293b',
+              fontFamily: "'Barlow','Inter',sans-serif",
+            }}>
+              {atual.label}
+            </span>
+          </div>
+
+          {/* barra de progresso */}
+          <div style={{ width: '100%', height: 4, background: '#eef2fa', borderRadius: 4, overflow: 'hidden' }}>
+            <div style={{
+              height: '100%', background: atual.color, borderRadius: 4,
+              animation: 'ppiBar 2.2s ease-in-out infinite', transition: 'background 0.8s ease',
+            }} />
+          </div>
+
+          {/* dots de etapa */}
+          <div style={{ display: 'flex', gap: 6, marginTop: 2 }}>
+            {ETAPAS.map((e, i) => (
+              <span key={i} style={{
+                width: i === etapa ? 20 : 6, height: 6, borderRadius: 3,
+                background: i === etapa ? e.color : '#d0daf0',
+                transition: 'all 0.4s ease',
+              }} />
+            ))}
+          </div>
         </div>
       </div>
 
       <style>{`
+        @keyframes ppiSpin { to { transform: rotate(360deg) } }
         @keyframes ppiPulse {
-          0%,100% { transform: scale(1); opacity:.8 }
-          50%      { transform: scale(1.12); opacity:1 }
-        }
-        @keyframes ppiRing {
-          0%,100% { transform: scale(1); opacity:.6 }
-          50%      { transform: scale(1.06); opacity:1 }
+          0%,100% { transform: scale(1); opacity:.7 }
+          50%      { transform: scale(1.08); opacity:1 }
         }
         @keyframes ppiFloat {
           0%,100% { transform: translateY(0px) }
-          50%      { transform: translateY(-8px) }
+          50%      { transform: translateY(-5px) }
         }
         @keyframes ppiBlink {
           0%,100% { opacity:1 }
-          50%      { opacity:.4 }
+          50%      { opacity:.35 }
         }
         @keyframes ppiBar {
           0%   { width:0%; margin-left:0 }
@@ -252,9 +242,21 @@ export default function RelatorioIAModal({ open, loading, html, municipio, error
         {loading ? (
           <LoadingScreen municipio={municipio} />
         ) : error ? (
-          <div className="h-full flex flex-col items-center justify-center gap-2 text-white">
-            <span style={{ fontSize: 14, fontWeight: 700 }}>Não foi possível gerar o relatório</span>
-            <span style={{ fontSize: 12, opacity: .8 }}>{error}</span>
+          <div className="h-full flex items-center justify-center px-6" style={{ background: '#f5f8ff' }}>
+            <div className="bg-white rounded-2xl flex flex-col items-center text-center"
+              style={{ padding: '36px 44px', border: '1px solid #d0daf0', boxShadow: '0 12px 40px -16px rgba(27,58,107,0.28)', maxWidth: 440 }}>
+              <div style={{
+                display: 'grid', placeItems: 'center', width: 56, height: 56, borderRadius: '50%',
+                background: '#fde2ee', color: '#e8197e', fontSize: 28, fontWeight: 900,
+              }}>!</div>
+              <span style={{
+                marginTop: 16, fontSize: '1.3rem', fontWeight: 900, letterSpacing: '0.08em', textTransform: 'uppercase',
+                color: NAVY, fontFamily: "'Barlow Condensed','Barlow',sans-serif",
+              }}>
+                Não foi possível gerar o relatório
+              </span>
+              <span style={{ marginTop: 8, fontSize: 13, color: '#64748b', fontFamily: "'Barlow','Inter',sans-serif" }}>{error}</span>
+            </div>
           </div>
         ) : html ? (
           <iframe

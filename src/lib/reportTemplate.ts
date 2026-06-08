@@ -57,10 +57,13 @@ export interface ReportData {
   matTendencia: 'up' | 'down' | 'neutral'
   matTendLabel: string
   matPorAno: ReportMatPorAno[]
+  matAnoRecente: number | null
   infBrasil: number | null
   infPiaui: number | null
   infMun: number | null
   infTable: ReportInfRow[]
+  infPorAno: ReportMatPorAno[]
+  infAnoRecente: number | null
   pesoDist: ReportPesoRow[]
   estaturaDist: { label: string; n: number; pct: number }[]
   cefalicoDist: { label: string; n: number; pct: number }[]
@@ -686,8 +689,8 @@ export function buildReportHtml(d: ReportData, n: ReportNarrative): string {
     <div class="destaque-grid">
       <div class="destaque" style="--ac:${C.green}"><div class="k">Crianças de 0 a 6 anos</div><div class="v">${fmt(d.criancasTotal)}</div><div class="c">cadastradas no PPI</div></div>
       <div class="destaque" style="--ac:${C.purple}"><div class="k">Gestantes ativas</div><div class="v">${fmt(d.gestTotal)}</div><div class="c">${fmt(d.gestAltoRisco)} em alto risco</div></div>
-      <div class="destaque" style="--ac:${C.teal}"><div class="k">Matrícula (rede pública)</div><div class="v">${pct(d.pctMatriculados)}</div><div class="c">${fmt(d.matriculados)} matriculadas</div></div>
-      <div class="destaque" style="--ac:${C.orange}"><div class="k">Mortalidade infantil</div><div class="v">${dec(d.infMun)}</div><div class="c">óbitos / 1.000 NV</div></div>
+      <div class="destaque" style="--ac:${C.yellow}"><div class="k">Mortalidade materna</div><div class="v">${dec(d.matMun)}</div><div class="c">óbitos / 100 mil NV${d.matAnoRecente ? ` · ${d.matAnoRecente}` : ''}</div></div>
+      <div class="destaque" style="--ac:${C.orange}"><div class="k">Mortalidade infantil</div><div class="v">${dec(d.infMun)}</div><div class="c">óbitos / 1.000 NV${d.infAnoRecente ? ` · ${d.infAnoRecente}` : ''}</div></div>
     </div>
     <div class="note">Síntese gerada por inteligência artificial a partir dos dados consolidados. Os números são extraídos diretamente das bases oficiais; a análise textual destaca prioridades.</div>
   </div>
@@ -740,6 +743,7 @@ export function buildReportHtml(d: ReportData, n: ReportNarrative): string {
 <div class="page">${topbar(d)}
   ${sec('4', C.yellow, 'Vigilância', 'Mortalidade Materna', `Comparativo Brasil × Piauí × ${localComparativo} · taxa por 100 mil NV`)}
   <div class="section-body">
+    ${d.matAnoRecente ? `<div class="note" style="margin-bottom:14px">📅 Dados referentes ao ano de <strong>${d.matAnoRecente}</strong> · Fonte: SIM/DATASUS (Ministério da Saúde).</div>` : ''}
     ${comp(d.matBrasil, d.matPiaui, d.matMun, 'óbitos / 100 mil NV')}
     <div class="stat-grid cols-2">
       <div class="stat-card c-orange"><label>Óbitos maternos totais</label><div class="value">${fmt(d.matObitos)}</div><div class="sub">No período de referência</div></div>
@@ -755,7 +759,9 @@ export function buildReportHtml(d: ReportData, n: ReportNarrative): string {
 <div class="page">${topbar(d)}
   ${sec('5', C.yellow, 'Vigilância', 'Mortalidade Infantil', `Comparativo Brasil × Piauí × ${localComparativo} · óbitos por grupo etário e causas evitáveis`)}
   <div class="section-body">
+    ${d.infAnoRecente ? `<div class="note" style="margin-bottom:14px">📅 Dados referentes ao ano de <strong>${d.infAnoRecente}</strong> · Fonte: SIM/DATASUS (Ministério da Saúde).</div>` : ''}
     ${comp(d.infBrasil, d.infPiaui, d.infMun, 'óbitos / 1.000 NV')}
+    ${d.infPorAno.length ? `<p class="subsection-title">Evolução histórica da taxa de mortalidade infantil</p>${lineChart(d.infPorAno, '#e8650a', 'Taxa por 1.000 nascidos vivos · Fonte: SIM/DATASUS')}` : ''}
     <p class="subsection-title">Óbitos por grupo etário e causas evitáveis</p>
     <div class="table-wrap"><table><thead><tr><th>Grupo etário</th><th>Óbitos totais</th><th>Causas evitáveis</th><th>% evitáveis</th></tr></thead><tbody>${infRows}</tbody></table></div>
     <div class="fontes-box"><h4>Fonte dos dados</h4><ul><li><strong>Mortalidade infantil</strong> Sistema de Informação sobre Mortalidade — SIM (DATASUS / Ministério da Saúde)</li></ul></div>
@@ -795,7 +801,7 @@ export function buildReportHtml(d: ReportData, n: ReportNarrative): string {
 <div class="page">${topbar(d)}
   ${sec('7', C.green, 'Educação', 'Educação e Matrícula Escolar', 'Crianças de 0 a 6 anos · rede pública apenas')}
   <div class="section-body">
-    <div class="alerta amarelo"><div class="alerta-icon">🏫</div><div><h4>Atenção: dados de matrícula são parciais</h4><p>Existem <strong>plataformas de matrícula não integradas ao PPI</strong> que armazenam esses dados de forma independente. Por isso, <strong>não utilize os números de matrícula do PPI como referência absoluta</strong> — eles refletem apenas o que foi registrado nesta plataforma. Para conhecer a realidade do município, recomenda-se consultar diretamente as secretarias de educação e verificar quantas crianças estão matriculadas na rede privada.</p></div></div>
+    <div class="alerta amarelo"><div class="alerta-icon">🏫</div><div><h4>Atenção: dados de matrícula ainda em consolidação</h4><p>Os números de matrícula registrados no PPI são <strong>válidos e refletem o trabalho já realizado pelas equipes</strong>. Como ainda existem <strong>matrículas não lançadas na plataforma</strong>, recomenda-se <strong>fortalecer o cadastro</strong> de todas as crianças no PPI e <strong>identificar, junto às secretarias de educação do município</strong>, as crianças que já estão matriculadas mas ainda não constam aqui — incluindo a rede privada. Assim os dados do PPI passam a representar fielmente a realidade local.</p></div></div>
     <div class="stat-grid cols-2" style="margin-top:14px">
       <div class="stat-card"><label>Com matrícula registrada (rede pública)</label><div class="value">${fmt(d.matriculados)}</div><div class="sub">${pct(d.pctMatriculados)} do total · Urbana: ${fmt(d.matUrbana)} · Rural: ${fmt(d.matRural)}</div><span class="trend up">✓ Cobertura pública</span></div>
       <div class="stat-card c-orange"><label>Sem informação de matrícula no PPI</label><div class="value">${fmt(d.naoMatriculados)}</div><div class="sub">${pct(d.pctNaoMatriculados)} do total · Podem estar na rede privada · Urbana: ${fmt(d.naoUrbana)} · Rural: ${fmt(d.naoRural)}</div><span class="trend neutral">⚠ Verificar</span></div>
