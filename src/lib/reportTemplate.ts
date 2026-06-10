@@ -65,7 +65,7 @@ export interface ReportData {
   infPorAno: ReportMatPorAno[]
   infAnoRecente: number | null
   pesoDist: ReportPesoRow[]
-  estaturaDist: { label: string; n: number; pct: number }[]
+  estaturaDist: { label: string; n: number; pct: number; n12m: number; nMais12m: number }[]
   cefalicoDist: { label: string; n: number; pct: number }[]
   braquialDist: { label: string; n: number; pct: number }[]
   estaturaComDados: number; estaturaPct: number
@@ -281,6 +281,7 @@ const STYLE = `
 
   /* ─── COMPARATIVO ─── */
   .comparativo { display:grid; grid-template-columns:1fr 1fr 1fr; gap:13px; margin-bottom:22px; }
+  .comparativo.comparativo-2 { grid-template-columns:1fr 1fr; }
   .comp-card { border-radius:13px; padding:20px 16px; text-align:center; border:1px solid; position:relative; overflow:hidden; }
   .comp-card.brasil { background:#eef3fb; border-color:#cdd9f0; } .comp-card.piaui { background:var(--green-bg); border-color:#aeddcd; } .comp-card.mun { background:var(--yellow-bg); border-color:#f1d695; }
   .comp-card .local { font-size:10.5px; font-weight:700; text-transform:uppercase; letter-spacing:1px; margin-bottom:8px; color:var(--muted); }
@@ -293,6 +294,10 @@ const STYLE = `
   .alerta.vermelho { background:#fbe9e9; border-color:#e7b7b7; border-left-color:#d83a3a; }
   .alerta.amarelo { background:var(--yellow-bg); border-color:#f0dca6; border-left-color:var(--yellow); }
   .alerta.verde { background:var(--green-bg); border-color:#bfe2d4; border-left-color:var(--green); }
+  .alerta.azul { background:#eef3fa; border-color:#c5d6ec; border-left-color:var(--navy); }
+  .alerta.azul h4 { color:var(--navy); }
+  .alerta.azul ul { font-size:11.5px; color:var(--muted); line-height:1.55; }
+  .alerta.azul li { margin-bottom:3px; }
   .alerta .alerta-icon { font-size:21px; flex-shrink:0; margin-top:1px; }
   .alerta h4 { font-size:12.5px; font-weight:700; margin-bottom:3px; }
   .alerta.vermelho h4 { color:#9a1b1b; } .alerta.amarelo h4 { color:#8a5a00; } .alerta.verde h4 { color:var(--green2); }
@@ -368,6 +373,15 @@ const STYLE = `
   .alerta-num-box { background:rgba(255,255,255,.12); border-radius:10px; padding:16px 12px; text-align:center; }
   .alerta-num-box .big { font-family:'Bricolage Grotesque',sans-serif; font-size:31px; font-weight:800; color:#fff; line-height:1; }
   .alerta-num-box .lbl { color:rgba(255,255,255,.7); font-size:10.5px; margin-top:6px; line-height:1.4; }
+
+  /* ─── EDIÇÃO INLINE DOS APONTAMENTOS ─── */
+  body.ppi-editing [data-editable] { cursor:text; border-radius:5px; transition:background .15s, box-shadow .15s; }
+  body.ppi-editing [data-editable]:not(:focus) { background:rgba(45,190,122,.07); box-shadow:0 0 0 1.5px rgba(45,190,122,.35); }
+  body.ppi-editing [data-editable]:hover:not(:focus) { background:rgba(45,190,122,.13); }
+  body.ppi-editing [data-editable]:focus { outline:none; background:#fff; box-shadow:0 0 0 2px #2DBE7A; }
+  body.ppi-editing .carta [data-editable]:not(:focus) { background:rgba(255,255,255,.10); box-shadow:0 0 0 1.5px rgba(255,255,255,.35); }
+  body.ppi-editing .carta [data-editable]:focus { background:rgba(255,255,255,.16); box-shadow:0 0 0 2px var(--yellow); }
+  @media print { [data-editable] { background:transparent !important; box-shadow:none !important; outline:none !important; } }
 
   @page { size:210mm 297mm; margin:0; }
   @media print {
@@ -542,7 +556,7 @@ const C = { green: '#10956d', purple: '#9d4cb3', yellow: '#f0a92e', orange: '#e8
 
 const SPARK = `<svg viewBox="0 0 24 24" fill="currentColor"><path d="M12 2l2.2 6.3L20.5 10l-6.3 2.2L12 18.5 9.8 12.2 3.5 10l6.3-1.7z"/></svg>`
 const iaNote = (texto?: string) => texto
-  ? `<div class="ia-note"><p><b>Apontamento:</b> ${esc(texto)}</p></div>`
+  ? `<div class="ia-note"><p><b>Apontamento:</b> <span data-editable>${esc(texto)}</span></p></div>`
   : ''
 
 /* ── build ───────────────────────────────────────────────────────────────── */
@@ -551,8 +565,18 @@ export function buildReportHtml(d: ReportData, n: ReportNarrative): string {
   const nomeLocal = isEst ? 'Piauí' : d.municipio
   const localComparativo = isEst ? 'Piauí' : 'Município'
 
+  const fixCorLabel = (label: string) => {
+    const clean = label.normalize('NFC').replace(/[�¿?]/g, '').trim().toLowerCase()
+    const map: Record<string, string> = {
+      'parda': 'Parda', 'branca': 'Branca', 'preta': 'Preta',
+      'amarela': 'Amarela', 'indgena': 'Indígena', 'indigena': 'Indígena',
+      'sem informao': 'Sem informação', 'sem informacao': 'Sem informação',
+    }
+    const key = clean.replace(/[^a-zíç ]/g, '')
+    return map[key] || map[clean] || label
+  }
   const corBars = d.cor.map(c =>
-    `<div class="bar-row"><div class="bar-label">${esc(c.label)}</div><div class="bar-track"><div class="bar-fill ${c.cls}" style="width:${w(c.pct)}%"></div></div><div class="bar-pct">${pct(c.pct)}</div><div class="bar-value">${fmt(c.total)}</div></div>`
+    `<div class="bar-row"><div class="bar-label">${esc(fixCorLabel(c.label))}</div><div class="bar-track"><div class="bar-fill ${c.cls}" style="width:${w(c.pct)}%"></div></div><div class="bar-pct">${pct(c.pct)}</div><div class="bar-value">${fmt(c.total)}</div></div>`
   ).join('')
 
   const mesesRows = d.mesesParto.length
@@ -563,7 +587,10 @@ export function buildReportHtml(d: ReportData, n: ReportNarrative): string {
     ? d.infTable.map(r => `<tr><td>${esc(r.grupo)}</td><td class="num">${fmt(r.obitos)}</td><td class="num">${fmt(r.evitaveis)}</td><td>${pct(r.pctEvit)}</td></tr>`).join('')
     : `<tr><td colspan="4" style="text-align:center;color:var(--muted)">Sem óbitos registrados no período</td></tr>`
 
-  const pesoRows = d.pesoDist.map(r => `<tr><td><span class="badge ${r.badge}">${esc(r.label)}</span></td><td class="num">${fmt(r.n)}</td><td>${pct(r.pct)}</td><td class="num">${fmt(r.n12m)}</td><td class="num">${fmt(r.nMais12m)}</td></tr>`).join('')
+  const pesoRows = d.pesoDist.map(r => {
+    const semDados = r.label.toLowerCase().includes('sem dados')
+    return `<tr><td><span class="badge ${r.badge}">${esc(r.label)}</span></td><td class="num">${fmt(r.n)}</td><td>${pct(r.pct)}</td><td class="num">${semDados ? '—' : fmt(r.n12m)}</td><td class="num">${semDados ? '—' : fmt(r.nMais12m)}</td></tr>`
+  }).join('')
 
   const badgeNut = (label: string) => {
     const l = label.toLowerCase()
@@ -576,7 +603,10 @@ export function buildReportHtml(d: ReportData, n: ReportNarrative): string {
   const simpleDistRows = (rows: { label: string; n: number; pct: number }[]) =>
     rows.map(r => `<tr><td><span class="badge ${badgeNut(r.label)}">${esc(r.label)}</span></td><td class="num">${fmt(r.n)}</td><td>${pct(r.pct)}</td></tr>`).join('')
 
-  const estaturaRows = simpleDistRows(d.estaturaDist)
+  const estaturaRows = d.estaturaDist.map(r => {
+    const semDados = r.label.toLowerCase().includes('sem dados')
+    return `<tr><td><span class="badge ${badgeNut(r.label)}">${esc(r.label)}</span></td><td class="num">${fmt(r.n)}</td><td>${pct(r.pct)}</td><td class="num">${semDados ? '—' : fmt(r.n12m)}</td><td class="num">${semDados ? '—' : fmt(r.nMais12m)}</td></tr>`
+  }).join('')
   const cefalicoRows = simpleDistRows(d.cefalicoDist)
   const braquialRows = simpleDistRows(d.braquialDist)
 
@@ -629,20 +659,19 @@ export function buildReportHtml(d: ReportData, n: ReportNarrative): string {
   </div>`
 
   const comp = (br: number | null, pi: number | null, mun: number | null, unidade: string) => `
-    <div class="comparativo">
-      <div class="comp-card brasil"><div class="local">🇧🇷 Brasil</div><div class="taxa">${dec(br)}</div><div class="unidade">${unidade}</div></div>
-      <div class="comp-card piaui"><div class="local">📍 Piauí</div><div class="taxa">${dec(pi)}</div><div class="unidade">${unidade}</div></div>
-      <div class="comp-card mun"><div class="local">🏙️ ${esc(nomeLocal)}</div><div class="taxa">${dec(mun)}</div><div class="unidade">${unidade}</div></div>
+    <div class="comparativo${isEst ? ' comparativo-2' : ''}">
+      <div class="comp-card brasil"><div class="local">🇧🇷 Brasil (2025)</div><div class="taxa">${dec(br)}</div><div class="unidade">${unidade}</div></div>
+      <div class="comp-card piaui"><div class="local">📍 Piauí (2025)</div><div class="taxa">${dec(pi)}</div><div class="unidade">${unidade}</div></div>
+      ${isEst ? '' : `<div class="comp-card mun"><div class="local">🏙️ ${esc(nomeLocal)} (2025)</div><div class="taxa">${dec(mun)}</div><div class="unidade">${unidade}</div></div>`}
     </div>`
 
   const insightCards = n.insights.slice(0, 3).map((ins, i) =>
-    `<div class="insight-card"><div class="insight-num">${i + 1}</div><div><h4>${esc(ins.titulo)}</h4><p>${esc(ins.texto)}</p></div></div>`
+    `<div class="insight-card"><div class="insight-num">${i + 1}</div><div><h4 data-editable>${esc(ins.titulo)}</h4><p data-editable>${esc(ins.texto)}</p></div></div>`
   ).join('')
 
   const cartaLis = [
-    ...n.cartaBullets.map(b => `<li>${esc(b)}</li>`),
-    `<li>Incentivamos o preenchimento regular e correto do PPI por todas as equipes de saúde, educação e assistência social, reforçando o compromisso com a qualidade dos dados que fundamentam as decisões.</li>`,
-    `<li>O Estado do Piauí reafirma seu apoio ao município por meio do Pactos pelas Crianças e convida gestores a participarem dos próximos eventos de capacitação e alinhamento estratégico.</li>`,
+    `<li data-editable>Incentivamos o preenchimento regular e correto do PPI por todas as equipes de saúde, educação e assistência social, reforçando o compromisso com a qualidade dos dados que fundamentam as decisões.</li>`,
+    `<li data-editable>O Estado do Piauí reafirma seu apoio ao município por meio do Pactos pelas Crianças e convida gestores a participarem dos próximos eventos de capacitação e alinhamento estratégico.</li>`,
   ].join('')
 
   const resumo = n.resumoExecutivo
@@ -685,13 +714,18 @@ export function buildReportHtml(d: ReportData, n: ReportNarrative): string {
 <div class="page">${topbar(d)}
   ${sec('✦', C.gold, 'Síntese', 'Panorama Geral', 'Leitura integrada dos indicadores e principais pontos de atenção')}
   <div class="section-body">
-    <p class="lead">${resumo}</p>
+    <p class="lead" data-editable>${resumo}</p>
     <div class="destaque-grid">
       <div class="destaque" style="--ac:${C.green}"><div class="k">Crianças de 0 a 6 anos</div><div class="v">${fmt(d.criancasTotal)}</div><div class="c">cadastradas no PPI</div></div>
       <div class="destaque" style="--ac:${C.purple}"><div class="k">Gestantes ativas</div><div class="v">${fmt(d.gestTotal)}</div><div class="c">${fmt(d.gestAltoRisco)} em alto risco</div></div>
       <div class="destaque" style="--ac:${C.yellow}"><div class="k">Mortalidade materna</div><div class="v">${dec(d.matMun)}</div><div class="c">óbitos / 100 mil NV${d.matAnoRecente ? ` · ${d.matAnoRecente}` : ''}</div></div>
       <div class="destaque" style="--ac:${C.orange}"><div class="k">Mortalidade infantil</div><div class="v">${dec(d.infMun)}</div><div class="c">óbitos / 1.000 NV${d.infAnoRecente ? ` · ${d.infAnoRecente}` : ''}</div></div>
     </div>
+    <p style="text-align:right;font-size:11px;color:var(--muted);font-weight:600;margin-top:8px">Dados referentes a 2025</p>
+    <div class="fontes-box"><h4>De onde vêm estes indicadores</h4><ul>
+      <li><strong>Crianças de 0 a 6 anos e Gestantes ativas</strong> Cadastros da plataforma PPI — Piauí Primeira Infância, preenchidos pelas equipes municipais de saúde, educação e assistência social.</li>
+      <li><strong>Mortalidade materna e infantil${d.matAnoRecente || d.infAnoRecente ? ` (ano de referência: ${[d.matAnoRecente, d.infAnoRecente].filter(Boolean).join(' / ')})` : ''}</strong> Sistema de Informação sobre Mortalidade — SIM (DATASUS / Ministério da Saúde), com taxas calculadas sobre os nascidos vivos do período.</li>
+    </ul></div>
     <div class="note">Síntese gerada por inteligência artificial a partir dos dados consolidados. Os números são extraídos diretamente das bases oficiais; a análise textual destaca prioridades.</div>
   </div>
   ${pageFooter}
@@ -714,6 +748,7 @@ export function buildReportHtml(d: ReportData, n: ReportNarrative): string {
     </div>
     <p class="subsection-title">Por cor/raça</p>
     <div class="bar-chart">${corBars}</div>
+    <div class="fontes-box"><h4>Fonte dos dados</h4><ul><li><strong>Crianças cadastradas</strong> Dados coletados diretamente da plataforma PPI — Piauí Primeira Infância, a partir dos cadastros realizados pelas equipes municipais de saúde, educação e assistência social.</li></ul></div>
     ${iaNote(n.notas?.criancas)}
   </div>
   ${pageFooter}
@@ -734,6 +769,7 @@ export function buildReportHtml(d: ReportData, n: ReportNarrative): string {
       ? lineChartLabels(d.mesesParto.map(m => ({ label: m.mes, value: m.n })), '#9d4cb3', 'Nº de gestantes com parto previsto por mês')
       : '<div class="note">Sem dados de data provável de parto registrados.</div>'}
     ${d.mesesParto.length ? `<div class="table-wrap"><table><thead><tr><th>Mês</th><th>Nº de gestantes</th><th>% do total</th><th>Relevância</th></tr></thead><tbody>${mesesRows}</tbody></table></div>` : ''}
+    <div class="fontes-box"><h4>Fonte dos dados</h4><ul><li><strong>Gestantes cadastradas</strong> Dados coletados diretamente da plataforma PPI — Piauí Primeira Infância, incluindo a estratificação de risco gestacional, funcionalidade exclusiva do PPI.</li></ul></div>
     ${iaNote(n.notas?.gestantes)}
   </div>
   ${pageFooter}
@@ -741,13 +777,13 @@ export function buildReportHtml(d: ReportData, n: ReportNarrative): string {
 
 <!-- MORTALIDADE -->
 <div class="page">${topbar(d)}
-  ${sec('4', C.yellow, 'Vigilância', 'Mortalidade Materna', `Comparativo Brasil × Piauí × ${localComparativo} · taxa por 100 mil NV`)}
+  ${sec('4', C.yellow, 'Vigilância', 'Mortalidade Materna', `Comparativo Brasil × Piauí${isEst ? '' : ` × ${localComparativo}`} · taxa por 100 mil NV`)}
   <div class="section-body">
     ${d.matAnoRecente ? `<div class="note" style="margin-bottom:14px">📅 Dados referentes ao ano de <strong>${d.matAnoRecente}</strong> · Fonte: SIM/DATASUS (Ministério da Saúde).</div>` : ''}
     ${comp(d.matBrasil, d.matPiaui, d.matMun, 'óbitos / 100 mil NV')}
     <div class="stat-grid cols-2">
-      <div class="stat-card c-orange"><label>Óbitos maternos totais</label><div class="value">${fmt(d.matObitos)}</div><div class="sub">No período de referência</div></div>
-      <div class="stat-card"><label>Tendência histórica</label><div class="value">${d.matTendencia === 'up' ? '↑' : d.matTendencia === 'down' ? '↓' : '→'}</div><span class="trend ${d.matTendencia === 'down' ? 'up' : d.matTendencia === 'up' ? 'down' : 'neutral'}">${esc(d.matTendLabel)}</span></div>
+      <div class="stat-card c-orange"><label>Óbitos maternos totais (2025)</label><div class="value">${fmt(d.matObitos)}</div><div class="sub">No período de referência</div></div>
+      <div class="stat-card"><label>Variação</label><div class="value">${d.matTendencia === 'up' ? '↑' : d.matTendencia === 'down' ? '↓' : '→'}</div><span class="trend ${d.matTendencia === 'down' ? 'up' : d.matTendencia === 'up' ? 'down' : 'neutral'}">${esc(d.matTendLabel)}</span></div>
     </div>
     ${d.matPorAno.length ? `<p class="subsection-title">Evolução histórica da taxa de mortalidade materna</p>${lineChart(d.matPorAno, '#f0a92e', 'Taxa por 100 mil nascidos vivos · Fonte: SIM/DATASUS')}` : ''}
     <div class="fontes-box"><h4>Fonte dos dados</h4><ul><li><strong>Mortalidade materna</strong> Sistema de Informação sobre Mortalidade — SIM (DATASUS / Ministério da Saúde)</li></ul></div>
@@ -757,7 +793,7 @@ export function buildReportHtml(d: ReportData, n: ReportNarrative): string {
 </div>
 
 <div class="page">${topbar(d)}
-  ${sec('5', C.yellow, 'Vigilância', 'Mortalidade Infantil', `Comparativo Brasil × Piauí × ${localComparativo} · óbitos por grupo etário e causas evitáveis`)}
+  ${sec('5', C.yellow, 'Vigilância', 'Mortalidade Infantil', `Comparativo Brasil × Piauí${isEst ? '' : ` × ${localComparativo}`} · óbitos por grupo etário e causas evitáveis`)}
   <div class="section-body">
     ${d.infAnoRecente ? `<div class="note" style="margin-bottom:14px">📅 Dados referentes ao ano de <strong>${d.infAnoRecente}</strong> · Fonte: SIM/DATASUS (Ministério da Saúde).</div>` : ''}
     ${comp(d.infBrasil, d.infPiaui, d.infMun, 'óbitos / 1.000 NV')}
@@ -775,10 +811,10 @@ export function buildReportHtml(d: ReportData, n: ReportNarrative): string {
   ${sec('6', C.purple, 'Nutrição', 'Estado Nutricional das Crianças', 'Peso e Estatura · valores absolutos e percentuais')}
   <div class="section-body">
     <p class="subsection-title">Peso (valores absolutos e %)</p>
-    <div class="table-wrap"><table><thead><tr><th>Classificação</th><th>Nº de crianças</th><th>Percentual</th><th>Menos de 12 meses</th><th>Mais de 12 meses</th></tr></thead><tbody>${pesoRows}</tbody></table></div>
+    <div class="table-wrap"><table><thead><tr><th>Classificação</th><th>Nº de crianças</th><th>Percentual</th><th>Menos de 6 meses da última medida</th><th>Mais de 6 meses da última medida</th></tr></thead><tbody>${pesoRows}</tbody></table></div>
     <div class="note">ℹ️ Crianças classificadas como "Sem dados" estão cadastradas no PPI, mas ainda não possuem nenhuma medida de peso registrada.</div>
     ${d.estaturaDist.length ? `<p class="subsection-title" style="margin-top:20px">Estatura (valores absolutos e %)</p>
-    <div class="table-wrap"><table><thead><tr><th>Classificação</th><th>Nº de crianças</th><th>Percentual</th></tr></thead><tbody>${estaturaRows}</tbody></table></div>` : ''}
+    <div class="table-wrap"><table><thead><tr><th>Classificação</th><th>Nº de crianças</th><th>Percentual</th><th>Menos de 6 meses da última medida</th><th>Mais de 6 meses da última medida</th></tr></thead><tbody>${estaturaRows}</tbody></table></div>` : ''}
     ${iaNote(n.notas?.nutricao)}
   </div>
   ${pageFooter}
@@ -803,9 +839,10 @@ export function buildReportHtml(d: ReportData, n: ReportNarrative): string {
   <div class="section-body">
     <div class="alerta amarelo"><div class="alerta-icon">🏫</div><div><h4>Atenção: dados de matrícula ainda em consolidação</h4><p>Os números de matrícula registrados no PPI são <strong>válidos e refletem o trabalho já realizado pelas equipes</strong>. Como ainda existem <strong>matrículas não lançadas na plataforma</strong>, recomenda-se <strong>fortalecer o cadastro</strong> de todas as crianças no PPI e <strong>identificar, junto às secretarias de educação do município</strong>, as crianças que já estão matriculadas mas ainda não constam aqui — incluindo a rede privada. Assim os dados do PPI passam a representar fielmente a realidade local.</p></div></div>
     <div class="stat-grid cols-2" style="margin-top:14px">
-      <div class="stat-card"><label>Com matrícula registrada (rede pública)</label><div class="value">${fmt(d.matriculados)}</div><div class="sub">${pct(d.pctMatriculados)} do total · Urbana: ${fmt(d.matUrbana)} · Rural: ${fmt(d.matRural)}</div><span class="trend up">✓ Cobertura pública</span></div>
-      <div class="stat-card c-orange"><label>Sem informação de matrícula no PPI</label><div class="value">${fmt(d.naoMatriculados)}</div><div class="sub">${pct(d.pctNaoMatriculados)} do total · Podem estar na rede privada · Urbana: ${fmt(d.naoUrbana)} · Rural: ${fmt(d.naoRural)}</div><span class="trend neutral">⚠ Verificar</span></div>
+      <div class="stat-card"><label>Com matrícula registrada (rede pública)</label><div class="value">${fmt(d.matriculados)}</div><div class="sub">${pct(d.pctMatriculados)} do total de crianças cadastradas · Urbana: ${fmt(d.matUrbana)} · Rural: ${fmt(d.matRural)}</div><span class="trend up">✓ Cobertura pública</span></div>
+      <div class="stat-card c-orange"><label>Sem informação de matrícula no PPI</label><div class="value">${fmt(d.naoMatriculados)}</div><div class="sub">${pct(d.pctNaoMatriculados)} do total de crianças cadastradas · Urbana: ${fmt(d.naoUrbana)} · Rural: ${fmt(d.naoRural)}</div><span class="trend neutral">⚠ Observação</span></div>
     </div>
+    <div class="alerta azul" style="margin-top:14px"><div class="alerta-icon">📝</div><div><h4>Observação</h4><p>As <strong>${fmt(d.naoMatriculados)}</strong> crianças sem informação de matrícula na Plataforma Piauí Primeira Infância (PPI) podem incluir crianças matriculadas na <strong>rede privada de ensino</strong> ou em <strong>sistemas próprios dos municípios</strong> que ainda não possuem integração com a plataforma.</p><p style="margin-top:8px">Para garantir maior precisão no acompanhamento dos indicadores educacionais da Primeira Infância, recomenda-se que:</p><ul style="margin:8px 0 0;padding-left:18px"><li>As crianças matriculadas na rede privada tenham suas informações devidamente registradas na Plataforma PPI;</li><li>Os municípios que utilizam sistemas próprios de gestão educacional entrem em contato com a equipe técnica do PPI para avaliação e implementação de integrações de dados.</li></ul><p style="margin-top:8px">A atualização e integração dessas informações são fundamentais para ampliar a qualidade das análises e fortalecer o acompanhamento da primeira infância no município.</p></div></div>
     <p class="subsection-title" style="margin-top:20px">Avaliações pela equipe de educação (BNCC)</p>
     ${bnccBlock}
     <div class="note">📚 As avaliações seguem os descritores da BNCC. <strong>Encam. Saúde</strong> = respostas do tipo "Avaliação com especialista". <strong>Encam. Assist. Social</strong> = respostas do tipo "Acompanhamento".</div>
@@ -924,14 +961,14 @@ ${d.carretinha ? `<div class="page">${topbar(d)}
         <p class="subsection-title">Por especialidade</p>
         <div class="bar-chart">${d.carretinha.porEspecialidade.map((r, i) => {
           const colors = ['','c-navy','c-yellow','c-purple','c-orange','c-pink','c-navy','c-yellow']
-          return `<div class="bar-row"><div class="bar-label">${esc(r.label)}</div><div class="bar-track"><div class="bar-fill ${colors[i % colors.length]}" style="width:${w(r.pct)}%"></div></div><div class="bar-pct">${pct(r.pct)}</div><div class="bar-value">${fmt(r.total)}</div></div>`
+          return `<div class="bar-row"><div class="bar-label">${esc(fixCorLabel(r.label))}</div><div class="bar-track"><div class="bar-fill ${colors[i % colors.length]}" style="width:${w(r.pct)}%"></div></div><div class="bar-pct">${pct(r.pct)}</div><div class="bar-value">${fmt(r.total)}</div></div>`
         }).join('')}</div>
       </div>
       <div>
         <p class="subsection-title">Por faixa etária</p>
         <div class="bar-chart">${d.carretinha.porIdade.map((r, i) => {
           const colors = ['','c-navy','c-yellow','c-purple','c-orange','c-pink']
-          return `<div class="bar-row"><div class="bar-label">${esc(r.label)}</div><div class="bar-track"><div class="bar-fill ${colors[i % colors.length]}" style="width:${w(r.pct)}%"></div></div><div class="bar-pct">${pct(r.pct)}</div><div class="bar-value">${fmt(r.total)}</div></div>`
+          return `<div class="bar-row"><div class="bar-label">${esc(fixCorLabel(r.label))}</div><div class="bar-track"><div class="bar-fill ${colors[i % colors.length]}" style="width:${w(r.pct)}%"></div></div><div class="bar-pct">${pct(r.pct)}</div><div class="bar-value">${fmt(r.total)}</div></div>`
         }).join('')}</div>
       </div>
     </div>
@@ -947,7 +984,7 @@ ${d.carretinha ? `<div class="page">${topbar(d)}
         <p class="subsection-title">Por cor/raça</p>
         <div class="bar-chart">${d.carretinha.porCor.map((r, i) => {
           const colors = ['','c-yellow','c-purple','c-orange','c-pink']
-          return `<div class="bar-row"><div class="bar-label">${esc(r.label)}</div><div class="bar-track"><div class="bar-fill ${colors[i % colors.length]}" style="width:${w(r.pct)}%"></div></div><div class="bar-pct">${pct(r.pct)}</div><div class="bar-value">${fmt(r.total)}</div></div>`
+          return `<div class="bar-row"><div class="bar-label">${esc(fixCorLabel(r.label))}</div><div class="bar-track"><div class="bar-fill ${colors[i % colors.length]}" style="width:${w(r.pct)}%"></div></div><div class="bar-pct">${pct(r.pct)}</div><div class="bar-value">${fmt(r.total)}</div></div>`
         }).join('')}</div>
       </div>
     </div>
@@ -986,5 +1023,22 @@ ${d.carretinha ? `<div class="page">${topbar(d)}
   ${pageFooter}
 </div>
 
+<script>
+(function () {
+  // Edição inline dos apontamentos: o modal envia { type:'ppi-edit', on:bool }
+  window.addEventListener('message', function (ev) {
+    if (!ev.data || ev.data.type !== 'ppi-edit') return;
+    document.body.classList.toggle('ppi-editing', !!ev.data.on);
+    document.querySelectorAll('[data-editable]').forEach(function (el) {
+      el.contentEditable = ev.data.on ? 'true' : 'false';
+      if (ev.data.on) el.spellcheck = false;
+    });
+    if (ev.data.on) {
+      var first = document.querySelector('[data-editable]');
+      if (first) { first.focus(); }
+    }
+  });
+})();
+</script>
 </body></html>`
 }

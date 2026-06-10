@@ -236,7 +236,7 @@ export async function GET(req: Request) {
       infPorAno: (infIMunR.porAno ?? []).map((r: AnyObj) => ({ ano: num(r.ano), taxa: num(r.taxaTotais), obitos: num(r.obitosTotais) })),
       infAnoRecente: num(infIMunR.anoRecente) || null,
       pesoDist,
-      estaturaDist: (M.estatura?.dist ?? []).map((r: AnyObj) => ({ label: String(r.bucket), n: num(r.value), pct: num(r.pct) })),
+      estaturaDist: (M.estatura?.dist ?? []).map((r: AnyObj) => ({ label: String(r.bucket), n: num(r.value), pct: num(r.pct), n12m: num(r.n12m), nMais12m: num(r.nMais12m) })),
       cefalicoDist: (M.cefalico?.dist ?? []).map((r: AnyObj) => ({ label: String(r.bucket), n: num(r.value), pct: num(r.pct) })),
       braquialDist: (M.braquial?.dist ?? []).map((r: AnyObj) => ({ label: String(r.bucket), n: num(r.value), pct: num(r.pct) })),
       estaturaComDados, estaturaPct: pctOf(estaturaComDados), imcN: imcComDados, imcPct: pctOf(imcComDados),
@@ -345,10 +345,10 @@ Retorne SOMENTE JSON no formato:
     {"titulo": "...", "texto": "..."}
   ],
   "cartaBullets": [
-    "Reconhecimento caloroso dos avanços e do esforço do município no PPI",
-    "Orientação gentil em SAÚDE — o que fortalecer, não o que falta",
-    "Orientação gentil em EDUCAÇÃO — investigar antes de concluir",
-    "Orientação gentil em ASSISTÊNCIA SOCIAL — ampliar a rede de proteção"
+    "1 frase reconhecendo com calor os avanços e o esforço concreto do município no PPI (cite algo real dos dados).",
+    "1 frase de orientação gentil em SAÚDE, destacando o que fortalecer com base nos dados — nunca o que falta.",
+    "1 frase de orientação gentil em EDUCAÇÃO, sugerindo investigar a rede privada e plataformas não integradas antes de concluir.",
+    "1 frase de orientação gentil em ASSISTÊNCIA SOCIAL, incentivando ampliar a rede de proteção (CRAS/CREAS)."
   ]
 }`,
         },

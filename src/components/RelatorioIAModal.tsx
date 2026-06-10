@@ -1,7 +1,7 @@
 'use client'
 
 import { useEffect, useRef, useState } from 'react'
-import { X, Printer } from 'lucide-react'
+import { X, Printer, Pencil, Check } from 'lucide-react'
 
 interface Props {
   open: boolean
@@ -190,6 +190,7 @@ function LoadingScreen({ municipio }: { municipio: string | null }) {
 
 export default function RelatorioIAModal({ open, loading, html, municipio, error, onClose }: Props) {
   const iframeRef = useRef<HTMLIFrameElement>(null)
+  const [editing, setEditing] = useState(false)
 
   useEffect(() => {
     if (!open) return
@@ -198,11 +199,23 @@ export default function RelatorioIAModal({ open, loading, html, municipio, error
     return () => document.removeEventListener('keydown', onKey)
   }, [open, onClose])
 
+  // novo relatório / fechamento → reinicia o modo de edição
+  useEffect(() => { setEditing(false) }, [html, open])
+
   if (!open) return null
+
+  const toggleEdit = () => {
+    const next = !editing
+    setEditing(next)
+    iframeRef.current?.contentWindow?.postMessage({ type: 'ppi-edit', on: next }, '*')
+  }
 
   const handlePrint = () => {
     const win = iframeRef.current?.contentWindow
-    if (win) { win.focus(); win.print() }
+    if (!win) return
+    // garante que os contornos de edição não saiam no PDF
+    if (editing) { setEditing(false); win.postMessage({ type: 'ppi-edit', on: false }, '*') }
+    win.focus(); win.print()
   }
 
   return (
@@ -218,11 +231,29 @@ export default function RelatorioIAModal({ open, loading, html, municipio, error
           )}
         </div>
         <div className="flex items-center gap-2">
+          {editing && (
+            <span className="text-slate-400 hidden sm:inline" style={{ fontSize: 11 }}>
+              Clique nos apontamentos para editar
+            </span>
+          )}
+          {html && !loading && (
+            <button
+              onClick={toggleEdit}
+              className="flex items-center gap-1.5 rounded-lg px-3 py-1.5 transition-colors border"
+              style={editing
+                ? { background: '#2DBE7A', borderColor: '#2DBE7A', color: '#fff', fontSize: 12, fontWeight: 700 }
+                : { background: 'rgba(45,190,122,.10)', borderColor: 'rgba(45,190,122,.4)', color: '#10956d', fontSize: 12, fontWeight: 700 }}
+            >
+              {editing
+                ? <><Check className="w-3.5 h-3.5" /> Concluir edição</>
+                : <><Pencil className="w-3.5 h-3.5" /> Editar</>}
+            </button>
+          )}
           {html && !loading && (
             <button
               onClick={handlePrint}
               className="flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-white transition-colors"
-              style={{ background: '#2DBE7A', fontSize: 12, fontWeight: 700 }}
+              style={{ background: '#1B3A6B', fontSize: 12, fontWeight: 700 }}
             >
               <Printer className="w-3.5 h-3.5" /> Imprimir / Salvar PDF
             </button>

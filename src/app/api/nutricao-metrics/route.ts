@@ -56,6 +56,8 @@ const sqlPerchild = (loc: LocationFilter) => `
       ELSE 'Estatura Z-Score 3'
     END AS est_b,
 
+    ma.data_registro AS est_data,
+
     CASE
       WHEN mi.imc IS NULL OR zi.\`class-2\` IS NULL THEN 'Sem dados'
       WHEN mi.imc < zi.\`class-3\`                  THEN 'Magreza Acentuada'
@@ -146,13 +148,14 @@ interface PerChild {
   idade: number
   peso_b: string; est_b: string; imc_b: string; cef_b: string; bra_b: string
   peso_data: string | null
+  est_data: string | null
 }
 
 const round2 = (n: number) => Math.round(n * 100) / 100
 
 function buildMetric(rows: PerChild[], def: typeof METRIC_DEF[MetricKey], dateCol?: keyof PerChild) {
   const avaliadas = rows.length
-  const cutoff = new Date(); cutoff.setFullYear(cutoff.getFullYear() - 1)
+  const cutoff = new Date(); cutoff.setMonth(cutoff.getMonth() - 6)
 
   // distribuição por bucket
   const counts: Record<string, number> = {}
@@ -242,7 +245,7 @@ export async function GET(req: Request) {
 
     const metrics = {
       peso:     buildMetric(rows, METRIC_DEF.peso, 'peso_data'),
-      estatura: buildMetric(rows, METRIC_DEF.estatura),
+      estatura: buildMetric(rows, METRIC_DEF.estatura, 'est_data'),
       imc:      buildMetric(rows, METRIC_DEF.imc),
       cefalico: buildMetric(rows, METRIC_DEF.cefalico),
       braquial: buildMetric(rows, METRIC_DEF.braquial),

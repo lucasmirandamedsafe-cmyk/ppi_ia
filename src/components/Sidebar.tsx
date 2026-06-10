@@ -1,10 +1,11 @@
 'use client'
 
 import { useState } from 'react'
-import { MessageSquare, Trash2, LogOut, LayoutDashboard, MessagesSquare, FileText, PanelLeftClose, PanelLeftOpen, FileBarChart2 } from 'lucide-react'
+import { MessageSquare, Trash2, LogOut, LayoutDashboard, MessagesSquare, FileText, PanelLeftClose, PanelLeftOpen, FileBarChart2, UserPlus } from 'lucide-react'
 import Image from 'next/image'
 import logo from '@/logo-ppi.svg'
 import logoIcon from '@/PPI_Icone.svg'
+import CreateUserModal from '@/components/CreateUserModal'
 import type { Message } from '@/types'
 import type { User } from '@supabase/supabase-js'
 import { supabase } from '@/lib/supabase'
@@ -30,6 +31,7 @@ const NAV_ITEMS: { id: View; label: string; icon: React.ElementType }[] = [
 
 export default function Sidebar({ messages, onClear, user, view, onViewChange, dashboardCount, reportCount = 0 }: Props) {
   const [open, setOpen] = useState(true)
+  const [createUserOpen, setCreateUserOpen] = useState(false)
   const userMessages = messages.filter((m) => m.role === 'user')
 
   const displayName =
@@ -182,24 +184,40 @@ export default function Sidebar({ messages, onClear, user, view, onViewChange, d
       {/* User + Logout */}
       <div className={`border-t border-border ${open ? 'px-3 pb-3 pt-3' : 'px-2 pb-3 pt-3'}`}>
         {open ? (
-          <div className="flex items-center gap-2.5 bg-surface rounded-xl px-3 py-2.5">
-            <div className="w-8 h-8 rounded-full bg-navy flex items-center justify-center shrink-0">
-              <span className="text-[10px] font-bold text-white">{initials}</span>
-            </div>
-            <div className="flex-1 min-w-0">
-              <p className="text-xs font-semibold text-slate-700 truncate">{displayName}</p>
-              <p className="text-[10px] text-slate-400 truncate">{user.email}</p>
-            </div>
+          <>
             <button
-              onClick={handleLogout}
-              title="Sair"
-              className="text-slate-400 hover:text-red-600 transition-colors p-1.5 rounded-lg hover:bg-red-50"
+              onClick={() => setCreateUserOpen(true)}
+              className="w-full flex items-center justify-center gap-2 text-xs text-slate-500 hover:text-accent hover:bg-accent/10 rounded-lg px-3 py-2 mb-2 transition-all"
             >
-              <LogOut className="w-3.5 h-3.5" />
+              <UserPlus className="w-3.5 h-3.5" />
+              Novo usuário
             </button>
-          </div>
+            <div className="flex items-center gap-2.5 bg-surface rounded-xl px-3 py-2.5">
+              <div className="w-8 h-8 rounded-full bg-navy flex items-center justify-center shrink-0">
+                <span className="text-[10px] font-bold text-white">{initials}</span>
+              </div>
+              <div className="flex-1 min-w-0">
+                <p className="text-xs font-semibold text-slate-700 truncate">{displayName}</p>
+                <p className="text-[10px] text-slate-400 truncate">{user.email}</p>
+              </div>
+              <button
+                onClick={handleLogout}
+                title="Sair"
+                className="text-slate-400 hover:text-red-600 transition-colors p-1.5 rounded-lg hover:bg-red-50"
+              >
+                <LogOut className="w-3.5 h-3.5" />
+              </button>
+            </div>
+          </>
         ) : (
           <div className="flex flex-col items-center gap-2">
+            <button
+              onClick={() => setCreateUserOpen(true)}
+              title="Novo usuário"
+              className="text-slate-400 hover:text-accent transition-colors p-1.5 rounded-lg hover:bg-accent/10"
+            >
+              <UserPlus className="w-3.5 h-3.5" />
+            </button>
             <div className="w-8 h-8 rounded-full bg-navy flex items-center justify-center" title={displayName}>
               <span className="text-[10px] font-bold text-white">{initials}</span>
             </div>
@@ -213,6 +231,8 @@ export default function Sidebar({ messages, onClear, user, view, onViewChange, d
           </div>
         )}
       </div>
+
+      <CreateUserModal open={createUserOpen} onClose={() => setCreateUserOpen(false)} />
     </aside>
   )
 }
