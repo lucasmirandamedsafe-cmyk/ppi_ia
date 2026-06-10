@@ -4,6 +4,11 @@ import { queryMySQL } from '@/lib/mysql'
 import { parseLocation, cityFilter, type LocationFilter } from '@/lib/locationFilter'
 import { buildReportHtml, type ReportData, type ReportNarrative, type ReportCarretinha } from '@/lib/reportTemplate'
 
+// Relatório agrega ~16 endpoints internos + IA — precisa de tempo e runtime Node.
+export const runtime = 'nodejs'
+export const dynamic = 'force-dynamic'
+export const maxDuration = 60
+
 const openai = new OpenAI({ apiKey: process.env.OPENAI_API_KEY })
 const MODEL = process.env.OPENAI_MODEL ?? 'gpt-4o'
 
@@ -88,10 +93,18 @@ export async function GET(req: Request) {
     const q = qs ? `?${qs}` : ''
 
     const j = async (path: string): Promise<AnyObj> => {
-      try {
-        const r = await fetch(`${origin}${path}`, { cache: 'no-store' })
-        return r.ok ? await r.json() : {}
-      } catch { return {} }
+      // Tenta 2x: no deploy serverless, picos de latência/pool podem derrubar
+      // a 1ª chamada. Engolir o erro silenciosamente deixava seções vazias.
+      for (let attempt = 1; attempt <= 2; attempt++) {
+        try {
+          const r = await fetch(`${origin}${path}`, { cache: 'no-store' })
+          if (r.ok) return await r.json()
+          console.error(`[gerar-relatorio] ${path} → HTTP ${r.status} (tentativa ${attempt})`)
+        } catch (e) {
+          console.error(`[gerar-relatorio] ${path} falhou (tentativa ${attempt}):`, e)
+        }
+      }
+      return {}
     }
 
     /* nome da cidade (p/ Postgres) + território */
@@ -299,6 +312,10 @@ async function gerarNarrativa(d: ReportData): Promise<ReportNarrative> {
     inseguranca_alimentar: d.insegQuestoes.map(q => ({ pergunta: q.pergunta, sim: q.sim, nao: q.nao, pct_sim: q.pctSim })),
   }
 
+  const estadual = d.escopo === 'estadual'
+  const ENT = estadual ? 'estado do Piauí' : 'município'
+  const ENT_ART = estadual ? 'do estado' : 'do município'
+
   try {
     const resp = await openai.chat.completions.create({
       model: MODEL,
@@ -308,15 +325,19 @@ async function gerarNarrativa(d: ReportData): Promise<ReportNarrative> {
         {
           role: 'system',
           content: `Você é um analista sênior de saúde pública e primeira infância do programa "Pactos pelas Crianças" do Governo do Piauí.
-Receberá os DADOS REAIS consolidados de ${d.escopo === 'estadual' ? 'todo o estado do Piauí' : 'um município'} (cadastros PPI + mortalidade SIM/DATASUS + cobertura vacinal RNDS).
+Receberá os DADOS REAIS consolidados de ${estadual ? 'todo o estado do Piauí (consolidado de todos os municípios)' : 'um município'} (cadastros PPI + mortalidade SIM/DATASUS + cobertura vacinal RNDS).
 Sua tarefa é produzir o conteúdo analítico do relatório com um tom acolhedor e encorajador.
 
+ESCOPO DO RELATÓRIO — REGRA OBRIGATÓRIA:
+- Este relatório é ${estadual ? 'ESTADUAL: refere-se ao ESTADO DO PIAUÍ como um todo. SEMPRE escreva "o estado", "o estado do Piauí" ou "o Piauí". NUNCA use a palavra "município" para se referir ao recorte analisado.' : 'MUNICIPAL: refere-se a um único município. Use "o município".'}
+- Sempre que precisar nomear o recorte analisado, use o termo "${ENT}".
+
 TOM E ESTILO — MUITO IMPORTANTE:
-- Escreva como quem reconhece o esforço do município e oferece apoio, nunca como quem julga ou aponta falhas.
+- Escreva como quem reconhece o esforço ${ENT_ART} e oferece apoio, nunca como quem julga ou aponta falhas.
 - Prefira "oportunidade de melhoria" a "problema", "atenção" a "crítico", "fortalecer" a "corrigir".
 - Comece sempre destacando o que está bem ou o progresso do cadastro antes de mencionar qualquer ponto de atenção.
 - Nunca use linguagem alarmista, palavras como "grave", "preocupante", "crítico", "urgente" ou "alerta" de forma isolada.
-- O tom deve ser de parceria — o Estado caminha junto com o município, não cobra.
+- O tom deve ser de parceria — ${estadual ? 'o Estado reconhece o esforço coletivo dos municípios' : 'o Estado caminha junto com o município, não cobra'}.
 - A leitura deve ser tranquila e motivadora para os gestores, sem gerar ansiedade.
 
 REGRAS DOS DADOS:
@@ -327,7 +348,7 @@ REGRAS DOS DADOS:
 
 Retorne SOMENTE JSON no formato:
 {
-  "resumoExecutivo": "Parágrafo único (3-5 frases) em tom acolhedor e propositivo, destacando o esforço do município no cadastro e acompanhamento da primeira infância (saúde, gestantes, nutrição, mortalidade, proteção social), com menção gentil aos pontos que podem ser fortalecidos. NÃO mencione matrícula escolar nem dados educacionais nesta síntese — esse tema é tratado apenas na seção própria de Educação.",
+  "resumoExecutivo": "Parágrafo único (3-5 frases) em tom acolhedor e propositivo, destacando o esforço ${ENT_ART} no cadastro e acompanhamento da primeira infância (saúde, gestantes, nutrição, mortalidade, proteção social), com menção gentil aos pontos que podem ser fortalecidos. NÃO mencione matrícula escolar nem dados educacionais nesta síntese — esse tema é tratado apenas na seção própria de Educação.",
   "notas": {
     "criancas": "1 frase valorizando o cadastro das crianças e destacando o perfil (faixas, zona, cor/raça) de forma positiva.",
     "gestantes": "1 frase reconhecendo o acompanhamento das gestantes e orientando com suavidade sobre adolescentes ou alto risco.",
@@ -345,7 +366,7 @@ Retorne SOMENTE JSON no formato:
     {"titulo": "...", "texto": "..."}
   ],
   "cartaBullets": [
-    "1 frase reconhecendo com calor os avanços e o esforço concreto do município no PPI (cite algo real dos dados).",
+    "1 frase reconhecendo com calor os avanços e o esforço concreto ${ENT_ART} no PPI (cite algo real dos dados).",
     "1 frase de orientação gentil em SAÚDE, destacando o que fortalecer com base nos dados — nunca o que falta.",
     "1 frase de orientação gentil em EDUCAÇÃO, sugerindo investigar a rede privada e plataformas não integradas antes de concluir.",
     "1 frase de orientação gentil em ASSISTÊNCIA SOCIAL, incentivando ampliar a rede de proteção (CRAS/CREAS)."
@@ -366,17 +387,17 @@ Retorne SOMENTE JSON no formato:
   }
   // fallback se IA indisponível
   return {
-    resumoExecutivo: `O município de ${d.municipio} demonstra comprometimento com o acompanhamento da primeira infância por meio da plataforma PPI, reunindo dados valiosos de saúde, nutrição, educação e assistência social. Este relatório apresenta um panorama integrado dos indicadores registrados, com orientações de apoio para fortalecer ainda mais as ações já em curso junto às famílias.`,
+    resumoExecutivo: `${estadual ? `O estado do Piauí demonstra` : `O município de ${d.municipio} demonstra`} comprometimento com o acompanhamento da primeira infância por meio da plataforma PPI, reunindo dados valiosos de saúde, nutrição, educação e assistência social. Este relatório apresenta um panorama integrado dos indicadores registrados, com orientações de apoio para fortalecer ainda mais as ações já em curso junto às famílias.`,
     notas: {
-      criancas: 'O cadastro das crianças na plataforma PPI reflete o esforço das equipes locais em mapear e acompanhar a primeira infância do município.',
+      criancas: `O cadastro das crianças na plataforma PPI reflete o esforço das equipes locais em mapear e acompanhar a primeira infância ${ENT_ART}.`,
       gestantes: 'O acompanhamento das gestantes no PPI é um passo importante para garantir um pré-natal de qualidade — recomenda-se manter os registros sempre atualizados.',
-      mortMaterna: 'Os dados de mortalidade materna devem ser analisados em contexto, considerando o porte do município e as tendências estaduais e nacionais.',
+      mortMaterna: `Os dados de mortalidade materna devem ser analisados em contexto, considerando o porte ${ENT_ART} e as tendências estaduais e nacionais.`,
       mortInfantil: 'O monitoramento da mortalidade infantil permite identificar oportunidades de fortalecimento das ações preventivas junto às famílias.',
       nutricao: 'Os registros nutricionais no PPI contribuem para o acompanhamento do crescimento saudável das crianças — ampliar a completude dos dados potencializa ainda mais esse cuidado.',
       educacao: 'Os dados de matrícula no PPI refletem a rede pública; recomenda-se verificar junto à secretaria de educação e à rede privada para ter um panorama completo da situação escolar.',
-      vacinal: 'A cobertura vacinal registrada reflete o trabalho das equipes de saúde — manter o calendário em dia é um dos maiores presentes que o município pode oferecer às crianças.',
+      vacinal: `A cobertura vacinal registrada reflete o trabalho das equipes de saúde — manter o calendário em dia é um dos maiores presentes que o ${ENT} pode oferecer às crianças.`,
       socioeconomico: 'Conhecer o perfil socioeconômico das famílias permite direcionar melhor os programas de proteção social e ampliar o acesso a benefícios.',
-      insegurancaAlimentar: 'Os dados de segurança alimentar orientam a articulação com a rede socioassistencial para apoiar as famílias que mais precisam, reforçando o compromisso do município com o bem-estar das crianças.',
+      insegurancaAlimentar: `Os dados de segurança alimentar orientam a articulação com a rede socioassistencial para apoiar as famílias que mais precisam, reforçando o compromisso ${ENT_ART} com o bem-estar das crianças.`,
     },
     insights: [
       { titulo: 'Fortalecer os registros no PPI', texto: 'Manter o PPI atualizado pelas equipes de saúde, educação e assistência social amplia a precisão dos dados e garante que nenhuma criança fique sem acompanhamento.' },
@@ -384,10 +405,10 @@ Retorne SOMENTE JSON no formato:
       { titulo: 'Rede de proteção integrada', texto: 'A articulação entre saúde, educação e assistência social fortalece o cuidado integral das crianças e garante que as famílias em situação de vulnerabilidade recebam o suporte adequado.' },
     ],
     cartaBullets: [
-      'Reconhecemos e valorizamos o esforço do município no cadastro e acompanhamento das crianças e gestantes na plataforma PPI.',
+      `Reconhecemos e valorizamos o esforço ${ENT_ART} no cadastro e acompanhamento das crianças e gestantes na plataforma PPI.`,
       'Em saúde, seguimos juntos no fortalecimento do pré-natal e no uso da estratificação de risco gestacional para garantir um acompanhamento ainda mais seguro.',
       'Em educação, recomendamos verificar junto às escolas privadas e à secretaria a situação real de matrícula antes de definir estratégias.',
-      'Na assistência social, contamos com o município para ampliar a articulação com o CRAS e CREAS, apoiando as famílias identificadas nos dados.',
+      `Na assistência social, contamos com ${estadual ? 'os municípios' : 'o município'} para ampliar a articulação com o CRAS e CREAS, apoiando as famílias identificadas nos dados.`,
     ],
   }
 }

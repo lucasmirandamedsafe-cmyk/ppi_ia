@@ -671,7 +671,7 @@ export function buildReportHtml(d: ReportData, n: ReportNarrative): string {
 
   const cartaLis = [
     `<li data-editable>Incentivamos o preenchimento regular e correto do PPI por todas as equipes de saúde, educação e assistência social, reforçando o compromisso com a qualidade dos dados que fundamentam as decisões.</li>`,
-    `<li data-editable>O Estado do Piauí reafirma seu apoio ao município por meio do Pactos pelas Crianças e convida gestores a participarem dos próximos eventos de capacitação e alinhamento estratégico.</li>`,
+    `<li data-editable>O Estado do Piauí reafirma seu apoio ${isEst ? 'aos municípios' : 'ao município'} por meio do Pactos pelas Crianças e convida gestores a participarem dos próximos eventos de capacitação e alinhamento estratégico.</li>`,
   ].join('')
 
   const resumo = n.resumoExecutivo
