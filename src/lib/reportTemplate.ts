@@ -81,7 +81,7 @@ export interface ReportData {
   monoTotal: number
   assistTotal: number
   bolsaFamilia: number
-  cadunico: number
+  acessoServicos: { label: string; n: number; pct: number; cls: string }[]
   renda: ReportRendaRow[]
   beneficios: { label: string; n: number; pct: number }[]
   insegQuestoes: { pergunta: string; sim: number; nao: number; pctSim: number; pctNao: number }[]
@@ -661,6 +661,10 @@ export function buildReportHtml(d: ReportData, n: ReportNarrative): string {
     `<div class="bar-row"><div class="bar-label">${esc(b.label)}</div><div class="bar-track"><div class="bar-fill c-yellow" style="width:${w(b.pct)}%"></div></div><div class="bar-pct">${pct(b.pct)}</div><div class="bar-value">${fmt(b.n)}</div></div>`
   ).join('')
 
+  const acessoBars = d.acessoServicos.map(a =>
+    `<div class="bar-row"><div class="bar-label">${esc(a.label)}</div><div class="bar-track"><div class="bar-fill ${a.cls}" style="width:${w(a.pct)}%"></div></div><div class="bar-pct">${pct(a.pct)}</div><div class="bar-value">${fmt(a.n)}</div></div>`
+  ).join('')
+
   const insegBlock = d.insegQuestoes.map(q => `
     <div style="margin-bottom:16px">
       <p style="font-size:12.5px;color:var(--ink);font-weight:600;margin-bottom:8px;line-height:1.4">${esc(q.pergunta)}</p>
@@ -913,11 +917,11 @@ ${d.encamEspecialidade.length ? `
   ${sec('10', C.orange, 'Assistência Social', 'Dados Socioeconômicos das Famílias', 'Estrutura familiar, renda, benefícios sociais e vulnerabilidades')}
   <div class="section-body">
     <div class="context-card" style="margin-bottom:24px"><span class="ic">📋</span><p>Os indicadores apresentados são construídos a partir das informações coletadas pelos Educadores Sociais do Primeira infancia no SUAS/Criança Feliz durante as visitas domiciliares realizadas junto às gestantes, crianças e famílias acompanhadas. Os dados são obtidos por meio de questionários estruturados e instrumentos de acompanhamento aplicados in loco, permitindo identificar características socioeconômicas, condições de saúde, desenvolvimento infantil, acesso a direitos, situações de vulnerabilidade social, segurança alimentar, inclusão social e fatores de risco que impactam a primeira infância.</p></div>
-    <div class="stat-grid cols-3">
+    <div class="stat-grid cols-2">
       <div class="stat-card c-navy"><label>Famílias avaliadas (Assist. Social)</label><div class="value">${fmt(d.assistTotal)}</div></div>
       <div class="stat-card"><label>Famílias com benefício social</label><div class="value">${fmt(d.bolsaFamilia)}</div></div>
-      <div class="stat-card c-purple"><label>Famílias inscritas no CadÚnico</label><div class="value">${fmt(d.cadunico)}</div></div>
     </div>
+    ${d.acessoServicos.length ? `<p class="subsection-title">Acesso a serviços <span style="font-weight:400;color:var(--muted)">(% em relação às famílias avaliadas)</span></p><div class="bar-chart">${acessoBars}</div>` : ''}
     ${d.renda.length ? `<p class="subsection-title">Famílias por faixa de renda per capita <span style="font-weight:400;color:var(--muted)">(% em relação às famílias visitadas)</span></p><div class="bar-chart">${rendaBars}</div>` : ''}
     ${d.beneficios.length ? `<p class="subsection-title">Principais benefícios sociais acessados <span style="font-weight:400;color:var(--muted)">(% em relação às famílias beneficiárias)</span></p><div class="bar-chart">${benefBars}</div><div class="warn-card"><span class="ic">⚠️</span><p>A soma das porcentagens pode exceder 100%, pois uma mesma família pode acessar mais de um benefício social.</p></div>` : ''}
     ${iaNote(n.notas?.socioeconomico)}
