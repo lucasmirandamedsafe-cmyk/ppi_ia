@@ -11,6 +11,7 @@ function getDb() {
       idle_timeout: 20,
       connect_timeout: 10,
       ssl: 'require',
+      prepare: false, // obrigatório no transaction pooler do Supabase (porta 6543)
     })
   }
   return db
