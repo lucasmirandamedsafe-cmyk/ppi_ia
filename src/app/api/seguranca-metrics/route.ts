@@ -110,19 +110,22 @@ const sqlRenda = (loc: LocationFilter) => `
   WHERE rr.excluido = 0
   GROUP BY re.id, re.opcao ORDER BY re.id`
 
-/* ── Principais benefícios sociais (questão 899, múltipla escolha) ────────── */
+/* ── Principais benefícios sociais (questão 899, múltipla escolha) ──────────
+   "Não se aplica" é excluído da listagem e do cálculo. */
 const sqlBeneficios = (loc: LocationFilter) => `
   SELECT re.id, re.opcao,
     COUNT(DISTINCT COALESCE(rr.usu_familia_id, uhuf.usu_familia_id)) AS familias
   ${FAM_BASE(loc)} AND rrs.roteiro_questao_id = 899
   JOIN roteiro_escolha re ON re.id = rrs.roteiro_escolha_id
-  WHERE rr.excluido = 0
+  WHERE rr.excluido = 0 AND LOWER(re.opcao) NOT LIKE '%aplica%'
   GROUP BY re.id, re.opcao ORDER BY re.id`
 
+// Denominador = famílias beneficiárias (≥1 benefício real, exclui "Não se aplica")
 const sqlBeneficiosTotal = (loc: LocationFilter) => `
   SELECT COUNT(DISTINCT COALESCE(rr.usu_familia_id, uhuf.usu_familia_id)) AS total
   ${FAM_BASE(loc)} AND rrs.roteiro_questao_id = 899
-  WHERE rr.excluido = 0`
+  JOIN roteiro_escolha re ON re.id = rrs.roteiro_escolha_id
+  WHERE rr.excluido = 0 AND LOWER(re.opcao) NOT LIKE '%aplica%'`
 
 /* ── Insegurança alimentar (questões 943/944, Sim/Não) ────────────────────── */
 const sqlInseg = (loc: LocationFilter) => `

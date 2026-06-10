@@ -324,7 +324,7 @@ async function gerarNarrativa(d: ReportData): Promise<ReportNarrative> {
       messages: [
         {
           role: 'system',
-          content: `Você é um analista sênior de saúde pública e primeira infância do programa "Pactos pelas Crianças" do Governo do Piauí.
+          content: `Você é um analista sênior de saúde pública e primeira infância do programa "Pacto pelas Crianças" do Governo do Piauí.
 Receberá os DADOS REAIS consolidados de ${estadual ? 'todo o estado do Piauí (consolidado de todos os municípios)' : 'um município'} (cadastros PPI + mortalidade SIM/DATASUS + cobertura vacinal RNDS).
 Sua tarefa é produzir o conteúdo analítico do relatório com um tom acolhedor e encorajador.
 

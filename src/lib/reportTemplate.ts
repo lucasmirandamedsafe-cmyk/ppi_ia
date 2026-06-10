@@ -536,7 +536,7 @@ function barChartVertical(rows: { label: string; n: number; pct: number }[], tit
 /* ── render helpers ──────────────────────────────────────────────────────── */
 const topbar = (d: ReportData) => `
   <div class="page-topbar">
-    <span class="l">Pactos pelas Crianças · Piauí Primeira Infância</span>
+    <span class="l">Pacto pelas Crianças · Piauí Primeira Infância</span>
     <span class="r">${esc(d.municipio)} · ${esc(d.mesAno)}</span>
   </div>`
 
@@ -670,8 +670,9 @@ export function buildReportHtml(d: ReportData, n: ReportNarrative): string {
   ).join('')
 
   const cartaLis = [
+    `<li data-editable>As informações coletadas subsidiam o monitoramento das condições de vida das famílias e a tomada de decisões estratégicas, orientando intervenções intersetoriais em Assistência Social, Saúde, Educação e Proteção Social para o fortalecimento das políticas de Primeira Infância.</li>`,
     `<li data-editable>Incentivamos o preenchimento regular e correto do PPI por todas as equipes de saúde, educação e assistência social, reforçando o compromisso com a qualidade dos dados que fundamentam as decisões.</li>`,
-    `<li data-editable>O Estado do Piauí reafirma seu apoio ${isEst ? 'aos municípios' : 'ao município'} por meio do Pactos pelas Crianças e convida gestores a participarem dos próximos eventos de capacitação e alinhamento estratégico.</li>`,
+    `<li data-editable>O Estado do Piauí reafirma seu apoio ${isEst ? 'aos municípios' : 'ao município'} por meio do Pacto pelas Crianças e convida gestores a participarem dos próximos eventos de capacitação e alinhamento estratégico.</li>`,
   ].join('')
 
   const resumo = n.resumoExecutivo
@@ -690,7 +691,7 @@ export function buildReportHtml(d: ReportData, n: ReportNarrative): string {
   <div class="capa-grain"></div><div class="capa-rings"></div><div class="capa-grid"></div>
   <header class="capa-top">
     <div class="capa-id">${CAPA_ICON_SVG}<div class="div"></div>
-      <div><strong>PIAUÍ PRIMEIRA INFÂNCIA</strong><span>Pactos pelas Crianças · Governo do Estado</span></div>
+      <div><strong>PIAUÍ PRIMEIRA INFÂNCIA</strong><span>Pacto pelas Crianças · Governo do Estado</span></div>
     </div>
     <div class="capa-seal"><b>Governo do Estado do Piauí</b><span>Primeira Infância · ${isEst ? 'Estadual' : 'Municipal'}</span></div>
   </header>
@@ -705,7 +706,7 @@ export function buildReportHtml(d: ReportData, n: ReportNarrative): string {
     </div>
   </div>
   <footer class="capa-bottom">
-    <div class="capa-wordmark">Pactos pelas Crianças</div>
+    <div class="capa-wordmark">Pacto pelas Crianças</div>
     <div class="r"><span class="capa-chip">Gerado em ${esc(d.dataGeracao)}</span><span class="capa-url">primeirainfancia.pi.gov.br · @piauiprimeirainfancia</span></div>
   </footer>
 </div><div class="brand-strip"></div></div>
@@ -892,16 +893,17 @@ ${d.encamEspecialidade.length ? `
 
 <!-- SOCIOECONÔMICO -->
 <div class="page">${topbar(d)}
-  ${sec('10', C.orange, 'Assistência Social', 'Dados Socioeconômicos das Famílias', 'Estrutura familiar, renda, benefícios sociais e vulnerabilidade')}
+  ${sec('10', C.orange, 'Assistência Social', 'Dados Socioeconômicos das Famílias', 'Estrutura familiar, renda, benefícios sociais e vulnerabilidades')}
   <div class="section-body">
+    <p style="font-size:12.5px;line-height:1.6;color:#2a3a52;margin-bottom:24px;text-align:justify">Os indicadores apresentados são construídos a partir das informações coletadas pelas Educadoras Sociais do Programa Criança Feliz durante as visitas domiciliares realizadas junto às gestantes, crianças e famílias acompanhadas. Os dados são obtidos por meio de questionários estruturados e instrumentos de acompanhamento aplicados in loco, permitindo identificar características socioeconômicas, condições de saúde, desenvolvimento infantil, acesso a direitos, situações de vulnerabilidade social, segurança alimentar, inclusão social e fatores de risco que impactam a primeira infância.</p>
     <div class="stat-grid cols-3">
-      <div class="stat-card"><label>Crianças em famílias monoparentais</label><div class="value">${fmt(d.monoTotal)}</div></div>
       <div class="stat-card c-navy"><label>Famílias avaliadas (Assist. Social)</label><div class="value">${fmt(d.assistTotal)}</div></div>
       <div class="stat-card"><label>Famílias com benefício social</label><div class="value">${fmt(d.bolsaFamilia)}</div></div>
     </div>
-    ${d.renda.length ? `<p class="subsection-title">Famílias por faixa de renda per capita</p><div class="bar-chart">${rendaBars}</div>` : ''}
-    ${d.beneficios.length ? `<p class="subsection-title">Principais benefícios sociais acessados</p><div class="bar-chart">${benefBars}</div>` : ''}
+    ${d.renda.length ? `<p class="subsection-title">Famílias por faixa de renda per capita <span style="font-weight:400;color:var(--muted)">(% em relação às famílias visitadas)</span></p><div class="bar-chart">${rendaBars}</div>` : ''}
+    ${d.beneficios.length ? `<p class="subsection-title">Principais benefícios sociais acessados <span style="font-weight:400;color:var(--muted)">(% em relação às famílias beneficiárias)</span></p><div class="bar-chart">${benefBars}</div><p style="font-size:11px;line-height:1.5;color:var(--muted);margin-top:8px;font-style:italic">A soma das porcentagens pode exceder 100%, pois uma mesma família pode acessar mais de um benefício social.</p>` : ''}
     ${iaNote(n.notas?.socioeconomico)}
+    <p style="font-size:12.5px;line-height:1.6;color:#2a3a52;margin-top:24px;text-align:justify">As informações coletadas subsidiam o monitoramento contínuo das condições de vida das famílias, a identificação de demandas prioritárias e a tomada de decisões estratégicas para o fortalecimento das políticas públicas voltadas à Primeira Infância. Os indicadores possibilitam ainda a análise territorial das vulnerabilidades, o acompanhamento da efetividade das ações desenvolvidas e o direcionamento de intervenções intersetoriais nas áreas de Assistência Social, Saúde, Educação e Proteção Social.</p>
   </div>
   ${pageFooter}
 </div>
@@ -922,7 +924,6 @@ ${d.encamEspecialidade.length ? `
 
 <!-- SEGURANÇA ALIMENTAR (EBIA) -->
 <div class="page">${topbar(d)}
-  ${sec('11', '#c0392b', 'Prioridade Máxima', 'Segurança Alimentar', 'Escala EBIA · percepção das famílias nos últimos 3 meses')}
   <div class="section-body">
     <div class="note" style="margin-bottom:16px">📋 <strong>Fonte:</strong> dados coletados e registrados diretamente na <strong>plataforma PPI</strong>.</div>
     ${insegLegend}
@@ -994,7 +995,7 @@ ${d.carretinha ? `<div class="page">${topbar(d)}
 
 <!-- INSIGHTS + CARTA -->
 <div class="page">${topbar(d)}
-  ${sec('13', C.gold, 'Inteligência', 'Orientações e Insights (Pactos pelas crianças)', `Recomendações estratégicas com base nos dados ${isEst ? 'do estado' : 'do município'}`)}
+  ${sec('13', C.gold, 'Inteligência', 'Orientações e Insights (Pacto pelas crianças)', `Recomendações estratégicas com base nos dados ${isEst ? 'do estado' : 'do município'}`)}
   <div class="section-body">
     ${insightCards}
     <div class="alerta verde" style="margin-top:6px"><div class="alerta-icon">💻</div><div><h4>Piauí Saúde Digital — Telemedicina para condutas especializadas</h4><p>Para todos os casos que demandem conduta especializada — incluindo gestantes de alto risco, crianças com alterações nutricionais graves, suspeita de microcefalia ou macrocefalia, e situações de saúde mental —, recomenda-se acionar o <strong>Piauí Saúde Digital</strong>, programa do Governo do Estado que conecta todos os hospitais estaduais à telemedicina. O acesso facilita segunda opinião especializada, teleconsulta e telediagnóstico sem necessidade de deslocamento da família. Manter o cadastro atualizado no <strong>PPI</strong> garante que essas crianças e gestantes sejam corretamente identificadas e acompanhadas pela rede.</p></div></div>
@@ -1007,9 +1008,9 @@ ${d.carretinha ? `<div class="page">${topbar(d)}
   <div class="section-body">
     <div class="carta"><div class="carta-accent"></div>
       <h3>Carta de Recomendações — ${esc(isEst ? 'Estado do Piauí' : 'Município de ' + d.municipio)}</h3>
-      <p class="sub-carta">Do Pactos pelas Crianças · Governo do Estado do Piauí</p>
+      <p class="sub-carta">Do Pacto pelas Crianças · Governo do Estado do Piauí</p>
       <ul class="carta-lista">${cartaLis}</ul>
-      <div class="carta-assinatura"><div class="avatar">IF</div><div><strong>Isabel Fonteles</strong><span>Primeira-Dama do Estado do Piauí · Coordenadora do Pactos pelas Crianças</span></div></div>
+      <div class="carta-assinatura"><div class="avatar">IF</div><div><strong>Isabel Fonteles</strong><span>Primeira-Dama do Estado do Piauí · Coordenadora do Pacto pelas Crianças</span></div></div>
     </div>
     <div class="fontes-box"><h4>Fontes Consolidadas do Relatório</h4><ul>
       <li><strong>Cadastros de crianças e gestantes</strong> Plataforma PPI — Piauí Primeira Infância</li>
