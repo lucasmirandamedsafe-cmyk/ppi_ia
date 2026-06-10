@@ -74,11 +74,15 @@ const sqlPerchild = (loc: LocationFilter) => `
       ELSE 'Macrocefalia'
     END AS cef_b,
 
+    mc.data_registro AS cef_data,
+
     CASE
       WHEN mb.perimetro_braco IS NULL OR zb.\`class-2\` IS NULL THEN 'Sem dados'
       WHEN mb.perimetro_braco < zb.\`class-2\`                  THEN 'Perímetro Baixo'
       ELSE 'Normal'
-    END AS bra_b
+    END AS bra_b,
+
+    mb.data_registro AS bra_data
 
   FROM usuario u
   JOIN end_bairro b ON b.id = u.end_bairro_id
@@ -149,6 +153,8 @@ interface PerChild {
   peso_b: string; est_b: string; imc_b: string; cef_b: string; bra_b: string
   peso_data: string | null
   est_data: string | null
+  cef_data: string | null
+  bra_data: string | null
 }
 
 const round2 = (n: number) => Math.round(n * 100) / 100
@@ -247,8 +253,8 @@ export async function GET(req: Request) {
       peso:     buildMetric(rows, METRIC_DEF.peso, 'peso_data'),
       estatura: buildMetric(rows, METRIC_DEF.estatura, 'est_data'),
       imc:      buildMetric(rows, METRIC_DEF.imc),
-      cefalico: buildMetric(rows, METRIC_DEF.cefalico),
-      braquial: buildMetric(rows, METRIC_DEF.braquial),
+      cefalico: buildMetric(rows, METRIC_DEF.cefalico, 'cef_data'),
+      braquial: buildMetric(rows, METRIC_DEF.braquial, 'bra_data'),
     }
 
     return NextResponse.json({

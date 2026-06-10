@@ -66,8 +66,8 @@ export interface ReportData {
   infAnoRecente: number | null
   pesoDist: ReportPesoRow[]
   estaturaDist: { label: string; n: number; pct: number; n12m: number; nMais12m: number }[]
-  cefalicoDist: { label: string; n: number; pct: number }[]
-  braquialDist: { label: string; n: number; pct: number }[]
+  cefalicoDist: { label: string; n: number; pct: number; n12m: number; nMais12m: number }[]
+  braquialDist: { label: string; n: number; pct: number; n12m: number; nMais12m: number }[]
   estaturaComDados: number; estaturaPct: number
   imcN: number; imcPct: number
   cefalicoComDados: number; cefalicoPct: number
@@ -81,6 +81,7 @@ export interface ReportData {
   monoTotal: number
   assistTotal: number
   bolsaFamilia: number
+  cadunico: number
   renda: ReportRendaRow[]
   beneficios: { label: string; n: number; pct: number }[]
   insegQuestoes: { pergunta: string; sim: number; nao: number; pctSim: number; pctNao: number }[]
@@ -352,6 +353,17 @@ const STYLE = `
 
   .note { font-size:11px; color:var(--muted); background:#f4f1ea; border-radius:8px; padding:10px 14px; margin-top:10px; font-style:italic; border-left:3px solid var(--line); }
 
+  .context-card { display:flex; gap:13px; align-items:flex-start; background:linear-gradient(100deg,#fbf6ee 0%,#f7f4ec 100%);
+    border:1px solid #ece2cf; border-left:3px solid var(--orange); border-radius:12px; padding:15px 18px; }
+  .context-card .ic { flex-shrink:0; width:30px; height:30px; border-radius:8px; background:var(--orange); color:#fff;
+    display:inline-flex; align-items:center; justify-content:center; font-size:15px; }
+  .context-card p { font-size:12px; line-height:1.6; color:#3a4658; text-align:justify; margin:0; }
+
+  .warn-card { display:flex; gap:11px; align-items:flex-start; background:var(--yellow-bg);
+    border:1px solid #f0e0b0; border-left:3px solid var(--yellow); border-radius:10px; padding:11px 15px; margin-top:12px; }
+  .warn-card .ic { flex-shrink:0; font-size:14px; line-height:1.4; }
+  .warn-card p { font-size:11px; line-height:1.5; color:#7a5a10; margin:0; }
+
   /* ─── APONTAMENTO DA IA ─── */
   .ia-note { display:flex; gap:13px; align-items:flex-start; margin-top:20px;
     background:linear-gradient(100deg, #f3f7fb 0%, #eef4ef 100%);
@@ -607,8 +619,13 @@ export function buildReportHtml(d: ReportData, n: ReportNarrative): string {
     const semDados = r.label.toLowerCase().includes('sem dados')
     return `<tr><td><span class="badge ${badgeNut(r.label)}">${esc(r.label)}</span></td><td class="num">${fmt(r.n)}</td><td>${pct(r.pct)}</td><td class="num">${semDados ? '—' : fmt(r.n12m)}</td><td class="num">${semDados ? '—' : fmt(r.nMais12m)}</td></tr>`
   }).join('')
-  const cefalicoRows = simpleDistRows(d.cefalicoDist)
-  const braquialRows = simpleDistRows(d.braquialDist)
+  const distRows12m = (rows: { label: string; n: number; pct: number; n12m: number; nMais12m: number }[]) =>
+    rows.map(r => {
+      const semDados = r.label.toLowerCase().includes('sem dados')
+      return `<tr><td><span class="badge ${badgeNut(r.label)}">${esc(r.label)}</span></td><td class="num">${fmt(r.n)}</td><td>${pct(r.pct)}</td><td class="num">${semDados ? '—' : fmt(r.n12m)}</td><td class="num">${semDados ? '—' : fmt(r.nMais12m)}</td></tr>`
+    }).join('')
+  const cefalicoRows = distRows12m(d.cefalicoDist)
+  const braquialRows = distRows12m(d.braquialDist)
 
   const bnccBlock = d.bncc
     ? `<div class="table-wrap"><table>
@@ -826,9 +843,9 @@ export function buildReportHtml(d: ReportData, n: ReportNarrative): string {
   ${sec('6', C.purple, 'Nutrição', 'Estado Nutricional das Crianças', 'Perímetro Cefálico e Perímetro Braquial · valores absolutos e percentuais')}
   <div class="section-body">
     ${d.cefalicoDist.length ? `<p class="subsection-title">Perímetro Cefálico (valores absolutos e %)</p>
-    <div class="table-wrap"><table><thead><tr><th>Classificação</th><th>Nº de crianças</th><th>Percentual</th></tr></thead><tbody>${cefalicoRows}</tbody></table></div>` : ''}
+    <div class="table-wrap"><table><thead><tr><th>Classificação</th><th>Nº de crianças</th><th>Percentual</th><th>Menos de 6 meses da última medida</th><th>Mais de 6 meses da última medida</th></tr></thead><tbody>${cefalicoRows}</tbody></table></div>` : ''}
     ${d.braquialDist.length ? `<p class="subsection-title">Perímetro Braquial (valores absolutos e %)</p>
-    <div class="table-wrap"><table><thead><tr><th>Classificação</th><th>Nº de crianças</th><th>Percentual</th></tr></thead><tbody>${braquialRows}</tbody></table></div>` : ''}
+    <div class="table-wrap"><table><thead><tr><th>Classificação</th><th>Nº de crianças</th><th>Percentual</th><th>Menos de 6 meses da última medida</th><th>Mais de 6 meses da última medida</th></tr></thead><tbody>${braquialRows}</tbody></table></div>` : ''}
     <div class="note">📊 O <strong>Perímetro Braquial</strong> é exclusivo do PPI — o PEC não possui este campo. Dado essencial para identificação precoce de desnutrição aguda.</div>
   </div>
   ${pageFooter}
@@ -895,15 +912,16 @@ ${d.encamEspecialidade.length ? `
 <div class="page">${topbar(d)}
   ${sec('10', C.orange, 'Assistência Social', 'Dados Socioeconômicos das Famílias', 'Estrutura familiar, renda, benefícios sociais e vulnerabilidades')}
   <div class="section-body">
-    <p style="font-size:12.5px;line-height:1.6;color:#2a3a52;margin-bottom:24px;text-align:justify">Os indicadores apresentados são construídos a partir das informações coletadas pelas Educadoras Sociais do Programa Criança Feliz durante as visitas domiciliares realizadas junto às gestantes, crianças e famílias acompanhadas. Os dados são obtidos por meio de questionários estruturados e instrumentos de acompanhamento aplicados in loco, permitindo identificar características socioeconômicas, condições de saúde, desenvolvimento infantil, acesso a direitos, situações de vulnerabilidade social, segurança alimentar, inclusão social e fatores de risco que impactam a primeira infância.</p>
+    <div class="context-card" style="margin-bottom:24px"><span class="ic">📋</span><p>Os indicadores apresentados são construídos a partir das informações coletadas pelos Educadores Sociais do Primeira infancia no SUAS/Criança Feliz durante as visitas domiciliares realizadas junto às gestantes, crianças e famílias acompanhadas. Os dados são obtidos por meio de questionários estruturados e instrumentos de acompanhamento aplicados in loco, permitindo identificar características socioeconômicas, condições de saúde, desenvolvimento infantil, acesso a direitos, situações de vulnerabilidade social, segurança alimentar, inclusão social e fatores de risco que impactam a primeira infância.</p></div>
     <div class="stat-grid cols-3">
       <div class="stat-card c-navy"><label>Famílias avaliadas (Assist. Social)</label><div class="value">${fmt(d.assistTotal)}</div></div>
       <div class="stat-card"><label>Famílias com benefício social</label><div class="value">${fmt(d.bolsaFamilia)}</div></div>
+      <div class="stat-card c-purple"><label>Famílias inscritas no CadÚnico</label><div class="value">${fmt(d.cadunico)}</div></div>
     </div>
     ${d.renda.length ? `<p class="subsection-title">Famílias por faixa de renda per capita <span style="font-weight:400;color:var(--muted)">(% em relação às famílias visitadas)</span></p><div class="bar-chart">${rendaBars}</div>` : ''}
-    ${d.beneficios.length ? `<p class="subsection-title">Principais benefícios sociais acessados <span style="font-weight:400;color:var(--muted)">(% em relação às famílias beneficiárias)</span></p><div class="bar-chart">${benefBars}</div><p style="font-size:11px;line-height:1.5;color:var(--muted);margin-top:8px;font-style:italic">A soma das porcentagens pode exceder 100%, pois uma mesma família pode acessar mais de um benefício social.</p>` : ''}
+    ${d.beneficios.length ? `<p class="subsection-title">Principais benefícios sociais acessados <span style="font-weight:400;color:var(--muted)">(% em relação às famílias beneficiárias)</span></p><div class="bar-chart">${benefBars}</div><div class="warn-card"><span class="ic">⚠️</span><p>A soma das porcentagens pode exceder 100%, pois uma mesma família pode acessar mais de um benefício social.</p></div>` : ''}
     ${iaNote(n.notas?.socioeconomico)}
-    <p style="font-size:12.5px;line-height:1.6;color:#2a3a52;margin-top:24px;text-align:justify">As informações coletadas subsidiam o monitoramento contínuo das condições de vida das famílias, a identificação de demandas prioritárias e a tomada de decisões estratégicas para o fortalecimento das políticas públicas voltadas à Primeira Infância. Os indicadores possibilitam ainda a análise territorial das vulnerabilidades, o acompanhamento da efetividade das ações desenvolvidas e o direcionamento de intervenções intersetoriais nas áreas de Assistência Social, Saúde, Educação e Proteção Social.</p>
+    <div class="context-card" style="margin-top:24px"><span class="ic">🎯</span><p>As informações coletadas subsidiam o monitoramento contínuo das condições de vida das famílias, a identificação de demandas prioritárias e a tomada de decisões estratégicas para o fortalecimento das políticas públicas voltadas à Primeira Infância. Os indicadores possibilitam ainda a análise territorial das vulnerabilidades, o acompanhamento da efetividade das ações desenvolvidas e o direcionamento de intervenções intersetoriais nas áreas de Assistência Social, Saúde, Educação e Proteção Social.</p></div>
   </div>
   ${pageFooter}
 </div>
@@ -915,7 +933,7 @@ ${d.encamEspecialidade.length ? `
     <div class="alerta verde"><div class="alerta-icon">🤝</div><div><h4>Encaminhamentos recomendados — Assistência Social</h4><p>Com base no perfil socioeconômico identificado, recomenda-se fortalecer as seguintes ações de encaminhamento:</p><ul style="margin-top:8px;padding-left:18px;font-size:11.5px;color:var(--muted);line-height:1.8">
       <li><strong>Bolsa Família e programas sociais:</strong> identificar famílias com renda abaixo do corte elegível que ainda não recebem o benefício e encaminhá-las ao CRAS para inclusão ou atualização cadastral no CadÚnico.</li>
       <li><strong>Fortalecimento junto à Assistência Social:</strong> articular com o CRAS/CREAS o acompanhamento sistemático das famílias em vulnerabilidade extrema, priorizando aquelas com insegurança alimentar e crianças na primeira infância.</li>
-      <li><strong>Outros programas sociais:</strong> verificar elegibilidade para BPC/LOAS, Tarifa Social de Energia Elétrica, Leite das Crianças e demais programas estaduais e federais disponíveis.</li>
+      <li><strong>Outros programas sociais:</strong> verificar elegibilidade para BPC/LOAS, Tarifa Social de Energia Elétrica e demais programas estaduais e federais disponíveis.</li>
       <li><strong>Cadastro e atualização no PPI:</strong> manter os dados socioeconômicos atualizados na plataforma PPI para que as famílias em situação de vulnerabilidade sejam corretamente identificadas e priorizadas.</li>
     </ul></div></div>
   </div>
@@ -925,9 +943,9 @@ ${d.encamEspecialidade.length ? `
 <!-- SEGURANÇA ALIMENTAR (EBIA) -->
 <div class="page">${topbar(d)}
   <div class="section-body">
-    <div class="note" style="margin-bottom:16px">📋 <strong>Fonte:</strong> dados coletados e registrados diretamente na <strong>plataforma PPI</strong>.</div>
     ${insegLegend}
     ${insegBlock || '<div class="note">Sem respostas registradas para as perguntas de segurança alimentar.</div>'}
+    <div class="note" style="margin-top:14px">📋 <strong>Fonte:</strong> dados coletados e registrados diretamente na <strong>plataforma PPI</strong>.</div>
     <div class="alerta-critico" style="margin-top:8px">
       <div class="alerta-critico-header"><div class="icon">🚨</div><div><h3>ALERTA: Insegurança Alimentar</h3><p class="sub">Indicador de altíssima prioridade para política pública</p></div></div>
       <div class="alerta-critico-grid">
