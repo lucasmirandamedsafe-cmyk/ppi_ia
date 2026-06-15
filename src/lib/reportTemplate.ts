@@ -109,6 +109,38 @@ const w = (n: number | null | undefined) => Math.max(0, Math.min(100, n ?? 0))
 const esc = (s: string) =>
   (s ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
 
+/* ── biblioteca de ícones (Lucide, traçados oficiais) ─────────────────────────
+   Substitui emojis nativos por SVG vetorial: renderização nítida em PDF,
+   estética consistente com o app (lucide-react) e sem variação por SO. */
+const LUCIDE: Record<string, string> = {
+  'triangle-alert': '<path d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3Z"/><path d="M12 9v4"/><path d="M12 17h.01"/>',
+  'info': '<circle cx="12" cy="12" r="10"/><path d="M12 16v-4"/><path d="M12 8h.01"/>',
+  'stethoscope': '<path d="M11 2v2"/><path d="M5 2v2"/><path d="M5 3H4a2 2 0 0 0-2 2v4a6 6 0 0 0 12 0V5a2 2 0 0 0-2-2h-1"/><path d="M8 15a6 6 0 0 0 12 0v-3"/><circle cx="20" cy="10" r="2"/>',
+  'graduation-cap': '<path d="M21.42 10.922a1 1 0 0 0-.019-1.838L12.83 5.18a2 2 0 0 0-1.66 0L2.6 9.08a1 1 0 0 0 0 1.832l8.57 3.908a2 2 0 0 0 1.66 0z"/><path d="M22 10v6"/><path d="M6 12.5V16a6 3 0 0 0 12 0v-3.5"/>',
+  'file-text': '<path d="M15 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7Z"/><path d="M14 2v4a2 2 0 0 0 2 2h4"/><path d="M16 13H8"/><path d="M16 17H8"/><path d="M10 9H8"/>',
+  'handshake': '<path d="m11 17 2 2a1 1 0 1 0 3-3"/><path d="m14 14 2.5 2.5a1 1 0 1 0 3-3l-3.88-3.88a3 3 0 0 0-4.24 0l-.88.88a1 1 0 1 1-3-3l2.81-2.81a5.79 5.79 0 0 1 7.06-.87l.47.28a2 2 0 0 0 1.42.25L21 4"/><path d="m21 3 1 11h-2"/><path d="M3 3 2 14l6.5 6.5a1 1 0 1 0 3-3"/><path d="M3 4h8"/>',
+  'siren': '<path d="M7 18v-6a5 5 0 1 1 10 0v6"/><path d="M5 21a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1v-1a2 2 0 0 0-2-2H7a2 2 0 0 0-2 2z"/><path d="M21 12h1"/><path d="M18.5 4.5 18 5"/><path d="M2 12h1"/><path d="M12 2v1"/><path d="m4.929 4.929.707.707"/><path d="M12 12v6"/>',
+  'laptop': '<path d="M18 5a2 2 0 0 1 2 2v8.526a2 2 0 0 0 .212.897l1.068 2.127a1 1 0 0 1-.9 1.45H3.62a1 1 0 0 1-.9-1.45l1.068-2.127A2 2 0 0 0 4 15.526V7a2 2 0 0 1 2-2z"/><path d="M20.054 15.987H3.946"/>',
+  'bar-chart': '<path d="M3 3v16a2 2 0 0 0 2 2h16"/><path d="M18 17V9"/><path d="M13 17V5"/><path d="M8 17v-3"/>',
+  'calendar': '<path d="M8 2v4"/><path d="M16 2v4"/><rect width="18" height="18" x="3" y="4" rx="2"/><path d="M3 10h18"/>',
+  'book-open': '<path d="M12 7v14"/><path d="M3 18a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1h5a4 4 0 0 1 4 4 4 4 0 0 1 4-4h5a1 1 0 0 1 1 1v13a1 1 0 0 1-1 1h-6a3 3 0 0 0-3 3 3 3 0 0 0-3-3z"/>',
+  'clipboard-list': '<rect width="8" height="4" x="8" y="2" rx="1" ry="1"/><path d="M16 4h2a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h2"/><path d="M12 11h4"/><path d="M12 16h4"/><path d="M8 11h.01"/><path d="M8 16h.01"/>',
+  'target': '<circle cx="12" cy="12" r="10"/><circle cx="12" cy="12" r="6"/><circle cx="12" cy="12" r="2"/>',
+  'map-pin': '<path d="M20 10c0 4.993-5.539 10.193-7.399 11.799a1 1 0 0 1-1.202 0C9.539 20.193 4 14.993 4 10a8 8 0 0 1 16 0"/><circle cx="12" cy="10" r="3"/>',
+  'globe': '<circle cx="12" cy="12" r="10"/><path d="M12 2a14.5 14.5 0 0 0 0 20 14.5 14.5 0 0 0 0-20"/><path d="M2 12h20"/>',
+  'building': '<path d="M6 22V4a2 2 0 0 1 2-2h8a2 2 0 0 1 2 2v18Z"/><path d="M6 12H4a2 2 0 0 0-2 2v6a2 2 0 0 0 2 2h2"/><path d="M18 9h2a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2h-2"/><path d="M10 6h4"/><path d="M10 10h4"/><path d="M10 14h4"/><path d="M10 18h4"/>',
+  'check': '<path d="M20 6 9 17l-5-5"/>',
+  'trending-up': '<path d="M16 7h6v6"/><path d="m22 7-8.5 8.5-5-5L2 17"/>',
+  'trending-down': '<path d="M16 17h6v-6"/><path d="m22 17-8.5-8.5-5 5L2 7"/>',
+  'move-right': '<path d="M18 8l4 4-4 4"/><path d="M2 12h20"/>',
+}
+/** Ícone em bloco (para chips/tiles). */
+const icon = (name: string, size = 18, sw = 2) =>
+  `<svg width="${size}" height="${size}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="${sw}" stroke-linecap="round" stroke-linejoin="round" style="display:block">${LUCIDE[name] ?? ''}</svg>`
+/** Ícone inline (alinhado ao texto corrido). */
+const iic = (name: string, size = 14, sw = 2) =>
+  `<svg width="${size}" height="${size}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="${sw}" stroke-linecap="round" stroke-linejoin="round" style="display:inline-block;vertical-align:-2px;margin-right:6px;flex-shrink:0">${LUCIDE[name] ?? ''}</svg>`
+
 const CAPA_ICON_SVG = `<img class="capa-logo-svg" src="/Logo%20Piau%C3%AD%20Primeira%20Inf%C3%A2ncia%202/PNG/PPI_Icone_Branco.png" alt="PPI" />`
 
 const STYLE = `
@@ -290,18 +322,19 @@ const STYLE = `
   .comp-card.brasil .taxa { color:var(--navy); } .comp-card.piaui .taxa { color:var(--green2); } .comp-card.mun .taxa { color:#9a6a00; }
   .comp-card .unidade { font-size:10px; color:var(--muted); }
 
-  /* ─── ALERTS ─── */
-  .alerta { border-radius:13px; padding:16px 20px; margin-bottom:18px; display:flex; gap:15px; align-items:flex-start; border:1px solid; border-left-width:4px; }
-  .alerta.vermelho { background:#fbe9e9; border-color:#e7b7b7; border-left-color:#d83a3a; }
-  .alerta.amarelo { background:var(--yellow-bg); border-color:#f0dca6; border-left-color:var(--yellow); }
-  .alerta.verde { background:var(--green-bg); border-color:#bfe2d4; border-left-color:var(--green); }
-  .alerta.azul { background:#eef3fa; border-color:#c5d6ec; border-left-color:var(--navy); }
-  .alerta.azul h4 { color:var(--navy); }
+  /* ─── ALERTS (editorial: cartão claro, régua de acento, tile de ícone tonal) ─── */
+  .alerta { background:#fff; border:1px solid var(--line); border-left:3px solid var(--ac,var(--navy)); border-radius:11px;
+    padding:16px 19px; margin-bottom:16px; display:flex; gap:14px; align-items:flex-start;
+    box-shadow:0 1px 4px rgba(20,35,60,.04); }
+  .alerta .alerta-icon { flex-shrink:0; width:34px; height:34px; border-radius:9px; display:flex; align-items:center; justify-content:center; }
+  .alerta.vermelho { --ac:#d04141; } .alerta.vermelho .alerta-icon { background:#fbe9e9; color:#c12d2d; }
+  .alerta.amarelo  { --ac:var(--yellow); } .alerta.amarelo .alerta-icon { background:var(--yellow-bg); color:#b9791a; }
+  .alerta.verde    { --ac:var(--green); } .alerta.verde .alerta-icon { background:var(--green-bg); color:var(--green2); }
+  .alerta.azul     { --ac:var(--navy); } .alerta.azul .alerta-icon { background:#eef3fa; color:var(--navy); }
   .alerta.azul ul { font-size:11.5px; color:var(--muted); line-height:1.55; }
   .alerta.azul li { margin-bottom:3px; }
-  .alerta .alerta-icon { font-size:21px; flex-shrink:0; margin-top:1px; }
-  .alerta h4 { font-size:12.5px; font-weight:700; margin-bottom:3px; }
-  .alerta.vermelho h4 { color:#9a1b1b; } .alerta.amarelo h4 { color:#8a5a00; } .alerta.verde h4 { color:var(--green2); }
+  .alerta h4 { font-size:12.5px; font-weight:700; margin-bottom:3px; color:var(--ink); }
+  .alerta.vermelho h4 { color:#9a1b1b; } .alerta.amarelo h4 { color:#8a5a00; } .alerta.verde h4 { color:var(--green2); } .alerta.azul h4 { color:var(--navy); }
   .alerta p { font-size:11.5px; color:var(--muted); line-height:1.55; }
 
   /* ─── VACCINE CARDS ─── */
@@ -353,15 +386,16 @@ const STYLE = `
 
   .note { font-size:11px; color:var(--muted); background:#f4f1ea; border-radius:8px; padding:10px 14px; margin-top:10px; font-style:italic; border-left:3px solid var(--line); }
 
-  .context-card { display:flex; gap:13px; align-items:flex-start; background:linear-gradient(100deg,#fbf6ee 0%,#f7f4ec 100%);
-    border:1px solid #ece2cf; border-left:3px solid var(--orange); border-radius:12px; padding:15px 18px; }
-  .context-card .ic { flex-shrink:0; width:30px; height:30px; border-radius:8px; background:var(--orange); color:#fff;
-    display:inline-flex; align-items:center; justify-content:center; font-size:15px; }
+  .context-card { display:flex; gap:13px; align-items:flex-start; background:#fff;
+    border:1px solid var(--line); border-left:3px solid var(--orange); border-radius:11px; padding:15px 18px;
+    box-shadow:0 1px 4px rgba(20,35,60,.04); }
+  .context-card .ic { flex-shrink:0; width:32px; height:32px; border-radius:9px; background:var(--orange-bg); color:var(--orange);
+    display:inline-flex; align-items:center; justify-content:center; }
   .context-card p { font-size:12px; line-height:1.6; color:#3a4658; text-align:justify; margin:0; }
 
-  .warn-card { display:flex; gap:11px; align-items:flex-start; background:var(--yellow-bg);
-    border:1px solid #f0e0b0; border-left:3px solid var(--yellow); border-radius:10px; padding:11px 15px; margin-top:12px; }
-  .warn-card .ic { flex-shrink:0; font-size:14px; line-height:1.4; }
+  .warn-card { display:flex; gap:10px; align-items:flex-start; background:#fff;
+    border:1px solid var(--line); border-left:3px solid var(--yellow); border-radius:10px; padding:11px 15px; margin-top:12px; }
+  .warn-card .ic { flex-shrink:0; color:#b9791a; margin-top:1px; }
   .warn-card p { font-size:11px; line-height:1.5; color:#7a5a10; margin:0; }
 
   /* ─── APONTAMENTO DA IA ─── */
@@ -681,9 +715,9 @@ export function buildReportHtml(d: ReportData, n: ReportNarrative): string {
 
   const comp = (br: number | null, pi: number | null, mun: number | null, unidade: string) => `
     <div class="comparativo${isEst ? ' comparativo-2' : ''}">
-      <div class="comp-card brasil"><div class="local">🇧🇷 Brasil (2025)</div><div class="taxa">${dec(br)}</div><div class="unidade">${unidade}</div></div>
-      <div class="comp-card piaui"><div class="local">📍 Piauí (2025)</div><div class="taxa">${dec(pi)}</div><div class="unidade">${unidade}</div></div>
-      ${isEst ? '' : `<div class="comp-card mun"><div class="local">🏙️ ${esc(nomeLocal)} (2025)</div><div class="taxa">${dec(mun)}</div><div class="unidade">${unidade}</div></div>`}
+      <div class="comp-card brasil"><div class="local">${iic('globe', 13)}Brasil (2025)</div><div class="taxa">${dec(br)}</div><div class="unidade">${unidade}</div></div>
+      <div class="comp-card piaui"><div class="local">${iic('map-pin', 13)}Piauí (2025)</div><div class="taxa">${dec(pi)}</div><div class="unidade">${unidade}</div></div>
+      ${isEst ? '' : `<div class="comp-card mun"><div class="local">${iic('building', 13)}${esc(nomeLocal)} (2025)</div><div class="taxa">${dec(mun)}</div><div class="unidade">${unidade}</div></div>`}
     </div>`
 
   const insightCards = n.insights.slice(0, 3).map((ins, i) =>
@@ -784,8 +818,8 @@ export function buildReportHtml(d: ReportData, n: ReportNarrative): string {
       <div class="stat-card c-pink"><label>Gestantes adolescentes</label><div class="value">${fmt(d.gestAdolescentes)}</div><div class="sub">${pct(d.gestPctAdolescentes)} do total · até 19 anos</div></div>
       <div class="stat-card c-yellow"><label>Alto risco identificado</label><div class="value">${fmt(d.gestAltoRisco)}</div><div class="sub">Estratificação exclusiva do PPI</div></div>
     </div>
-    <div class="alerta amarelo"><div class="alerta-icon">⚠️</div><div><h4>Estratificação de risco — funcionalidade exclusiva do PPI</h4><p>A estratificação de risco gestacional é uma funcionalidade nova e exclusiva da plataforma PPI, não disponível no sistema PEC. Permite ao município identificar proativamente gestantes que necessitam de atenção reforçada, antecipando complicações e garantindo um pré-natal mais seguro.</p></div></div>
-    <div class="alerta verde"><div class="alerta-icon">🩺</div><div><h4>Gestantes de alto risco — Acompanhamento com Piauí Saúde Digital</h4><p>As gestantes classificadas como alto risco devem realizar <strong>acompanhamento conjunto com o Piauí Saúde Digital</strong>, programa do Governo do Estado que oferece telemedicina para todos os hospitais estaduais do Piauí. Condutas especializadas — incluindo obstetrícia de alto risco  — podem ser solicitadas diretamente pela plataforma, garantindo acesso sem deslocamento. Certifique-se de que todas essas gestantes estão <strong>cadastradas e atualizadas no PPI</strong> para melhor rastreabilidade e gestão dos dados.</p></div></div>
+    <div class="alerta amarelo"><div class="alerta-icon">${icon('triangle-alert')}</div><div><h4>Estratificação de risco — funcionalidade exclusiva do PPI</h4><p>A estratificação de risco gestacional é uma funcionalidade nova e exclusiva da plataforma PPI, não disponível no sistema PEC. Permite ao município identificar proativamente gestantes que necessitam de atenção reforçada, antecipando complicações e garantindo um pré-natal mais seguro.</p></div></div>
+    <div class="alerta verde"><div class="alerta-icon">${icon('stethoscope')}</div><div><h4>Gestantes de alto risco — Acompanhamento com Piauí Saúde Digital</h4><p>As gestantes classificadas como alto risco devem realizar <strong>acompanhamento conjunto com o Piauí Saúde Digital</strong>, programa do Governo do Estado que oferece telemedicina para todos os hospitais estaduais do Piauí. Condutas especializadas — incluindo obstetrícia de alto risco  — podem ser solicitadas diretamente pela plataforma, garantindo acesso sem deslocamento. Certifique-se de que todas essas gestantes estão <strong>cadastradas e atualizadas no PPI</strong> para melhor rastreabilidade e gestão dos dados.</p></div></div>
     <p class="subsection-title">Meses prováveis de parto</p>
     ${d.mesesParto.length
       ? lineChartLabels(d.mesesParto.map(m => ({ label: m.mes, value: m.n })), '#9d4cb3', 'Nº de gestantes com parto previsto por mês')
@@ -801,11 +835,11 @@ export function buildReportHtml(d: ReportData, n: ReportNarrative): string {
 <div class="page">${topbar(d)}
   ${sec('4', C.yellow, 'Vigilância', 'Mortalidade Materna', `Comparativo Brasil × Piauí${isEst ? '' : ` × ${localComparativo}`} · taxa por 100 mil NV`)}
   <div class="section-body">
-    ${d.matAnoRecente ? `<div class="note" style="margin-bottom:14px">📅 Dados referentes ao ano de <strong>${d.matAnoRecente}</strong> · Fonte: SIM/DATASUS (Ministério da Saúde).</div>` : ''}
+    ${d.matAnoRecente ? `<div class="note" style="margin-bottom:14px">${iic('calendar')}Dados referentes ao ano de <strong>${d.matAnoRecente}</strong> · Fonte: SIM/DATASUS (Ministério da Saúde).</div>` : ''}
     ${comp(d.matBrasil, d.matPiaui, d.matMun, 'óbitos / 100 mil NV')}
     <div class="stat-grid cols-2">
       <div class="stat-card c-orange"><label>Óbitos maternos totais (2025)</label><div class="value">${fmt(d.matObitos)}</div><div class="sub">No período de referência</div></div>
-      <div class="stat-card"><label>Variação</label><div class="value">${d.matTendencia === 'up' ? '↑' : d.matTendencia === 'down' ? '↓' : '→'}</div><span class="trend ${d.matTendencia === 'down' ? 'up' : d.matTendencia === 'up' ? 'down' : 'neutral'}">${esc(d.matTendLabel)}</span></div>
+      <div class="stat-card"><label>Variação</label><div class="value" style="color:${d.matTendencia === 'down' ? 'var(--green2)' : d.matTendencia === 'up' ? '#c12d2d' : 'var(--yellow)'}">${icon(d.matTendencia === 'up' ? 'trending-up' : d.matTendencia === 'down' ? 'trending-down' : 'move-right', 30, 2.4)}</div><span class="trend ${d.matTendencia === 'down' ? 'up' : d.matTendencia === 'up' ? 'down' : 'neutral'}">${esc(d.matTendLabel)}</span></div>
     </div>
     ${d.matPorAno.length ? `<p class="subsection-title">Evolução histórica da taxa de mortalidade materna</p>${lineChart(d.matPorAno, '#f0a92e', 'Taxa por 100 mil nascidos vivos · Fonte: SIM/DATASUS')}` : ''}
     <div class="fontes-box"><h4>Fonte dos dados</h4><ul><li><strong>Mortalidade materna</strong> Sistema de Informação sobre Mortalidade — SIM (DATASUS / Ministério da Saúde)</li></ul></div>
@@ -817,7 +851,7 @@ export function buildReportHtml(d: ReportData, n: ReportNarrative): string {
 <div class="page">${topbar(d)}
   ${sec('5', C.yellow, 'Vigilância', 'Mortalidade Infantil', `Comparativo Brasil × Piauí${isEst ? '' : ` × ${localComparativo}`} · óbitos por grupo etário e causas evitáveis`)}
   <div class="section-body">
-    ${d.infAnoRecente ? `<div class="note" style="margin-bottom:14px">📅 Dados referentes ao ano de <strong>${d.infAnoRecente}</strong> · Fonte: SIM/DATASUS (Ministério da Saúde).</div>` : ''}
+    ${d.infAnoRecente ? `<div class="note" style="margin-bottom:14px">${iic('calendar')}Dados referentes ao ano de <strong>${d.infAnoRecente}</strong> · Fonte: SIM/DATASUS (Ministério da Saúde).</div>` : ''}
     ${comp(d.infBrasil, d.infPiaui, d.infMun, 'óbitos / 1.000 NV')}
     ${d.infPorAno.length ? `<p class="subsection-title">Evolução histórica da taxa de mortalidade infantil</p>${lineChart(d.infPorAno, '#e8650a', 'Taxa por 1.000 nascidos vivos · Fonte: SIM/DATASUS')}` : ''}
     <p class="subsection-title">Óbitos por grupo etário e causas evitáveis</p>
@@ -834,7 +868,7 @@ export function buildReportHtml(d: ReportData, n: ReportNarrative): string {
   <div class="section-body">
     <p class="subsection-title">Peso (valores absolutos e %)</p>
     <div class="table-wrap"><table><thead><tr><th>Classificação</th><th>Nº de crianças</th><th>Percentual</th><th>Menos de 6 meses da última medida</th><th>Mais de 6 meses da última medida</th></tr></thead><tbody>${pesoRows}</tbody></table></div>
-    <div class="note">ℹ️ Crianças classificadas como "Sem dados" estão cadastradas no PPI, mas ainda não possuem nenhuma medida de peso registrada.</div>
+    <div class="note">${iic('info')}Crianças classificadas como "Sem dados" estão cadastradas no PPI, mas ainda não possuem nenhuma medida de peso registrada.</div>
     ${d.estaturaDist.length ? `<p class="subsection-title" style="margin-top:20px">Estatura (valores absolutos e %)</p>
     <div class="table-wrap"><table><thead><tr><th>Classificação</th><th>Nº de crianças</th><th>Percentual</th><th>Menos de 6 meses da última medida</th><th>Mais de 6 meses da última medida</th></tr></thead><tbody>${estaturaRows}</tbody></table></div>` : ''}
     ${iaNote(n.notas?.nutricao)}
@@ -850,7 +884,7 @@ export function buildReportHtml(d: ReportData, n: ReportNarrative): string {
     <div class="table-wrap"><table><thead><tr><th>Classificação</th><th>Nº de crianças</th><th>Percentual</th><th>Menos de 6 meses da última medida</th><th>Mais de 6 meses da última medida</th></tr></thead><tbody>${cefalicoRows}</tbody></table></div>` : ''}
     ${d.braquialDist.length ? `<p class="subsection-title">Perímetro Braquial (valores absolutos e %)</p>
     <div class="table-wrap"><table><thead><tr><th>Classificação</th><th>Nº de crianças</th><th>Percentual</th><th>Menos de 6 meses da última medida</th><th>Mais de 6 meses da última medida</th></tr></thead><tbody>${braquialRows}</tbody></table></div>` : ''}
-    <div class="note">📊 O <strong>Perímetro Braquial</strong> é exclusivo do PPI — o PEC não possui este campo. Dado essencial para identificação precoce de desnutrição aguda.</div>
+    <div class="note">${iic('bar-chart')}O <strong>Perímetro Braquial</strong> é exclusivo do PPI — o PEC não possui este campo. Dado essencial para identificação precoce de desnutrição aguda.</div>
   </div>
   ${pageFooter}
 </div>
@@ -859,15 +893,15 @@ export function buildReportHtml(d: ReportData, n: ReportNarrative): string {
 <div class="page">${topbar(d)}
   ${sec('7', C.green, 'Educação', 'Educação e Matrícula Escolar', 'Crianças de 0 a 6 anos · rede pública apenas')}
   <div class="section-body">
-    <div class="alerta amarelo"><div class="alerta-icon">🏫</div><div><h4>Atenção: dados de matrícula ainda em consolidação</h4><p>Os números de matrícula registrados no PPI são <strong>válidos e refletem o trabalho já realizado pelas equipes</strong>. Como ainda existem <strong>matrículas não lançadas na plataforma</strong>, recomenda-se <strong>fortalecer o cadastro</strong> de todas as crianças no PPI e <strong>identificar, junto às secretarias de educação do município</strong>, as crianças que já estão matriculadas mas ainda não constam aqui — incluindo a rede privada. Assim os dados do PPI passam a representar fielmente a realidade local.</p></div></div>
+    <div class="alerta amarelo"><div class="alerta-icon">${icon('graduation-cap')}</div><div><h4>Atenção: dados de matrícula ainda em consolidação</h4><p>Os números de matrícula registrados no PPI são <strong>válidos e refletem o trabalho já realizado pelas equipes</strong>. Como ainda existem <strong>matrículas não lançadas na plataforma</strong>, recomenda-se <strong>fortalecer o cadastro</strong> de todas as crianças no PPI e <strong>identificar, junto às secretarias de educação do município</strong>, as crianças que já estão matriculadas mas ainda não constam aqui — incluindo a rede privada. Assim os dados do PPI passam a representar fielmente a realidade local.</p></div></div>
     <div class="stat-grid cols-2" style="margin-top:14px">
-      <div class="stat-card"><label>Com matrícula registrada (rede pública)</label><div class="value">${fmt(d.matriculados)}</div><div class="sub">${pct(d.pctMatriculados)} do total de crianças cadastradas · Urbana: ${fmt(d.matUrbana)} · Rural: ${fmt(d.matRural)}</div><span class="trend up">✓ Cobertura pública</span></div>
-      <div class="stat-card c-orange"><label>Sem informação de matrícula no PPI</label><div class="value">${fmt(d.naoMatriculados)}</div><div class="sub">${pct(d.pctNaoMatriculados)} do total de crianças cadastradas · Urbana: ${fmt(d.naoUrbana)} · Rural: ${fmt(d.naoRural)}</div><span class="trend neutral">⚠ Observação</span></div>
+      <div class="stat-card"><label>Com matrícula registrada (rede pública)</label><div class="value">${fmt(d.matriculados)}</div><div class="sub">${pct(d.pctMatriculados)} do total de crianças cadastradas · Urbana: ${fmt(d.matUrbana)} · Rural: ${fmt(d.matRural)}</div><span class="trend up">${icon('check', 12)} Cobertura pública</span></div>
+      <div class="stat-card c-orange"><label>Sem informação de matrícula no PPI</label><div class="value">${fmt(d.naoMatriculados)}</div><div class="sub">${pct(d.pctNaoMatriculados)} do total de crianças cadastradas · Urbana: ${fmt(d.naoUrbana)} · Rural: ${fmt(d.naoRural)}</div><span class="trend neutral">${icon('triangle-alert', 12)} Observação</span></div>
     </div>
-    <div class="alerta azul" style="margin-top:14px"><div class="alerta-icon">📝</div><div><h4>Observação</h4><p>As <strong>${fmt(d.naoMatriculados)}</strong> crianças sem informação de matrícula na Plataforma Piauí Primeira Infância (PPI) podem incluir crianças matriculadas na <strong>rede privada de ensino</strong> ou em <strong>sistemas próprios dos municípios</strong> que ainda não possuem integração com a plataforma.</p><p style="margin-top:8px">Para garantir maior precisão no acompanhamento dos indicadores educacionais da Primeira Infância, recomenda-se que:</p><ul style="margin:8px 0 0;padding-left:18px"><li>As crianças matriculadas na rede privada tenham suas informações devidamente registradas na Plataforma PPI;</li><li>Os municípios que utilizam sistemas próprios de gestão educacional entrem em contato com a equipe técnica do PPI para avaliação e implementação de integrações de dados.</li></ul><p style="margin-top:8px">A atualização e integração dessas informações são fundamentais para ampliar a qualidade das análises e fortalecer o acompanhamento da primeira infância no município.</p></div></div>
+    <div class="alerta azul" style="margin-top:14px"><div class="alerta-icon">${icon('file-text')}</div><div><h4>Observação</h4><p>As <strong>${fmt(d.naoMatriculados)}</strong> crianças sem informação de matrícula na Plataforma Piauí Primeira Infância (PPI) podem incluir crianças matriculadas na <strong>rede privada de ensino</strong> ou em <strong>sistemas próprios dos municípios</strong> que ainda não possuem integração com a plataforma.</p><p style="margin-top:8px">Para garantir maior precisão no acompanhamento dos indicadores educacionais da Primeira Infância, recomenda-se que:</p><ul style="margin:8px 0 0;padding-left:18px"><li>As crianças matriculadas na rede privada tenham suas informações devidamente registradas na Plataforma PPI;</li><li>Os municípios que utilizam sistemas próprios de gestão educacional entrem em contato com a equipe técnica do PPI para avaliação e implementação de integrações de dados.</li></ul><p style="margin-top:8px">A atualização e integração dessas informações são fundamentais para ampliar a qualidade das análises e fortalecer o acompanhamento da primeira infância no município.</p></div></div>
     <p class="subsection-title" style="margin-top:20px">Avaliações pela equipe de educação (BNCC)</p>
     ${bnccBlock}
-    <div class="note">📚 As avaliações seguem os descritores da BNCC. <strong>Encam. Saúde</strong> = respostas do tipo "Avaliação com especialista". <strong>Encam. Assist. Social</strong> = respostas do tipo "Acompanhamento".</div>
+    <div class="note">${iic('book-open')}As avaliações seguem os descritores da BNCC. <strong>Encam. Saúde</strong> = respostas do tipo "Avaliação com especialista". <strong>Encam. Assist. Social</strong> = respostas do tipo "Acompanhamento".</div>
     ${iaNote(n.notas?.educacao)}
   </div>
   ${pageFooter}
@@ -892,7 +926,7 @@ ${d.encamEspecialidade.length ? `
         </div>`
       }).join('')}
     </div>
-    <div class="note">📊 O percentual de cada especialidade é calculado sobre o total de crianças <strong>avaliadas pela BNCC</strong> (${fmt(d.bncc?.avaliadas ?? 0)} crianças). Uma mesma criança pode receber mais de uma recomendação.</div>
+    <div class="note">${iic('bar-chart')}O percentual de cada especialidade é calculado sobre o total de crianças <strong>avaliadas pela BNCC</strong> (${fmt(d.bncc?.avaliadas ?? 0)} crianças). Uma mesma criança pode receber mais de uma recomendação.</div>
   </div>
   ${pageFooter}
 </div>` : ''}
@@ -906,7 +940,7 @@ ${d.encamEspecialidade.length ? `
       <span style="margin-left:auto;font-style:italic">Ano de referência: ${esc(String(d.vacAno))}</span>
     </div>
     ${vacGrupos}
-    <div class="note">📊 A cobertura vacinal é um índice — pode exceder 100% por captação de doses de não residentes. Meta mínima: 80%. Meta ideal: 95%.<br><strong>Fonte:</strong> Rede Nacional de Dados em Saúde — RNDS / SI-PNI</div>
+    <div class="note">${iic('bar-chart')}A cobertura vacinal é um índice — pode exceder 100% por captação de doses de não residentes. Meta mínima: 80%. Meta ideal: 95%.<br><strong>Fonte:</strong> Rede Nacional de Dados em Saúde — RNDS / SI-PNI</div>
     ${iaNote(n.notas?.vacinal)}
   </div>
   ${pageFooter}
@@ -916,16 +950,16 @@ ${d.encamEspecialidade.length ? `
 <div class="page">${topbar(d)}
   ${sec('10', C.orange, 'Assistência Social', 'Dados Socioeconômicos das Famílias', 'Estrutura familiar, renda, benefícios sociais e vulnerabilidades')}
   <div class="section-body">
-    <div class="context-card" style="margin-bottom:24px"><span class="ic">📋</span><p>Os indicadores apresentados são construídos a partir das informações coletadas pelos Educadores Sociais do Primeira infancia no SUAS/Criança Feliz durante as visitas domiciliares realizadas junto às gestantes, crianças e famílias acompanhadas. Os dados são obtidos por meio de questionários estruturados e instrumentos de acompanhamento aplicados in loco, permitindo identificar características socioeconômicas, condições de saúde, desenvolvimento infantil, acesso a direitos, situações de vulnerabilidade social, segurança alimentar, inclusão social e fatores de risco que impactam a primeira infância.</p></div>
+    <div class="context-card" style="margin-bottom:24px"><span class="ic">${icon('clipboard-list', 17)}</span><p>Os indicadores apresentados são construídos a partir das informações coletadas pelos Educadores Sociais do Primeira infancia no SUAS/Criança Feliz durante as visitas domiciliares realizadas junto às gestantes, crianças e famílias acompanhadas. Os dados são obtidos por meio de questionários estruturados e instrumentos de acompanhamento aplicados in loco, permitindo identificar características socioeconômicas, condições de saúde, desenvolvimento infantil, acesso a direitos, situações de vulnerabilidade social, segurança alimentar, inclusão social e fatores de risco que impactam a primeira infância.</p></div>
     <div class="stat-grid cols-2">
       <div class="stat-card c-navy"><label>Famílias avaliadas (Assist. Social)</label><div class="value">${fmt(d.assistTotal)}</div></div>
       <div class="stat-card"><label>Famílias com benefício social</label><div class="value">${fmt(d.bolsaFamilia)}</div></div>
     </div>
     ${d.acessoServicos.length ? `<p class="subsection-title">Acesso a serviços <span style="font-weight:400;color:var(--muted)">(% em relação às famílias avaliadas)</span></p><div class="bar-chart">${acessoBars}</div>` : ''}
     ${d.renda.length ? `<p class="subsection-title">Famílias por faixa de renda per capita <span style="font-weight:400;color:var(--muted)">(% em relação às famílias visitadas)</span></p><div class="bar-chart">${rendaBars}</div>` : ''}
-    ${d.beneficios.length ? `<p class="subsection-title">Principais benefícios sociais acessados <span style="font-weight:400;color:var(--muted)">(% em relação às famílias beneficiárias)</span></p><div class="bar-chart">${benefBars}</div><div class="warn-card"><span class="ic">⚠️</span><p>A soma das porcentagens pode exceder 100%, pois uma mesma família pode acessar mais de um benefício social.</p></div>` : ''}
+    ${d.beneficios.length ? `<p class="subsection-title">Principais benefícios sociais acessados <span style="font-weight:400;color:var(--muted)">(% em relação às famílias beneficiárias)</span></p><div class="bar-chart">${benefBars}</div><div class="warn-card"><span class="ic">${iic('triangle-alert', 15)}</span><p>A soma das porcentagens pode exceder 100%, pois uma mesma família pode acessar mais de um benefício social.</p></div>` : ''}
     ${iaNote(n.notas?.socioeconomico)}
-    <div class="context-card" style="margin-top:24px"><span class="ic">🎯</span><p>As informações coletadas subsidiam o monitoramento contínuo das condições de vida das famílias, a identificação de demandas prioritárias e a tomada de decisões estratégicas para o fortalecimento das políticas públicas voltadas à Primeira Infância. Os indicadores possibilitam ainda a análise territorial das vulnerabilidades, o acompanhamento da efetividade das ações desenvolvidas e o direcionamento de intervenções intersetoriais nas áreas de Assistência Social, Saúde, Educação e Proteção Social.</p></div>
+    <div class="context-card" style="margin-top:24px"><span class="ic">${icon('target', 17)}</span><p>As informações coletadas subsidiam o monitoramento contínuo das condições de vida das famílias, a identificação de demandas prioritárias e a tomada de decisões estratégicas para o fortalecimento das políticas públicas voltadas à Primeira Infância. Os indicadores possibilitam ainda a análise territorial das vulnerabilidades, o acompanhamento da efetividade das ações desenvolvidas e o direcionamento de intervenções intersetoriais nas áreas de Assistência Social, Saúde, Educação e Proteção Social.</p></div>
   </div>
   ${pageFooter}
 </div>
@@ -934,7 +968,7 @@ ${d.encamEspecialidade.length ? `
 <div class="page">${topbar(d)}
   ${sec('10', C.orange, 'Assistência Social', 'Encaminhamentos Recomendados', 'Ações sugeridas com base no perfil socioeconômico das famílias')}
   <div class="section-body">
-    <div class="alerta verde"><div class="alerta-icon">🤝</div><div><h4>Encaminhamentos recomendados — Assistência Social</h4><p>Com base no perfil socioeconômico identificado, recomenda-se fortalecer as seguintes ações de encaminhamento:</p><ul style="margin-top:8px;padding-left:18px;font-size:11.5px;color:var(--muted);line-height:1.8">
+    <div class="alerta verde"><div class="alerta-icon">${icon('handshake')}</div><div><h4>Encaminhamentos recomendados — Assistência Social</h4><p>Com base no perfil socioeconômico identificado, recomenda-se fortalecer as seguintes ações de encaminhamento:</p><ul style="margin-top:8px;padding-left:18px;font-size:11.5px;color:var(--muted);line-height:1.8">
       <li><strong>Bolsa Família e programas sociais:</strong> identificar famílias com renda abaixo do corte elegível que ainda não recebem o benefício e encaminhá-las ao CRAS para inclusão ou atualização cadastral no CadÚnico.</li>
       <li><strong>Fortalecimento junto à Assistência Social:</strong> articular com o CRAS/CREAS o acompanhamento sistemático das famílias em vulnerabilidade extrema, priorizando aquelas com insegurança alimentar e crianças na primeira infância.</li>
       <li><strong>Outros programas sociais:</strong> verificar elegibilidade para BPC/LOAS, Tarifa Social de Energia Elétrica e demais programas estaduais e federais disponíveis.</li>
@@ -949,7 +983,7 @@ ${d.encamEspecialidade.length ? `
   <div class="section-body">
     ${insegLegend}
     ${insegBlock || '<div class="note">Sem respostas registradas para as perguntas de segurança alimentar.</div>'}
-    <div class="note" style="margin-top:14px">📋 <strong>Fonte:</strong> dados coletados e registrados diretamente na <strong>plataforma PPI</strong>.</div>
+    <div class="note" style="margin-top:14px">${iic('clipboard-list')}<strong>Fonte:</strong> dados coletados e registrados diretamente na <strong>plataforma PPI</strong>.</div>
     <div class="alerta-critico" style="margin-top:8px">
       <div class="alerta-critico-header"><div class="icon">🚨</div><div><h3>ALERTA: Insegurança Alimentar</h3><p class="sub">Indicador de altíssima prioridade para política pública</p></div></div>
       <div class="alerta-critico-grid">
@@ -1020,7 +1054,7 @@ ${d.carretinha ? `<div class="page">${topbar(d)}
   ${sec('13', C.gold, 'Inteligência', 'Orientações e Insights (Pacto pelas crianças)', `Recomendações estratégicas com base nos dados ${isEst ? 'do estado' : 'do município'}`)}
   <div class="section-body">
     ${insightCards}
-    <div class="alerta verde" style="margin-top:6px"><div class="alerta-icon">💻</div><div><h4>Piauí Saúde Digital — Telemedicina para condutas especializadas</h4><p>Para todos os casos que demandem conduta especializada — incluindo gestantes de alto risco, crianças com alterações nutricionais graves, suspeita de microcefalia ou macrocefalia, e situações de saúde mental —, recomenda-se acionar o <strong>Piauí Saúde Digital</strong>, programa do Governo do Estado que conecta todos os hospitais estaduais à telemedicina. O acesso facilita segunda opinião especializada, teleconsulta e telediagnóstico sem necessidade de deslocamento da família. Manter o cadastro atualizado no <strong>PPI</strong> garante que essas crianças e gestantes sejam corretamente identificadas e acompanhadas pela rede.</p></div></div>
+    <div class="alerta verde" style="margin-top:6px"><div class="alerta-icon">${icon('laptop')}</div><div><h4>Piauí Saúde Digital — Telemedicina para condutas especializadas</h4><p>Para todos os casos que demandem conduta especializada — incluindo gestantes de alto risco, crianças com alterações nutricionais graves, suspeita de microcefalia ou macrocefalia, e situações de saúde mental —, recomenda-se acionar o <strong>Piauí Saúde Digital</strong>, programa do Governo do Estado que conecta todos os hospitais estaduais à telemedicina. O acesso facilita segunda opinião especializada, teleconsulta e telediagnóstico sem necessidade de deslocamento da família. Manter o cadastro atualizado no <strong>PPI</strong> garante que essas crianças e gestantes sejam corretamente identificadas e acompanhadas pela rede.</p></div></div>
   </div>
   ${pageFooter}
 </div>

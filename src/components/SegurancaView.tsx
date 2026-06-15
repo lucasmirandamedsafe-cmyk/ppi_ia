@@ -7,6 +7,29 @@ import { BarChart, Bar, XAxis, YAxis, ResponsiveContainer, Cell, LabelList } fro
 interface RendaRow { label: string; n: number; pct: number }
 interface BeneficioRow { label: string; n: number; pct: number }
 interface InsegRow { pergunta: string; sim: number; nao: number; pctSim: number; pctNao: number }
+interface RiscoCidadeRow { cidade: string; familias: number; totalFamilias: number; pct: number }
+interface IndicadorRow { id: number; label: string; dir: 'sim_ruim' | 'sim_bom'; sim: number; total: number; pctSim: number; pctVuln: number; n: number }
+interface AbastecimentoRow { escolha_id: number; opcao: string; familias: number }
+interface EscolaridadeRow { nivel: string; total: number; pct: number }
+interface ComunidadeRow { comunidade: string; total: number; pct: number }
+interface GestanteBarRow { label: string; total: number; pct: number }
+interface GestanteSimNao { sim: number; nao: number; pctSim: number }
+interface GestanteCaracterizacao {
+  totalGestantes: number
+  faixaEtaria: GestanteBarRow[]
+  preNatal: GestanteSimNao
+  violencia: GestanteSimNao
+}
+interface CriancaCaracterizacao {
+  totalCriancas: number
+  rcn: GestanteSimNao
+  paisRcn: GestanteSimNao
+  laudo: GestanteSimNao
+  problemaSaude: GestanteSimNao
+  semCreche: GestanteSimNao
+  semPreEscola: GestanteSimNao
+  trabalhoInfantil: GestanteSimNao
+}
 
 interface SegurancaMetrics {
   totalAvaliadas: number
@@ -19,6 +42,15 @@ interface SegurancaMetrics {
   renda: RendaRow[]
   beneficios: BeneficioRow[]
   inseg: InsegRow[]
+  areaRiscoPorCidade: RiscoCidadeRow[]
+  indicadores: IndicadorRow[]
+  abastecimentoAgua: AbastecimentoRow[]
+  pctSemSaneamento: number
+  familiasSemSaneamento: number
+  escolaridadeResponsaveis: EscolaridadeRow[]
+  comunidades: ComunidadeRow[]
+  gestanteCaracterizacao: GestanteCaracterizacao
+  criancaCaracterizacao: CriancaCaracterizacao
 }
 
 const RENDA_CORES = ['#7C2D12', '#9A3412', '#C2410C', '#EA580C', '#F59E5B', '#FBBF8A', '#FCD9B6']
@@ -32,6 +64,7 @@ const PURPLE = '#7C3AED'
 const ORANGE = '#EA580C'
 const PINK   = '#DB2777'
 const TEAL   = '#0F766E'
+const RED    = '#B91C1C'
 
 function fmtMil(n: number) {
   return n.toLocaleString('pt-BR')
@@ -131,6 +164,208 @@ function InsegBars({ rows }: { rows: InsegRow[] }) {
   )
 }
 
+/* ── Indicadores de Vulnerabilidade (lista com bolinhas coloridas) ───────────
+   Cor do ponto pela gravidade (pctVuln): verde <25, amarelo 25–50, vermelho ≥50. */
+const VULN_VERDE     = '#059669'
+const VULN_AMARELO   = '#D97706'
+const VULN_VERMELHO  = '#DC2626'
+function vulnColor(pctVuln: number) {
+  if (pctVuln >= 50) return VULN_VERMELHO
+  if (pctVuln >= 25) return VULN_AMARELO
+  return VULN_VERDE
+}
+
+function IndicadoresPanel({ rows }: { rows: IndicadorRow[] }) {
+  return (
+    <div className="flex flex-col gap-4 pr-1">
+      {rows.map(r => (
+        <div key={r.id} className="flex flex-col gap-1.5">
+          <div className="flex justify-between items-center gap-3">
+            <span className="flex items-center gap-2 min-w-0" style={{ fontSize: 15, color: '#475569', fontFamily: 'Barlow, sans-serif', fontWeight: 500, lineHeight: 1.2 }}>
+              <span className="rounded-full shrink-0" style={{ width: 11, height: 11, background: vulnColor(r.pctVuln) }} />
+              {r.label}
+            </span>
+            <span className="shrink-0 text-right" style={{ fontSize: 15, fontWeight: 700, color: NAVY }}>
+              {fmtPct1(r.pctVuln)}{' '}
+              <span style={{ color: '#94A3B8', fontWeight: 500 }}>{r.n.toLocaleString('pt-BR')}</span>
+            </span>
+          </div>
+          <div className="h-3 rounded-full bg-gray-100 overflow-hidden">
+            <div className="h-full rounded-full transition-all" style={{ width: `${Math.max(2, Math.min(r.pctVuln, 100))}%`, background: vulnColor(r.pctVuln) }} />
+          </div>
+        </div>
+      ))}
+    </div>
+  )
+}
+
+/* ── Abastecimento de água / saneamento básico (barras horizontais) ──────────
+   "Rede/Pública" (escolha 1109) = TEM saneamento → verde; demais → vermelho. */
+const REDE_PUBLICA_ID = 1109
+function AbastecimentoAguaChart({ rows }: { rows: AbastecimentoRow[] }) {
+  const total = rows.reduce((s, r) => s + r.familias, 0)
+  return (
+    <div className="flex flex-col gap-2.5">
+      {rows.map(row => {
+        const pctRow = total > 0 ? (row.familias / total) * 100 : 0
+        const tem = row.escolha_id === REDE_PUBLICA_ID
+        const color = tem ? GREEN : ORANGE
+        return (
+          <div key={row.escolha_id} className="flex items-center gap-3">
+            <span className="text-right shrink-0" style={{ width: 132, fontSize: 15, color: '#475569', fontFamily: 'Barlow, sans-serif', fontWeight: 500, lineHeight: 1.15 }}>{row.opcao}</span>
+            <div className="flex-1 h-5 rounded bg-gray-100 overflow-hidden relative">
+              <div className="h-full rounded transition-all" style={{ width: `${Math.max(2, Math.min(pctRow, 100))}%`, background: color }} />
+            </div>
+            <span className="shrink-0" style={{ fontSize: 15, fontWeight: 700, color: NAVY, width: 86 }}>
+              {fmtPct1(pctRow)} <span style={{ color: '#94A3B8', fontWeight: 500 }}>{row.familias.toLocaleString('pt-BR')}</span>
+            </span>
+          </div>
+        )
+      })}
+    </div>
+  )
+}
+
+/* ── Escolaridade dos responsáveis (barras horizontais) ──────────────────── */
+const ESCOLARIDADE_LABELS: Record<string, string> = {
+  NAO_ALFABETIZADO:       'Não alfabetizado',
+  ENSINO_FUNDAMENTAL:     'Ensino fundamental',
+  ENSINO_MEDIO:           'Ensino médio',
+  SUPERIOR_INCOMPLETO:    'Superior incompleto',
+  SUPERIOR_COMPLETO:      'Superior completo',
+  POS_GRADUACAO_INCOMPLETO: 'Pós-graduação incompleta',
+  POS_GRADUACAO_COMPLETO: 'Pós-graduação completa',
+  MESTRADO_INCOMPLETO:    'Mestrado incompleto',
+  MESTRADO_COMPLETO:      'Mestrado completo',
+  DOUTORADO_INCOMPLETO:   'Doutorado incompleto',
+  DOUTORADO_COMPLETO:     'Doutorado completo',
+}
+function fmtEscolaridade(nivel: string) {
+  if (ESCOLARIDADE_LABELS[nivel]) return ESCOLARIDADE_LABELS[nivel]
+  // fallback genérico: ENSINO_MEDIO → Ensino médio
+  const s = nivel.replace(/_/g, ' ').toLowerCase().trim()
+  return s ? s.charAt(0).toUpperCase() + s.slice(1) : '—'
+}
+
+function EscolaridadeChart({ rows }: { rows: EscolaridadeRow[] }) {
+  return (
+    <div className="flex flex-col gap-2.5">
+      {rows.map(row => (
+        <div key={row.nivel} className="flex items-center gap-3">
+          <span className="text-right shrink-0" style={{ width: 160, fontSize: 15, color: '#475569', fontFamily: 'Barlow, sans-serif', fontWeight: 500, lineHeight: 1.15 }}>{fmtEscolaridade(row.nivel)}</span>
+          <div className="flex-1 h-5 rounded bg-gray-100 overflow-hidden relative">
+            <div className="h-full rounded transition-all" style={{ width: `${Math.max(2, Math.min(row.pct, 100))}%`, background: NAVY }} />
+          </div>
+          <span className="shrink-0" style={{ fontSize: 15, fontWeight: 700, color: NAVY, width: 86 }}>
+            {fmtPct1(row.pct)} <span style={{ color: '#94A3B8', fontWeight: 500 }}>{row.total.toLocaleString('pt-BR')}</span>
+          </span>
+        </div>
+      ))}
+    </div>
+  )
+}
+
+/* ── Etnias / Comunidades (barras horizontais) ───────────────────────────── */
+function fmtComunidade(c: string) {
+  const s = c.replace(/_/g, ' ').toLowerCase().trim()
+  return s ? s.charAt(0).toUpperCase() + s.slice(1) : '—'
+}
+
+function ComunidadesChart({ rows }: { rows: ComunidadeRow[] }) {
+  return (
+    <div className="flex flex-col gap-2.5">
+      {rows.map(row => (
+        <div key={row.comunidade} className="flex items-center gap-3">
+          <span className="text-right shrink-0" style={{ width: 160, fontSize: 15, color: '#475569', fontFamily: 'Barlow, sans-serif', fontWeight: 500, lineHeight: 1.15 }}>{fmtComunidade(row.comunidade)}</span>
+          <div className="flex-1 h-5 rounded bg-gray-100 overflow-hidden relative">
+            <div className="h-full rounded transition-all" style={{ width: `${Math.max(2, Math.min(row.pct, 100))}%`, background: GREEN }} />
+          </div>
+          <span className="shrink-0" style={{ fontSize: 15, fontWeight: 700, color: NAVY, width: 86 }}>
+            {fmtPct1(row.pct)} <span style={{ color: '#94A3B8', fontWeight: 500 }}>{row.total.toLocaleString('pt-BR')}</span>
+          </span>
+        </div>
+      ))}
+    </div>
+  )
+}
+
+/* ── Caracterização da Gestante ──────────────────────────────────────────────
+   Barras horizontais (faixa etária) + indicadores Sim/Não (pré-natal,
+   violência). Tudo em DISTINCT gestantes (uhuf.id). */
+function GestanteBars({ rows, color }: { rows: GestanteBarRow[]; color: string }) {
+  return (
+    <div className="flex flex-col gap-2.5">
+      {rows.map(row => (
+        <div key={row.label} className="flex items-center gap-3">
+          <span className="text-right shrink-0" style={{ width: 132, fontSize: 15, color: '#475569', fontFamily: 'Barlow, sans-serif', fontWeight: 500, lineHeight: 1.15 }}>{row.label}</span>
+          <div className="flex-1 h-5 rounded bg-gray-100 overflow-hidden relative">
+            <div className="h-full rounded transition-all" style={{ width: `${Math.max(2, Math.min(row.pct, 100))}%`, background: color }} />
+          </div>
+          <span className="shrink-0" style={{ fontSize: 15, fontWeight: 700, color: NAVY, width: 86 }}>
+            {fmtPct1(row.pct)} <span style={{ color: '#94A3B8', fontWeight: 500 }}>{row.total.toLocaleString('pt-BR')}</span>
+          </span>
+        </div>
+      ))}
+    </div>
+  )
+}
+
+function GestanteSimNaoCard({ label, data, simColor }: { label: string; data: GestanteSimNao; simColor: string }) {
+  const total = data.sim + data.nao
+  const pctNao = total > 0 ? 100 - data.pctSim : 0
+  return (
+    <div className="flex flex-col gap-1.5">
+      <div className="flex justify-between items-center gap-3">
+        <span style={{ fontSize: 15, color: '#475569', fontWeight: 500, lineHeight: 1.2 }}>{label}</span>
+        <span className="shrink-0 text-right" style={{ fontSize: 15, fontWeight: 700, color: simColor }}>
+          {fmtPct1(data.pctSim)}{' '}
+          <span style={{ color: '#94A3B8', fontWeight: 500 }}>{data.sim.toLocaleString('pt-BR')} sim</span>
+        </span>
+      </div>
+      <div className="flex h-3 rounded-full overflow-hidden bg-gray-100">
+        <div className="h-full transition-all" style={{ width: `${Math.min(data.pctSim, 100)}%`, background: simColor }} />
+        <div className="h-full transition-all" style={{ width: `${Math.min(pctNao, 100)}%`, background: '#CBD5E1' }} />
+      </div>
+    </div>
+  )
+}
+
+function GestantePanel({ g }: { g: GestanteCaracterizacao }) {
+  return (
+    <div className="flex flex-col gap-4">
+      <div className="flex flex-col gap-1">
+        <span style={{ fontSize: 13, fontWeight: 600, color: '#64748B' }} className="uppercase tracking-wide">Faixa Etária</span>
+        <GestanteBars rows={g.faixaEtaria ?? []} color={PINK} />
+      </div>
+      <div className="flex flex-col gap-3 pt-1 border-t border-gray-100">
+        <GestanteSimNaoCard label="Já realizou pré-natal" data={g.preNatal} simColor={GREEN} />
+        <GestanteSimNaoCard label="Vivenciou situação de violência" data={g.violencia} simColor={RED} />
+      </div>
+    </div>
+  )
+}
+
+/* ── Caracterização da Criança ───────────────────────────────────────────────
+   Indicadores Sim/Não da seção 120 (parecer 59), DISTINCT crianças (uhuf.id). */
+function CriancaPanel({ c }: { c: CriancaCaracterizacao }) {
+  const items: { label: string; data: GestanteSimNao; simColor: string }[] = [
+    { label: 'Possui Registro Civil (RCN)',        data: c.rcn,              simColor: GREEN },
+    { label: 'Ambos os pais no registro civil',    data: c.paisRcn,          simColor: GREEN },
+    { label: 'Possui laudo médico',                data: c.laudo,            simColor: NAVY },
+    { label: 'Problema de saúde diagnosticado',    data: c.problemaSaude,    simColor: YELLOW },
+    { label: 'Criança de 0 a 3 anos sem creche',   data: c.semCreche,        simColor: ORANGE },
+    { label: 'Criança de 4 a 6 anos sem pré-escola', data: c.semPreEscola,   simColor: ORANGE },
+    { label: 'Em situação de trabalho infantil',   data: c.trabalhoInfantil, simColor: RED },
+  ]
+  return (
+    <div className="flex flex-col gap-3">
+      {items.map(it => (
+        <GestanteSimNaoCard key={it.label} label={it.label} data={it.data} simColor={it.simColor} />
+      ))}
+    </div>
+  )
+}
+
 interface SegViewProps { territorio?: string; cidade?: string; active?: boolean }
 
 function locQuery(territorio?: string, cidade?: string) {
@@ -216,6 +451,13 @@ export default function SegurancaView({ territorio = '', cidade = '', active = t
       subExtra: loading ? '' : `${(d?.pobrezaExtrema ?? 0).toLocaleString('pt-BR')} FAMÍLIAS`,
       bg:       TEAL,
     },
+    {
+      topLabel: 'FAMÍLIAS',
+      value:    loading ? '...' : fmtPct(d?.pctSemSaneamento ?? 0),
+      sub:      'SEM SANEAMENTO BÁSICO',
+      subExtra: loading ? '' : `${(d?.familiasSemSaneamento ?? 0).toLocaleString('pt-BR')} FAMÍLIAS`,
+      bg:       RED,
+    },
   ]
 
   return (
@@ -235,11 +477,11 @@ export default function SegurancaView({ territorio = '', cidade = '', active = t
 
       {/* Detail panels */}
       {!loading && d && (
-        <div className="flex-1 grid gap-3 min-h-0" style={{ gridTemplateColumns: '1fr 1fr' }}>
+        <div className="flex-1 min-h-0 overflow-y-auto grid gap-3 items-start" style={{ gridTemplateColumns: '1fr 1fr' }}>
 
           {/* ESQUERDA: Acesso a Serviços + Principais Benefícios Sociais */}
-          <div className="flex flex-col gap-3 min-h-0">
-            <div className="bg-white rounded-2xl p-5 shadow-sm flex flex-col gap-3 shrink-0">
+          <div className="flex flex-col gap-3">
+            <div className="bg-white rounded-2xl p-5 shadow-sm flex flex-col gap-3">
               <PanelTitle>Acesso a Serviços</PanelTitle>
               {[
                 { label: 'Inscritas no CadÚnico',    value: d.cadunico,    pct: d.pctCadunico,   color: NAVY },
@@ -262,7 +504,7 @@ export default function SegurancaView({ territorio = '', cidade = '', active = t
               ))}
             </div>
 
-            <div className="bg-white rounded-2xl p-5 shadow-sm flex flex-col gap-2.5 flex-1 min-h-0">
+            <div className="bg-white rounded-2xl p-5 shadow-sm flex flex-col gap-2.5">
               <PanelTitle>Principais Benefícios Sociais</PanelTitle>
               {(d.renda ? d.beneficios : []).map(row => (
                 <div key={row.label} className="flex items-center gap-3">
@@ -276,15 +518,65 @@ export default function SegurancaView({ territorio = '', cidade = '', active = t
                 </div>
               ))}
             </div>
+
+            <div className="bg-white rounded-2xl p-5 shadow-sm flex flex-col gap-2">
+              <PanelTitle>Indicadores de Vulnerabilidade</PanelTitle>
+              <IndicadoresPanel rows={d.indicadores ?? []} />
+            </div>
+
+            <div className="bg-white rounded-2xl p-5 shadow-sm flex flex-col gap-3">
+              <div className="flex justify-between items-center gap-3">
+                <PanelTitle>Abastecimento de Água</PanelTitle>
+                <span className="shrink-0 text-right" style={{ fontSize: 15, fontWeight: 700, color: RED }}>
+                  {fmtPct1(d.pctSemSaneamento ?? 0)}{' '}
+                  <span style={{ color: '#94A3B8', fontWeight: 500 }}>sem saneamento</span>
+                </span>
+              </div>
+              <AbastecimentoAguaChart rows={d.abastecimentoAgua ?? []} />
+            </div>
+
+            {d.gestanteCaracterizacao && (
+              <div className="bg-white rounded-2xl p-5 shadow-sm flex flex-col gap-4">
+                <div className="flex justify-between items-center gap-3">
+                  <PanelTitle>Caracterização da Gestante</PanelTitle>
+                  <span className="shrink-0 text-right" style={{ fontSize: 15, fontWeight: 700, color: PINK }}>
+                    {(d.gestanteCaracterizacao.totalGestantes ?? 0).toLocaleString('pt-BR')}{' '}
+                    <span style={{ color: '#94A3B8', fontWeight: 500 }}>gestantes</span>
+                  </span>
+                </div>
+                <GestantePanel g={d.gestanteCaracterizacao} />
+              </div>
+            )}
+
+            {d.criancaCaracterizacao && (
+              <div className="bg-white rounded-2xl p-5 shadow-sm flex flex-col gap-4">
+                <div className="flex justify-between items-center gap-3">
+                  <PanelTitle>Caracterização de Crianças</PanelTitle>
+                  <span className="shrink-0 text-right" style={{ fontSize: 15, fontWeight: 700, color: TEAL }}>
+                    {(d.criancaCaracterizacao.totalCriancas ?? 0).toLocaleString('pt-BR')}{' '}
+                    <span style={{ color: '#94A3B8', fontWeight: 500 }}>crianças</span>
+                  </span>
+                </div>
+                <CriancaPanel c={d.criancaCaracterizacao} />
+              </div>
+            )}
           </div>
 
           {/* DIREITA: Famílias por Renda per Capita + Insegurança Alimentar */}
-          <div className="flex flex-col gap-3 min-h-0">
-            <div className="bg-white rounded-2xl p-5 shadow-sm flex flex-col gap-2 min-h-0" style={{ flex: '1.1 1 0' }}>
+          <div className="flex flex-col gap-3">
+            <div className="bg-white rounded-2xl p-5 shadow-sm flex flex-col gap-2">
               <PanelTitle>Famílias por Renda per Capita</PanelTitle>
-              <div className="flex-1 min-h-0"><RendaChart rows={d.renda ?? []} /></div>
+              <div><RendaChart rows={d.renda ?? []} /></div>
             </div>
-            <div className="bg-white rounded-2xl p-5 shadow-sm flex flex-col gap-2 min-h-0" style={{ flex: '1 1 0' }}>
+            <div className="bg-white rounded-2xl p-5 shadow-sm flex flex-col gap-2.5">
+              <PanelTitle>Escolaridade dos Responsáveis</PanelTitle>
+              <EscolaridadeChart rows={d.escolaridadeResponsaveis ?? []} />
+            </div>
+            <div className="bg-white rounded-2xl p-5 shadow-sm flex flex-col gap-2.5">
+              <PanelTitle>Etnias / Comunidades</PanelTitle>
+              <ComunidadesChart rows={d.comunidades ?? []} />
+            </div>
+            <div className="bg-white rounded-2xl p-5 shadow-sm flex flex-col gap-2" style={{ minHeight: 280 }}>
               <PanelTitle>Insegurança Alimentar</PanelTitle>
               <InsegBars rows={d.inseg ?? []} />
             </div>
