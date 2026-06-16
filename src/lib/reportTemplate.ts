@@ -89,6 +89,35 @@ export interface ReportData {
   insegRural: number | null
   insegPct: number
   carretinha?: ReportCarretinha
+  /* Novas seções socioeconômicas */
+
+  // Caracterização da Criança (parecer 59)
+  criancaCaracterizacao?: {
+    totalCriancas: number
+    rcn: { sim: number; nao: number; pctSim: number }
+    paisRcn: { sim: number; nao: number; pctSim: number }
+    laudo: { sim: number; nao: number; pctSim: number }
+    problemaSaude: { sim: number; nao: number; pctSim: number }
+    semCreche: { sim: number; nao: number; pctSim: number }
+    semPreEscola: { sim: number; nao: number; pctSim: number }
+    trabalhoInfantil: { sim: number; nao: number; pctSim: number }
+  }
+
+  // Caracterização da Gestante (parecer 58)
+  gestanteCaracterizacao?: {
+    totalGestantes: number
+    faixaEtaria: { label: string; total: number; pct: number }[]
+    preNatal: { sim: number; nao: number; pctSim: number }
+    violencia: { sim: number; nao: number; pctSim: number }
+  }
+
+  // Etnias/Comunidades
+  comunidades: { comunidade: string; total: number; pct: number }[]
+  abastecimentoAgua: { escolha_id: number; opcao: string; familias: number }[]
+  pctSemSaneamento: number
+  familiasSemSaneamento: number
+  indicadores: { id: number; label: string; dir: string; sim: number; total: number; pctSim: number; pctVuln: number; n: number }[]
+  escolaridadeResponsaveis: { nivel: string; total: number; pct: number }[]
 }
 
 export interface ReportNarrative {
@@ -99,6 +128,7 @@ export interface ReportNarrative {
 }
 
 /* ── helpers ─────────────────────────────────────────────────────────────── */
+type AnyObj = Record<string, any>
 const fmt = (n: number | null | undefined) =>
   n === null || n === undefined || Number.isNaN(n) ? '—' : Math.round(n).toLocaleString('pt-BR')
 const pct = (n: number | null | undefined) =>
@@ -108,6 +138,36 @@ const dec = (n: number | null | undefined) =>
 const w = (n: number | null | undefined) => Math.max(0, Math.min(100, n ?? 0))
 const esc = (s: string) =>
   (s ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
+
+/* ── normalização escolaridade ────────────────────────────────────────── */
+const ESCOL_LABELS: Record<string, string> = {
+  ANALFABETO: 'Analfabeto',
+  FUNDAMENTAL_I_INCOMPLETO: 'Fundamental I incompleto',
+  FUNDAMENTAL_I_COMPLETO: 'Fundamental I completo',
+  FUNDAMENTAL_II_INCOMPLETO: 'Fundamental II incompleto',
+  FUNDAMENTAL_II_COMPLETO: 'Fundamental II completo',
+  ENSINO_MEDIO_INCOMPLETO: 'Ensino médio incompleto',
+  ENSINO_MEDIO_COMPLETO: 'Ensino médio completo',
+  SUPERIOR_INCOMPLETO: 'Superior incompleto',
+  SUPERIOR_COMPLETO: 'Superior completo',
+  POS_GRADUACAO_INCOMPLETO: 'Pós-graduação incompleta',
+  POS_GRADUACAO_COMPLETO: 'Pós-graduação completa',
+  MESTRADO_INCOMPLETO: 'Mestrado incompleto',
+  MESTRADO_COMPLETO: 'Mestrado completo',
+  DOUTORADO_INCOMPLETO: 'Doutorado incompleto',
+  DOUTORADO_COMPLETO: 'Doutorado completo',
+}
+const fmtEsc = (nivel: string) => {
+  if (ESCOL_LABELS[nivel]) return ESCOL_LABELS[nivel]
+  const s = nivel.replace(/_/g, ' ').toLowerCase().trim()
+  return s ? s.charAt(0).toUpperCase() + s.slice(1) : '—'
+}
+
+/* normaliza rótulos UPPER_CASE_UNDERSCORE para forma legível (ex.: COMUNIDADE_QUILOMBOLA → Comunidade quilombola) */
+const fmtLabel = (v: string) => {
+  const s = (v ?? '').replace(/_/g, ' ').toLowerCase().trim()
+  return s ? s.charAt(0).toUpperCase() + s.slice(1) : '—'
+}
 
 /* ── biblioteca de ícones (Lucide, traçados oficiais) ─────────────────────────
    Substitui emojis nativos por SVG vetorial: renderização nítida em PDF,
@@ -598,7 +658,7 @@ const sec = (num: string, accent: string, kicker: string, title: string, sub: st
     <div class="sec-tx"><span class="sec-kicker">${esc(kicker)}</span><h2>${esc(title)}</h2><p>${esc(sub)}</p></div>
   </div>`
 
-const C = { green: '#10956d', purple: '#9d4cb3', yellow: '#f0a92e', orange: '#e8650a', teal: '#1f7a8c', gold: '#caa24a' }
+const C = { green: '#10956d', purple: '#9d4cb3', yellow: '#f0a92e', orange: '#e8650a', teal: '#0F766E', gold: '#caa24a', pink: '#ed4da3', navy: '#18406e', red: '#DC2626' }
 
 const SPARK = `<svg viewBox="0 0 24 24" fill="currentColor"><path d="M12 2l2.2 6.3L20.5 10l-6.3 2.2L12 18.5 9.8 12.2 3.5 10l6.3-1.7z"/></svg>`
 const iaNote = (texto?: string) => texto
@@ -885,6 +945,8 @@ export function buildReportHtml(d: ReportData, n: ReportNarrative): string {
     ${d.braquialDist.length ? `<p class="subsection-title">Perímetro Braquial (valores absolutos e %)</p>
     <div class="table-wrap"><table><thead><tr><th>Classificação</th><th>Nº de crianças</th><th>Percentual</th><th>Menos de 6 meses da última medida</th><th>Mais de 6 meses da última medida</th></tr></thead><tbody>${braquialRows}</tbody></table></div>` : ''}
     <div class="note">${iic('bar-chart')}O <strong>Perímetro Braquial</strong> é exclusivo do PPI — o PEC não possui este campo. Dado essencial para identificação precoce de desnutrição aguda.</div>
+    <div class="fontes-box"><h4>Fonte dos dados</h4><ul><li><strong>Perímetro Cefálico e Braquial</strong> Dados coletados diretamente da plataforma PPI — Piauí Primeira Infância, registrados pelas equipes de saúde durante o acompanhamento nutricional.</li></ul></div>
+    ${iaNote(n.notas?.nutricao)}
   </div>
   ${pageFooter}
 </div>
@@ -927,6 +989,8 @@ ${d.encamEspecialidade.length ? `
       }).join('')}
     </div>
     <div class="note">${iic('bar-chart')}O percentual de cada especialidade é calculado sobre o total de crianças <strong>avaliadas pela BNCC</strong> (${fmt(d.bncc?.avaliadas ?? 0)} crianças). Uma mesma criança pode receber mais de uma recomendação.</div>
+    <div class="fontes-box"><h4>Fonte dos dados</h4><ul><li><strong>Encaminhamentos por especialidade</strong> Dados das avaliações BNCC registradas na plataforma PPI — Piauí Primeira Infância pelas equipes de educação.</li></ul></div>
+    ${iaNote(n.notas?.educacao)}
   </div>
   ${pageFooter}
 </div>` : ''}
@@ -964,6 +1028,145 @@ ${d.encamEspecialidade.length ? `
   ${pageFooter}
 </div>
 
+<!-- CARACTERIZAÇÃO DE CRIANÇAS -->
+${d.criancaCaracterizacao ? `
+<div class="page">${topbar(d)}
+  ${sec('11', C.purple, 'Assistência Social', 'Caracterização de Crianças', 'Perfil das crianças acompanhadas pelas visitas domiciliares')}
+  <div class="section-body">
+    <div style="font-size:11px;color:var(--muted);margin-bottom:18px">Fonte: Plataforma PPI (roteiros de visita domiciliar) · Dados coletados desde 2025</div>
+    <div class="stat-grid cols-4">
+      <div class="stat-card"><label>Total de crianças</label><div class="value">${fmt(d.criancaCaracterizacao.totalCriancas)}</div><div class="sub">acompanhadas nas visitas</div></div>
+      <div class="stat-card c-navy"><label>Sem RCN</label><div class="value">${fmt(d.criancaCaracterizacao.totalCriancas - d.criancaCaracterizacao.rcn.sim)}</div><div class="sub">${pct(100 - d.criancaCaracterizacao.rcn.pctSim)} do total</div></div>
+      <div class="stat-card c-yellow"><label>Sem nome do pai</label><div class="value">${fmt(d.criancaCaracterizacao.totalCriancas - d.criancaCaracterizacao.paisRcn.sim)}</div><div class="sub">${pct(100 - d.criancaCaracterizacao.paisRcn.pctSim)} do total</div></div>
+      <div class="stat-card c-orange"><label>Possuem laudo médico</label><div class="value">${fmt(d.criancaCaracterizacao.laudo.sim)}</div><div class="sub">${pct(d.criancaCaracterizacao.laudo.pctSim)} do total</div></div>
+    </div>
+    <div class="stat-grid cols-3" style="margin-top:13px">
+      <div class="stat-card c-pink"><label>Com problema de saúde</label><div class="value">${fmt(d.criancaCaracterizacao.problemaSaude.sim)}</div><div class="sub">${pct(d.criancaCaracterizacao.problemaSaude.pctSim)} do total</div></div>
+      <div class="stat-card c-purple"><label>Sem acesso à creche</label><div class="value">${fmt(d.criancaCaracterizacao.semCreche.sim)}</div><div class="sub">${pct(d.criancaCaracterizacao.semCreche.pctSim)} do total</div></div>
+      <div class="stat-card c-yellow"><label>Sem pré-escola</label><div class="value">${fmt(d.criancaCaracterizacao.semPreEscola.sim)}</div><div class="sub">${pct(d.criancaCaracterizacao.semPreEscola.pctSim)} do total</div></div>
+    </div>
+    <div class="alerta-critico" style="margin-top:13px">
+      <div class="alerta-critico-header"><div class="icon">🚨</div><div><h3>ALERTA: Trabalho infantil identificado</h3><p class="sub">Situação de violação de direitos que requer atenção imediata</p></div></div>
+      <div class="alerta-critico-grid" style="grid-template-columns:repeat(2,1fr)">
+        <div class="alerta-num-box"><div class="big">${fmt(d.criancaCaracterizacao.trabalhoInfantil.sim)}</div><div class="lbl">Crianças em situação<br>de trabalho infantil</div></div>
+        <div class="alerta-num-box"><div class="big">${pct(d.criancaCaracterizacao.trabalhoInfantil.pctSim)}</div><div class="lbl">Das crianças<br>acompanhadas</div></div>
+      </div>
+      <p style="color:rgba(255,255,255,.78);font-size:11px;margin-top:14px;line-height:1.5;position:relative;z-index:1">Encaminhamento ao <strong style="color:#fff">Conselho Tutelar</strong> e à rede de proteção.</p>
+    </div>
+    ${iaNote(n.notas?.criancas_carac)}
+  </div>
+  ${pageFooter}
+</div>` : ''}
+
+<!-- CARACTERIZAÇÃO DA GESTANTE -->
+${d.gestanteCaracterizacao ? `
+<div class="page">${topbar(d)}
+  ${sec('11', C.pink, 'Assistência Social', 'Caracterização da Gestante', 'Perfil das gestantes acompanhadas pelas visitas domiciliares')}
+  <div class="section-body">
+    <div style="font-size:11px;color:var(--muted);margin-bottom:18px">Fonte: Plataforma PPI (roteiros de visita domiciliar) · Dados coletados desde 2025</div>
+    <div class="stat-grid cols-2">
+      <div class="stat-card"><label>Total de gestantes</label><div class="value">${fmt(d.gestanteCaracterizacao.totalGestantes)}</div><div class="sub">acompanhadas nas visitas</div></div>
+      <div class="stat-card c-navy"><label>Realizaram pré-natal</label><div class="value">${fmt(d.gestanteCaracterizacao.preNatal.sim)}</div><div class="sub">${pct(d.gestanteCaracterizacao.preNatal.pctSim)} do total</div></div>
+    </div>
+    <div class="alerta-critico" style="margin-top:13px">
+      <div class="alerta-critico-header"><div class="icon">🚨</div><div><h3>ALERTA: Gestantes que relataram violência</h3><p class="sub">Indicador de altíssima prioridade para a rede de proteção</p></div></div>
+      <div class="alerta-critico-grid stat-grid cols-2" style="grid-template-columns:repeat(2,1fr);justify-items:center;align-items:stretch">
+        <div class="alerta-num-box"><div class="big">${fmt(d.gestanteCaracterizacao.violencia.sim)}</div><div class="lbl">Gestantes relataram<br>situação de violência</div></div>
+        <div class="alerta-num-box"><div class="big">${pct(d.gestanteCaracterizacao.violencia.pctSim)}</div><div class="lbl">Do total de gestantes<br>acompanhadas</div></div>
+      </div>
+    </div>
+    ${d.gestanteCaracterizacao.faixaEtaria.length ? `
+    <p class="subsection-title" style="margin-top:20px">Faixa etária das gestantes</p>
+    <div class="table-wrap"><table>
+      <thead><tr><th>Faixa etária</th><th>Total</th><th>Percentual</th></tr></thead>
+      <tbody>${d.gestanteCaracterizacao.faixaEtaria.map(f => `<tr><td>${esc(f.label)}</td><td class="num">${fmt(f.total)}</td><td>${pct(f.pct)}</td></tr>`).join('')}</tbody>
+    </table></div>` : ''}
+    ${iaNote(n.notas?.gestantes_carac)}
+  </div>
+  ${pageFooter}
+</div>` : ''}
+
+<!-- COMUNIDADES TRADICIONAIS / ETNIAS -->
+${d.comunidades.length ? `
+<div class="page">${topbar(d)}
+  ${sec('11', C.teal, 'Assistência Social', 'Comunidades Tradicionais e Etnias', 'Distribuição das famílias por tipo de comunidade')}
+  <div class="section-body">
+    <div style="font-size:11px;color:var(--muted);margin-bottom:18px">Fonte: Plataforma PPI (roteiros de visita domiciliar) · Dados coletados desde 2025</div>
+    <p class="subsection-title">Distribuição por comunidade</p>
+    <div class="bar-chart">${d.comunidades.map((r, i) => {
+      const colors = ['','c-navy','c-yellow','c-purple','c-orange','c-pink','c-navy','c-yellow']
+      return `<div class="bar-row"><div class="bar-label">${esc(fmtLabel(r.comunidade))}</div><div class="bar-track"><div class="bar-fill ${colors[i % colors.length]}" style="width:${w(r.pct)}%"></div></div><div class="bar-pct">${pct(r.pct)}</div><div class="bar-value">${fmt(r.total)}</div></div>`
+    }).join('')}</div>
+    ${iaNote(n.notas?.comunidades)}
+  </div>
+  ${pageFooter}
+</div>` : ''}
+
+<!-- ABASTECIMENTO DE ÁGUA -->
+${d.abastecimentoAgua.length ? `
+<div class="page">${topbar(d)}
+  ${sec('11', C.teal, 'Assistência Social', 'Abastecimento de Água', 'Formas de abastecimento e acesso a saneamento básico')}
+  <div class="section-body">
+    <div style="font-size:11px;color:var(--muted);margin-bottom:18px">Fonte: Plataforma PPI (roteiros de visita domiciliar) · Dados coletados desde 2025</div>
+    ${(() => {
+      const total = d.abastecimentoAgua.reduce((s, a) => s + a.familias, 0) || 1
+      const max = Math.max(...d.abastecimentoAgua.map(a => a.familias)) || 1
+      const cls = ['', 'c-navy', 'c-yellow', 'c-purple', 'c-orange', 'c-pink']
+      return `<div class="bar-chart">${d.abastecimentoAgua.map((a, i) => `<div class="bar-row"><div class="bar-label">${esc(a.opcao)}</div><div class="bar-track"><div class="bar-fill ${cls[i % cls.length]}" style="width:${w(a.familias / max * 100)}%"></div></div><div class="bar-pct">${pct(a.familias / total * 100)}</div><div class="bar-value">${fmt(a.familias)}</div></div>`).join('')}</div>`
+    })()}
+    ${d.pctSemSaneamento != null ? `
+    <div class="alerta-critico" style="margin-top:18px">
+      <div class="alerta-critico-header"><div class="icon">🚱</div><div><h3>ALERTA: Famílias sem saneamento básico</h3><p class="sub">Indicador de vulnerabilidade estrutural</p></div></div>
+      <div class="alerta-critico-grid" style="grid-template-columns:repeat(2,1fr)">
+        <div class="alerta-num-box"><div class="big">${pct(d.pctSemSaneamento)}</div><div class="lbl">Das famílias sem<br>acesso a saneamento</div></div>
+        <div class="alerta-num-box"><div class="big">${fmt(d.familiasSemSaneamento)}</div><div class="lbl">Famílias em situação<br>de vulnerabilidade</div></div>
+      </div>
+    </div>` : ''}
+    ${iaNote(n.notas?.saneamento)}
+  </div>
+  ${pageFooter}
+</div>` : ''}
+
+<!-- INDICADORES DE VULNERABILIDADE -->
+${d.indicadores.length ? `
+<div class="page">${topbar(d)}
+  ${sec('11', C.orange, 'Assistência Social', 'Indicadores de Vulnerabilidade', 'Indicadores sintéticos de vulnerabilidade das famílias')}
+  <div class="section-body">
+    <div style="font-size:11px;color:var(--muted);margin-bottom:18px">Fonte: Plataforma PPI (roteiros de visita domiciliar) · Dados coletados desde 2025</div>
+    <div style="display:flex;flex-direction:column;gap:10px">
+      ${d.indicadores.map(ind => {
+        const dotColor = ind.pctVuln >= 50 ? '#d04141' : ind.pctVuln >= 25 ? '#f0a92e' : '#10956d'
+        return `<div style="display:flex;align-items:center;gap:12px;background:#fff;border:1px solid var(--line);border-radius:10px;padding:14px 18px;box-shadow:0 2px 8px rgba(20,35,60,.03)">
+          <span style="width:12px;height:12px;border-radius:50%;background:${dotColor};flex-shrink:0"></span>
+          <div style="flex:1">
+            <div style="font-size:12.5px;font-weight:600;color:var(--ink);margin-bottom:3px">${esc(ind.label)}</div>
+            <div style="font-size:11px;color:var(--muted)">${fmt(ind.n)} de ${fmt(ind.total)} famílias · ${pct(ind.pctVuln)} em vulnerabilidade</div>
+          </div>
+          <div style="font-family:'Bricolage Grotesque',sans-serif;font-size:20px;font-weight:800;color:${dotColor};flex-shrink:0">${pct(ind.pctVuln)}</div>
+        </div>`
+      }).join('')}
+    </div>
+    ${iaNote(n.notas?.indicadores)}
+  </div>
+  ${pageFooter}
+</div>` : ''}
+
+<!-- ESCOLARIDADE DOS RESPONSÁVEIS -->
+${d.escolaridadeResponsaveis.length ? `
+<div class="page">${topbar(d)}
+  ${sec('11', C.green, 'Assistência Social', 'Escolaridade dos Responsáveis', 'Nível de escolaridade dos responsáveis familiares')}
+  <div class="section-body">
+    <div style="font-size:11px;color:var(--muted);margin-bottom:18px">Fonte: Plataforma PPI (roteiros de visita domiciliar) · Dados coletados desde 2025</div>
+    <p class="subsection-title">Distribuição por nível de escolaridade</p>
+    <div class="bar-chart">${d.escolaridadeResponsaveis.map((r, i) => {
+      const colors = ['','c-navy','c-yellow','c-purple','c-orange','c-pink','c-navy','c-yellow']
+      return `<div class="bar-row"><div class="bar-label">${fmtEsc(r.nivel)}</div><div class="bar-track"><div class="bar-fill ${colors[i % colors.length]}" style="width:${w(r.pct)}%"></div></div><div class="bar-pct">${pct(r.pct)}</div><div class="bar-value">${fmt(r.total)}</div></div>`
+    }).join('')}</div>
+    ${iaNote(n.notas?.escolaridadeResponsaveis)}
+  </div>
+  ${pageFooter}
+</div>` : ''}
+
 <!-- ENCAMINHAMENTOS RECOMENDADOS -->
 <div class="page">${topbar(d)}
   ${sec('10', C.orange, 'Assistência Social', 'Encaminhamentos Recomendados', 'Ações sugeridas com base no perfil socioeconômico das famílias')}
@@ -974,12 +1177,15 @@ ${d.encamEspecialidade.length ? `
       <li><strong>Outros programas sociais:</strong> verificar elegibilidade para BPC/LOAS, Tarifa Social de Energia Elétrica e demais programas estaduais e federais disponíveis.</li>
       <li><strong>Cadastro e atualização no PPI:</strong> manter os dados socioeconômicos atualizados na plataforma PPI para que as famílias em situação de vulnerabilidade sejam corretamente identificadas e priorizadas.</li>
     </ul></div></div>
+    <div class="fontes-box"><h4>Fonte dos dados</h4><ul><li><strong>Encaminhamentos recomendados</strong> Orientações baseadas nos indicadores socioeconômicos coletados pelas equipes de Assistência Social via plataforma PPI — Piauí Primeira Infância.</li></ul></div>
+    ${iaNote(n.notas?.socioeconomico)}
   </div>
   ${pageFooter}
 </div>
 
-<!-- SEGURANÇA ALIMENTAR (EBIA) -->
+<!-- SEGURANÇA ALIMENTAR  -->
 <div class="page">${topbar(d)}
+  ${sec('11', C.orange, 'Assistência Social', 'Segurança Alimentar ', ' insegurança alimentar das famílias')}
   <div class="section-body">
     ${insegLegend}
     ${insegBlock || '<div class="note">Sem respostas registradas para as perguntas de segurança alimentar.</div>'}
@@ -1045,6 +1251,8 @@ ${d.carretinha ? `<div class="page">${topbar(d)}
         }).join('')}</div>
       </div>
     </div>
+    <div class="fontes-box"><h4>Fonte dos dados</h4><ul><li><strong>Carretinha de Saúde</strong> Dados dos atendimentos realizados pelas unidades móveis de saúde — Programa Carretinha de Saúde, registrados na plataforma PPI.</li></ul></div>
+    ${iaNote(n.notas?.carretinha)}
   </div>
   ${pageFooter}
 </div>` : ''}
