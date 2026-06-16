@@ -1,7 +1,7 @@
 'use client'
 
 import { useState } from 'react'
-import { MessageSquare, Trash2, LogOut, LayoutDashboard, MessagesSquare, FileText, PanelLeftClose, PanelLeftOpen, FileBarChart2, UserPlus } from 'lucide-react'
+import { MessageSquare, Trash2, LogOut, LayoutDashboard, MessagesSquare, FileText, PanelLeftClose, PanelLeftOpen, FileBarChart2, Presentation, UserPlus } from 'lucide-react'
 import Image from 'next/image'
 import logo from '@/logo-ppi.svg'
 import logoIcon from '@/PPI_Icone.svg'
@@ -9,8 +9,9 @@ import CreateUserModal from '@/components/CreateUserModal'
 import type { Message } from '@/types'
 import type { User } from '@supabase/supabase-js'
 import { supabase } from '@/lib/supabase'
+import { canAccessApresentacao } from '@/lib/access'
 
-type View = 'chat' | 'dashboard' | 'report' | 'relatorio-dashboard' | 'dashboard-geral'
+type View = 'chat' | 'dashboard' | 'report' | 'relatorio-dashboard' | 'dashboard-apresentacao' | 'dashboard-geral'
 
 interface Props {
   messages: Message[]
@@ -26,6 +27,7 @@ const NAV_ITEMS: { id: View; label: string; icon: React.ElementType }[] = [
   { id: 'chat', label: 'Chat', icon: MessagesSquare },
   { id: 'dashboard', label: 'Quadro de Análise', icon: LayoutDashboard },
   { id: 'relatorio-dashboard', label: 'Dashboard Relatório', icon: FileBarChart2 },
+  { id: 'dashboard-apresentacao', label: 'Dashboard Apresentação', icon: Presentation },
 ]
 
 
@@ -33,6 +35,11 @@ export default function Sidebar({ messages, onClear, user, view, onViewChange, d
   const [open, setOpen] = useState(true)
   const [createUserOpen, setCreateUserOpen] = useState(false)
   const userMessages = messages.filter((m) => m.role === 'user')
+
+  // "Dashboard Apresentação" só aparece para o usuário autorizado.
+  const navItems = NAV_ITEMS.filter(
+    (item) => item.id !== 'dashboard-apresentacao' || canAccessApresentacao(user.email),
+  )
 
   const displayName =
     (user.user_metadata?.name as string | undefined) ??
@@ -95,7 +102,7 @@ export default function Sidebar({ messages, onClear, user, view, onViewChange, d
 
       {/* Vertical Nav */}
       <nav className={`py-3 border-b border-border space-y-0.5 ${open ? 'px-3' : 'px-2'}`}>
-        {NAV_ITEMS.map(({ id, label, icon: Icon }) => {
+        {navItems.map(({ id, label, icon: Icon }) => {
           const isActive = view === id
           const badge = id === 'dashboard' ? dashboardCount : id === 'report' ? reportCount : 0
           return (

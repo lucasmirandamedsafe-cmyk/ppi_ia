@@ -11,10 +11,12 @@ import AuthPage from '@/components/AuthPage'
 import DashboardView from '@/components/DashboardView'
 import ReportBuilder from '@/components/ReportBuilder'
 import RelatorioDashboard from '@/components/RelatorioDashboard'
+import ApresentacaoDashboard from '@/components/ApresentacaoDashboard'
 import DashboardGeral from '@/components/DashboardGeral'
 import type { Message, AnalysisResponse, ChartConfig } from '@/types'
 import type { User } from '@supabase/supabase-js'
 import { supabase } from '@/lib/supabase'
+import { canAccessApresentacao } from '@/lib/access'
 import { saveChart as apiSaveChart, loadCharts, type DashboardChart } from '@/lib/dashboard'
 
 function generateId() {
@@ -233,7 +235,7 @@ function EmptyState({ onFill }: { onFill: (q: string) => void }) {
 
 export default function AppClient() {
   const [user, setUser] = useState<User | null | undefined>(undefined)
-  const [view, setView] = useState<'chat' | 'dashboard' | 'report' | 'relatorio-dashboard' | 'dashboard-geral'>('chat')
+  const [view, setView] = useState<'chat' | 'dashboard' | 'report' | 'relatorio-dashboard' | 'dashboard-apresentacao' | 'dashboard-geral'>('chat')
   const [reportCount, setReportCount] = useState(0)
   const [messages, setMessages] = useState<Message[]>([])
   const [loading, setLoading] = useState(false)
@@ -367,6 +369,12 @@ export default function AppClient() {
           <ReportBuilder onItemCountChange={setReportCount} />
         ) : view === 'relatorio-dashboard' ? (
           <RelatorioDashboard />
+        ) : view === 'dashboard-apresentacao' && canAccessApresentacao(user.email) ? (
+          <ApresentacaoDashboard />
+        ) : view === 'dashboard-apresentacao' ? (
+          <div className="flex-1 flex items-center justify-center text-sm text-slate-400">
+            Acesso restrito.
+          </div>
         ) : (
         <>
         <div className="flex-1 overflow-y-auto">

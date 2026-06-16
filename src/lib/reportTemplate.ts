@@ -1307,3 +1307,240 @@ ${d.carretinha ? `<div class="page">${topbar(d)}
 </script>
 </body></html>`
 }
+
+/* ═══════════════════════════════════════════════════════════════════════════
+   RELATÓRIO CEARÁ — mesmo modelo visual, apenas com os dados disponíveis:
+   nascidos vivos, mortalidade materna, mortalidade infantil e cobertura vacinal.
+   Reaproveita STYLE, sec(), lineChart(), cards e helpers acima.
+   ═══════════════════════════════════════════════════════════════════════════ */
+
+export interface CeReportData {
+  escopo: 'estadual' | 'municipal'
+  local: string            // 'Ceará' ou nome do município
+  mesAno: string
+  dataGeracao: string
+  // Nascidos vivos
+  nascAnoRecente: number | null
+  nascTotalRecente: number
+  nascVariacao: number
+  nascPorAno: { ano: number; total: number }[]
+  nascPorCidade: { cidade: string; total: number }[]
+  // Mortalidade materna
+  matAnoRecente: number | null
+  matMun: number; matObitos: number; matBrasil: number; matCeara: number | null
+  matTendencia: 'up' | 'down' | 'neutral'; matTendLabel: string
+  matPorAno: ReportMatPorAno[]
+  // Mortalidade infantil
+  infAnoRecente: number | null
+  infMun: number; infBrasil: number; infCeara: number | null
+  infPorAno: ReportMatPorAno[]
+  infTable: ReportInfRow[]
+  // Cobertura vacinal
+  vacAno: number | string
+  vacMediaPct: number
+  vacinaGrupos: ReportVacinaGrupo[]
+}
+
+export function buildCeReportHtml(d: CeReportData, n: ReportNarrative): string {
+  const isEst = d.escopo === 'estadual'
+
+  const topbarCe = `
+    <div class="page-topbar">
+      <span class="l">Pacto pela Primeira Infância · Ceará</span>
+      <span class="r">${esc(d.local)} · ${esc(d.mesAno)}</span>
+    </div>`
+  const footerCe = `
+    <div class="page-footer">
+      <span>Primeira Infância · Governo do Estado do Ceará</span>
+      <span class="right">Relatório gerado por IA</span>
+    </div>`
+
+  /* comparativo Brasil × Ceará (× Município quando municipal) — exibe o ano em cada card */
+  const compCe = (br: number | null, ce: number | null, mun: number | null, unidade: string, ano: number | null) => {
+    const yr = ano ? ` (${ano})` : ''
+    return `
+    <div class="comparativo${isEst ? ' comparativo-2' : ''}">
+      <div class="comp-card brasil"><div class="local">${iic('globe', 13)}Brasil${yr}</div><div class="taxa">${dec(br)}</div><div class="unidade">${unidade}</div></div>
+      <div class="comp-card piaui"><div class="local">${iic('map-pin', 13)}Ceará${yr}</div><div class="taxa">${dec(ce)}</div><div class="unidade">${unidade}</div></div>
+      ${isEst ? '' : `<div class="comp-card mun"><div class="local">${iic('building', 13)}${esc(d.local)}${yr}</div><div class="taxa">${dec(mun)}</div><div class="unidade">${unidade}</div></div>`}
+    </div>`
+  }
+
+  const nascCidadeRows = d.nascPorCidade.length
+    ? d.nascPorCidade.map(r => `<tr><td>${esc(r.cidade)}</td><td class="num">${fmt(r.total)}</td></tr>`).join('')
+    : `<tr><td colspan="2" style="text-align:center;color:var(--muted)">Sem dados por município</td></tr>`
+
+  const infRows = d.infTable.length
+    ? d.infTable.map(r => `<tr><td>${esc(r.grupo)}</td><td class="num">${fmt(r.obitos)}</td><td class="num">${fmt(r.evitaveis)}</td><td>${pct(r.pctEvit)}</td></tr>`).join('')
+    : `<tr><td colspan="4" style="text-align:center;color:var(--muted)">Sem óbitos registrados no período</td></tr>`
+
+  const vacGrupos = d.vacinaGrupos.map(g => {
+    const cards = g.items.map(v => {
+      const cls = (v.pct ?? 0) >= 80 ? 'verde' : 'laranja'
+      const wPct = Math.min(100, Math.max(0, v.pct ?? 0))
+      return `<div class="vacina-card ${cls}">
+        <label>${esc(v.label)}</label>
+        <div class="vacina-progress"><div class="fill" style="width:${wPct}%"></div></div>
+        <div class="vacina-pct">${v.pct === null ? '—' : pct(v.pct)}<small>/${esc(String(d.vacAno))}</small></div>
+      </div>`
+    }).join('')
+    return `<div class="vacina-grupo"><div class="vacina-grupo-titulo">${esc(g.titulo)}</div><div class="vacina-grid">${cards}</div></div>`
+  }).join('')
+
+  const insightCards = n.insights.slice(0, 3).map((ins, i) =>
+    `<div class="insight-card"><div class="insight-num">${i + 1}</div><div><h4 data-editable>${esc(ins.titulo)}</h4><p data-editable>${esc(ins.texto)}</p></div></div>`
+  ).join('')
+
+  const cartaLis = n.cartaBullets.length
+    ? n.cartaBullets.map(b => `<li data-editable>${esc(b)}</li>`).join('')
+    : `<li data-editable>Os indicadores consolidados subsidiam o planejamento das ações de primeira infância no Ceará.</li>`
+
+  const resumo = n.resumoExecutivo
+    ? esc(n.resumoExecutivo)
+    : `Este relatório consolida indicadores da primeira infância ${isEst ? 'do estado do Ceará' : `do município de ${esc(d.local)}`} — nascidos vivos, mortalidade materna e infantil (SIM/DATASUS) e cobertura vacinal (RNDS) — orientando a priorização de ações intersetoriais.`
+
+  return `<!DOCTYPE html><html lang="pt-BR"><head><meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Relatório — ${esc(d.local)}</title>
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,400;12..96,500;12..96,600;12..96,700;12..96,800&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=Fraunces:ital,opsz,wght@0,9..144,400;0,9..144,500;0,9..144,600;1,9..144,400;1,9..144,500&display=swap" rel="stylesheet">
+<style>${STYLE}</style></head><body>
+
+<!-- CAPA -->
+<div class="page"><div class="capa">
+  <div class="capa-grain"></div><div class="capa-rings"></div><div class="capa-grid"></div>
+  <header class="capa-top">
+    <div class="capa-id">${CAPA_ICON_SVG}<div class="div"></div>
+      <div><strong>PRIMEIRA INFÂNCIA · CEARÁ</strong><span>Pacto pela Primeira Infância</span></div>
+    </div>
+    <div class="capa-seal"><b>Governo do Estado do Ceará</b><span>Primeira Infância · ${isEst ? 'Estadual' : 'Municipal'}</span></div>
+  </header>
+  <div class="capa-mid">
+    <div class="capa-eyebrow"><span class="ln"></span><span>Relatório ${isEst ? 'Estadual' : 'Municipal'}</span></div>
+    <h1><span class="pre">${isEst ? 'Relatório Integrado do' : 'Município de'}</span><span class="name">${esc(isEst ? 'Estado do Ceará' : d.local)}</span></h1>
+    <p class="capa-lead">Análise de nascidos vivos, mortalidade materna e infantil e cobertura vacinal da primeira infância.</p>
+    <div class="capa-meta">
+      <div class="capa-meta-item"><label>Período de Referência</label><span>${esc(d.mesAno)}</span></div>
+      <div class="capa-meta-item"><label>${isEst ? 'Abrangência' : 'Município'}</label><span>${esc(isEst ? 'Estado do Ceará' : d.local)}</span></div>
+      <div class="capa-meta-item"><label>Fontes</label><span>SIM · SINASC · RNDS</span></div>
+    </div>
+  </div>
+  <footer class="capa-bottom">
+    <div class="capa-wordmark">Pacto pela Primeira Infância</div>
+    <div class="r"><span class="capa-chip">Gerado em ${esc(d.dataGeracao)}</span><span class="capa-url">Primeira Infância · Ceará</span></div>
+  </footer>
+</div><div class="brand-strip"></div></div>
+
+<!-- PANORAMA GERAL -->
+<div class="page">${topbarCe}
+  ${sec('✦', C.gold, 'Síntese', 'Panorama Geral', 'Leitura integrada dos indicadores e principais pontos de atenção')}
+  <div class="section-body">
+    <p class="lead" data-editable>${resumo}</p>
+    <div class="destaque-grid">
+      <div class="destaque" style="--ac:${C.purple}"><div class="k">Nascidos vivos</div><div class="v">${fmt(d.nascTotalRecente)}</div><div class="c">registros${d.nascAnoRecente ? ` · ${d.nascAnoRecente}` : ''}</div></div>
+      <div class="destaque" style="--ac:${C.green}"><div class="k">Cobertura vacinal média</div><div class="v">${dec(d.vacMediaPct)}%</div><div class="c">média das vacinas${d.vacAno ? ` · ${d.vacAno}` : ''}</div></div>
+      <div class="destaque" style="--ac:${C.yellow}"><div class="k">Mortalidade materna</div><div class="v">${dec(d.matMun)}</div><div class="c">óbitos / 100 mil NV${d.matAnoRecente ? ` · ${d.matAnoRecente}` : ''}</div></div>
+      <div class="destaque" style="--ac:${C.orange}"><div class="k">Mortalidade infantil</div><div class="v">${dec(d.infMun)}</div><div class="c">óbitos / 1.000 NV${d.infAnoRecente ? ` · ${d.infAnoRecente}` : ''}</div></div>
+    </div>
+    <div class="fontes-box"><h4>De onde vêm estes indicadores</h4><ul>
+      <li><strong>Nascidos vivos</strong> Sistema de Informações sobre Nascidos Vivos — SINASC.</li>
+      <li><strong>Mortalidade materna e infantil</strong> Sistema de Informação sobre Mortalidade — SIM (DATASUS / Ministério da Saúde), com taxas calculadas sobre os nascidos vivos do período.</li>
+      <li><strong>Cobertura vacinal</strong> Rede Nacional de Dados em Saúde — RNDS.</li>
+    </ul></div>
+    <div class="note">Síntese gerada por inteligência artificial a partir dos dados consolidados. Os números são extraídos diretamente das bases oficiais; a análise textual destaca prioridades.</div>
+  </div>
+  ${footerCe}
+</div>
+
+<!-- NASCIDOS VIVOS -->
+<div class="page">${topbarCe}
+  ${sec('1', C.purple, 'Natalidade', 'Nascidos Vivos', 'Evolução anual e distribuição por município · Fonte: SINASC')}
+  <div class="section-body">
+    <div class="stat-grid cols-2">
+      <div class="stat-card c-purple"><label>Nascidos vivos${d.nascAnoRecente ? ` (${d.nascAnoRecente})` : ''}</label><div class="value">${fmt(d.nascTotalRecente)}</div><div class="sub">registros no período</div></div>
+      <div class="stat-card"><label>Variação vs. ano anterior</label><div class="value" style="color:${d.nascVariacao >= 0 ? 'var(--green2)' : '#c12d2d'}">${d.nascVariacao >= 0 ? '+' : ''}${dec(d.nascVariacao)}%</div></div>
+    </div>
+    ${d.nascPorAno.length ? `<p class="subsection-title">Evolução anual de nascidos vivos (${d.nascPorAno[0].ano}–${d.nascPorAno.at(-1)!.ano})</p>${lineChartLabels(d.nascPorAno.map(r => ({ label: String(r.ano), value: r.total })), '#9d4cb3', 'Nº de nascidos vivos por ano · Fonte: SINASC')}` : ''}
+    ${!isEst ? '' : `<p class="subsection-title">Nascidos vivos por município (${d.nascAnoRecente ?? '—'})</p>
+    <div class="table-wrap"><table><thead><tr><th>Município</th><th>Nascidos vivos</th></tr></thead><tbody>${nascCidadeRows}</tbody></table></div>`}
+    <div class="fontes-box"><h4>Fonte dos dados</h4><ul><li><strong>Nascidos vivos</strong> Sistema de Informações sobre Nascidos Vivos — SINASC.</li></ul></div>
+    ${iaNote(n.notas?.nascidos)}
+  </div>
+  ${footerCe}
+</div>
+
+<!-- MORTALIDADE MATERNA -->
+<div class="page">${topbarCe}
+  ${sec('2', C.yellow, 'Vigilância', 'Mortalidade Materna', `Comparativo Brasil × Ceará${isEst ? '' : ' × Município'} · taxa por 100 mil NV`)}
+  <div class="section-body">
+    ${d.matAnoRecente ? `<div class="note" style="margin-bottom:14px">${iic('calendar')}Dados referentes ao ano de <strong>${d.matAnoRecente}</strong> · Fonte: SIM/DATASUS (Ministério da Saúde).</div>` : ''}
+    ${compCe(d.matBrasil, isEst ? d.matMun : d.matCeara, d.matMun, 'óbitos / 100 mil NV', d.matAnoRecente)}
+    <div class="stat-grid cols-2">
+      <div class="stat-card c-orange"><label>Óbitos maternos${d.matAnoRecente ? ` (${d.matAnoRecente})` : ''}</label><div class="value">${fmt(d.matObitos)}</div><div class="sub">No período de referência</div></div>
+      <div class="stat-card"><label>Variação</label><div class="value" style="color:${d.matTendencia === 'down' ? 'var(--green2)' : d.matTendencia === 'up' ? '#c12d2d' : 'var(--yellow)'}">${icon(d.matTendencia === 'up' ? 'trending-up' : d.matTendencia === 'down' ? 'trending-down' : 'move-right', 30, 2.4)}</div><span class="trend ${d.matTendencia === 'down' ? 'up' : d.matTendencia === 'up' ? 'down' : 'neutral'}">${esc(d.matTendLabel)}</span></div>
+    </div>
+    ${d.matPorAno.length ? `<p class="subsection-title">Evolução histórica da taxa de mortalidade materna (${d.matPorAno[0].ano}–${d.matPorAno.at(-1)!.ano})</p>${lineChart(d.matPorAno, '#f0a92e', 'Taxa por 100 mil nascidos vivos · Fonte: SIM/DATASUS')}` : ''}
+    <div class="fontes-box"><h4>Fonte dos dados</h4><ul><li><strong>Mortalidade materna</strong> Sistema de Informação sobre Mortalidade — SIM (DATASUS / Ministério da Saúde)</li></ul></div>
+    ${iaNote(n.notas?.mortMaterna)}
+  </div>
+  ${footerCe}
+</div>
+
+<!-- MORTALIDADE INFANTIL -->
+<div class="page">${topbarCe}
+  ${sec('3', C.yellow, 'Vigilância', 'Mortalidade Infantil', `Comparativo Brasil × Ceará${isEst ? '' : ' × Município'} · óbitos por grupo etário e causas evitáveis`)}
+  <div class="section-body">
+    ${d.infAnoRecente ? `<div class="note" style="margin-bottom:14px">${iic('calendar')}Dados referentes ao ano de <strong>${d.infAnoRecente}</strong> · Fonte: SIM/DATASUS (Ministério da Saúde).</div>` : ''}
+    ${compCe(d.infBrasil, isEst ? d.infMun : d.infCeara, d.infMun, 'óbitos / 1.000 NV', d.infAnoRecente)}
+    ${d.infPorAno.length ? `<p class="subsection-title">Evolução histórica da taxa de mortalidade infantil (${d.infPorAno[0].ano}–${d.infPorAno.at(-1)!.ano})</p>${lineChart(d.infPorAno, '#e8650a', 'Taxa por 1.000 nascidos vivos · Fonte: SIM/DATASUS')}` : ''}
+    <p class="subsection-title">Óbitos por grupo etário e causas evitáveis${d.infAnoRecente ? ` (${d.infAnoRecente})` : ''}</p>
+    <div class="table-wrap"><table><thead><tr><th>Grupo etário</th><th>Óbitos totais${d.infAnoRecente ? ` (${d.infAnoRecente})` : ''}</th><th>Causas evitáveis</th><th>% evitáveis</th></tr></thead><tbody>${infRows}</tbody></table></div>
+    <div class="fontes-box"><h4>Fonte dos dados</h4><ul><li><strong>Mortalidade infantil</strong> Sistema de Informação sobre Mortalidade — SIM (DATASUS / Ministério da Saúde)</li></ul></div>
+    ${iaNote(n.notas?.mortInfantil)}
+  </div>
+  ${footerCe}
+</div>
+
+<!-- COBERTURA VACINAL -->
+<div class="page">${topbarCe}
+  ${sec('4', C.green, 'Imunização', 'Cobertura Vacinal', `Cobertura por imunobiológico${d.vacAno ? ` · ${d.vacAno}` : ''} · Fonte: RNDS`)}
+  <div class="section-body">
+    <div class="note" style="margin-bottom:14px">${iic('info')}A cobertura vacinal é um índice e pode ultrapassar 100%. Cartões em verde indicam cobertura ≥ 80%.</div>
+    ${vacGrupos || '<div class="note">Sem dados de cobertura vacinal para o recorte selecionado.</div>'}
+    <div class="fontes-box"><h4>Fonte dos dados</h4><ul><li><strong>Cobertura vacinal</strong> Rede Nacional de Dados em Saúde — RNDS.</li></ul></div>
+    ${iaNote(n.notas?.vacinal)}
+  </div>
+  ${footerCe}
+</div>
+
+<!-- INSIGHTS + CARTA -->
+<div class="page">${topbarCe}
+  ${sec('✦', C.teal, 'Análise', 'Insights e Recomendações', 'Leitura analítica gerada por inteligência artificial')}
+  <div class="section-body">
+    <div class="insights">${insightCards}</div>
+    <div class="carta">
+      <h3>Mensagem aos gestores</h3>
+      <ul>${cartaLis}</ul>
+    </div>
+  </div>
+  ${footerCe}
+</div>
+
+<script>
+(function () {
+  window.addEventListener('message', function (ev) {
+    if (!ev.data || ev.data.type !== 'ppi-edit') return;
+    document.body.classList.toggle('ppi-editing', !!ev.data.on);
+    document.querySelectorAll('[data-editable]').forEach(function (el) {
+      el.contentEditable = ev.data.on ? 'true' : 'false';
+      if (ev.data.on) el.spellcheck = false;
+    });
+    if (ev.data.on) {
+      var first = document.querySelector('[data-editable]');
+      if (first) { first.focus(); }
+    }
+  });
+})();
+</script>
+</body></html>`
+}
