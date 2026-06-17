@@ -273,7 +273,8 @@ const sqlGestante = (loc: LocationFilter) => `
       MAX(CASE WHEN rrs.roteiro_questao_id = 923 THEN 1 ELSE 0 END)                               AS violencia_resp,
       MAX(CASE WHEN rrs.roteiro_questao_id = 923 AND rrs.resposta_booleana = 1 THEN 1 ELSE 0 END) AS violencia_sim
     FROM roteiro_responder rr
-    LEFT JOIN usu_familia uf ON uf.id = rr.usu_familia_id
+    LEFT JOIN usuario_has_usu_familia uhuf ON uhuf.id = rr.usuario_has_usu_familia_id
+    JOIN usu_familia uf ON uf.id = COALESCE(rr.usu_familia_id, uhuf.usu_familia_id)
       AND uf.excluido = 0 AND uf.end_bairro_id <> 15955
       ${bairroCityFilter(loc, 'uf.end_bairro_id')}
       AND LOWER(uf.nome) NOT LIKE '%teste%' AND LOWER(uf.nome) NOT LIKE '%gestant%' AND LOWER(uf.nome) NOT LIKE '%criançs%'
@@ -285,9 +286,14 @@ const sqlGestante = (loc: LocationFilter) => `
 `
 
 /* ── Total gestantes (regra exata do BI) ─────────────────────────────── */
-const sqlGestantesTotal = `
+const sqlGestantesTotal = (loc: LocationFilter) => `
   SELECT COUNT(rr.usuario_has_usu_familia_id) AS total
   FROM roteiro_responder rr
+  LEFT JOIN usuario_has_usu_familia uhuf ON uhuf.id = rr.usuario_has_usu_familia_id
+  JOIN usu_familia uf ON uf.id = COALESCE(rr.usu_familia_id, uhuf.usu_familia_id)
+    AND uf.excluido = 0 AND uf.end_bairro_id <> 15955
+    ${bairroCityFilter(loc, 'uf.end_bairro_id')}
+    AND LOWER(uf.nome) NOT LIKE '%teste%' AND LOWER(uf.nome) NOT LIKE '%gestant%' AND LOWER(uf.nome) NOT LIKE '%criançs%'
   WHERE rr.roteiro_parecer_id = 58 AND rr.excluido <> 1
 `
 
@@ -324,7 +330,8 @@ const sqlCriancas = (loc: LocationFilter) => `
       MAX(CASE WHEN rrs.roteiro_questao_id = 938 THEN 1 ELSE 0 END)                               AS trab_resp,
       MAX(CASE WHEN rrs.roteiro_questao_id = 938 AND rrs.resposta_booleana = 1 THEN 1 ELSE 0 END) AS trab_sim
     FROM roteiro_responder rr
-    LEFT JOIN usu_familia uf ON uf.id = rr.usu_familia_id
+    LEFT JOIN usuario_has_usu_familia uhuf ON uhuf.id = rr.usuario_has_usu_familia_id
+    JOIN usu_familia uf ON uf.id = COALESCE(rr.usu_familia_id, uhuf.usu_familia_id)
       AND uf.excluido = 0 AND uf.end_bairro_id <> 15955
       ${bairroCityFilter(loc, 'uf.end_bairro_id')}
       AND LOWER(uf.nome) NOT LIKE '%teste%' AND LOWER(uf.nome) NOT LIKE '%gestant%' AND LOWER(uf.nome) NOT LIKE '%criançs%'
@@ -336,9 +343,14 @@ const sqlCriancas = (loc: LocationFilter) => `
 `
 
 /* ── Total crianças (regra exata do BI) ──────────────────────────────── */
-const sqlCriancasTotal = `
+const sqlCriancasTotal = (loc: LocationFilter) => `
   SELECT COUNT(rr.usuario_has_usu_familia_id) AS total
   FROM roteiro_responder rr
+  LEFT JOIN usuario_has_usu_familia uhuf ON uhuf.id = rr.usuario_has_usu_familia_id
+  JOIN usu_familia uf ON uf.id = COALESCE(rr.usu_familia_id, uhuf.usu_familia_id)
+    AND uf.excluido = 0 AND uf.end_bairro_id <> 15955
+    ${bairroCityFilter(loc, 'uf.end_bairro_id')}
+    AND LOWER(uf.nome) NOT LIKE '%teste%' AND LOWER(uf.nome) NOT LIKE '%gestant%' AND LOWER(uf.nome) NOT LIKE '%criançs%'
   WHERE rr.roteiro_parecer_id = 59 AND rr.excluido <> 1
 `
 export async function GET(req: Request) {
@@ -364,14 +376,14 @@ export async function GET(req: Request) {
         prenatal_total: number; prenatal_sim: number
         violencia_total: number; violencia_sim: number
       }>(sqlGestante(loc)),
-      queryMySQL<{ total: number }>(sqlGestantesTotal),
+      queryMySQL<{ total: number }>(sqlGestantesTotal(loc)),
       queryMySQL<{
         rcn_total: number; rcn_sim: number; pais_rcn_total: number; pais_rcn_sim: number
         laudo_total: number; laudo_sim: number; problema_total: number; problema_sim: number
         creche_total: number; creche_sim: number; preescola_total: number; preescola_sim: number
         trab_total: number; trab_sim: number
       }>(sqlCriancas(loc)),
-      queryMySQL<{ total: number }>(sqlCriancasTotal),
+      queryMySQL<{ total: number }>(sqlCriancasTotal(loc)),
     ])
 
     const p        = p57Rows[0]
