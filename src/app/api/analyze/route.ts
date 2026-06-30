@@ -54,10 +54,17 @@ ${CATALOG_DESC}
 4. "mortalidade infantil" (sem especificar) → use "mortalidade-infantil" com params.grupo="Infantil"
 5. "mortalidade pós-neonatal" → use "mortalidade-infantil" com params.grupo="Pós-neonatal"
 6. "mortalidade materna" → use "mortalidade-materna"
-7. "insegurança alimentar", "pobreza", "CadÚnico", "benefícios" → use "seguranca-social"
-8. "crianças cadastradas", "gestantes ativas" → use "dashboard-demographics"
-9. Múltiplos domínios na mesma pergunta → retorne múltiplos catalog_queries (máx 2)
-10. city_name: extraia SOMENTE se mencionar explicitamente um município do Piauí
+7. "insegurança alimentar", "pobreza", "CadÚnico", "benefícios", "saneamento", "água", "escolaridade dos pais", "comunidades indígenas/quilombolas", "trabalho infantil", "RCN", "violência contra gestante" → use "seguranca-social"
+8. "crianças cadastradas", "gestantes ativas", "faixa etária", "zona urbana vs rural", "cor/raça" → use "dashboard-demographics"
+9. "unidade de saúde com alto risco", "calendário de partos", "meses prováveis de parto" → use "saude-gestantes"
+10. "perímetro cefálico", "microcefalia", "perímetro braquial" → use "nutricao"
+11. "matrícula por zona/cor/etapa", "encaminhamento por especialidade", "psicólogo escolar", "fonoaudiólogo BNCC" → use "educacao"
+12. "carretinha", "saúde móvel", "óculos", "oftalmologia", "atendimento oftalmológico" → use "carretinha"
+13. "BNCC", "avaliação desenvolvimento infantil", "encaminhamento por idade" → use "avaliacoes-bncc"
+14. "PPAIC", "leitura", "alfabetização", "1º ano EF", "2º ano EF" → use "ppaic-leitura"
+15. "nascidos vivos", "natalidade", "número de nascimentos por ano" → use "nascidos-vivos"
+16. Múltiplos domínios na mesma pergunta → retorne múltiplos catalog_queries (máx 2)
+17. city_name: extraia SOMENTE se mencionar explicitamente um município do Piauí
 
 PARÂMETROS DO CATÁLOGO:
 - "cobertura-vacinal": params pode ter { vacina: "nome exato da vacina" }. Vacinas disponíveis: BCG, Polio, Hepatite B (< 30 Dias), Pentavalente, Pneumocócica 10V, Rotavírus, Meningocócica C, Febre Amarela, Tríplice Viral D1, Tríplice Viral D2, DTP (4º Dose), Varicela, HPV, entre outras.

@@ -18,7 +18,7 @@ import CarretinhaView from './CarretinhaView'
 import PiauiMap from './PiauiMap'
 import SearchSelect from './SearchSelect'
 import RelatorioIAModal from './RelatorioIAModal'
-import { Sparkles } from 'lucide-react'
+import { Sparkles, Presentation } from 'lucide-react'
 
 interface ZonaMetrics { rural: number; urbana: number; pctRural: number; pctUrbana: number }
 interface CorEntry  { cor: string; total: number; pct: number }
@@ -173,6 +173,31 @@ export default function RelatorioDashboard() {
       setRelError(e instanceof Error ? e.message : 'Erro de rede')
     } finally {
       setRelLoading(false)
+    }
+  }
+
+  /* ── Apresentação PPTX ─────────────────────────────────────────────────── */
+  const [pptLoading, setPptLoading] = useState(false)
+  async function gerarApresentacao() {
+    setPptLoading(true)
+    try {
+      const res = await fetch(`/api/gerar-pptx${locQuery()}`)
+      if (!res.ok) {
+        const d = await res.json().catch(() => ({}))
+        throw new Error(d.error ?? 'Erro ao gerar apresentação')
+      }
+      const blob = await res.blob()
+      const disp = res.headers.get('Content-Disposition') ?? ''
+      const fname = /filename="?([^"]+)"?/.exec(disp)?.[1] ?? 'apresentacao-primeira-infancia.pptx'
+      const url = URL.createObjectURL(blob)
+      const a = document.createElement('a')
+      a.href = url; a.download = fname
+      document.body.appendChild(a); a.click(); a.remove()
+      URL.revokeObjectURL(url)
+    } catch (e) {
+      alert(e instanceof Error ? e.message : 'Erro ao gerar apresentação')
+    } finally {
+      setPptLoading(false)
     }
   }
 
@@ -350,6 +375,19 @@ export default function RelatorioDashboard() {
           >
             <Sparkles className={`w-3.5 h-3.5 ${relLoading ? 'animate-pulse' : ''}`} />
             {relLoading ? 'Gerando…' : 'Gerar Relatório IA'}
+          </button>
+          <button
+            onClick={gerarApresentacao}
+            disabled={pptLoading}
+            className="self-end flex items-center gap-1.5 rounded-lg border transition-all shrink-0 disabled:opacity-60"
+            style={{
+              background: 'rgba(27,58,107,.08)', borderColor: 'rgba(27,58,107,.35)', color: '#1B3A6B',
+              fontSize: 12, fontWeight: 700, letterSpacing: '0.03em', padding: '6px 12px', height: 30,
+            }}
+            title="Gerar apresentação (.pptx) com IA"
+          >
+            <Presentation className={`w-3.5 h-3.5 ${pptLoading ? 'animate-pulse' : ''}`} />
+            {pptLoading ? 'Gerando…' : 'Gerar Apresentação'}
           </button>
           <button
             onClick={() => { fetchMetrics(); setSaude(null); if (group === 'gestantes') fetchSaude(true) }}

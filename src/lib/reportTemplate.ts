@@ -32,6 +32,18 @@ export interface ReportCarretinha {
 }
 
 export interface ReportMatPorAno { ano: number; taxa: number; obitos: number }
+export interface ReportMatPorCausa {
+  total: number
+  diretas: number
+  aborto: number
+  hemorragia: number
+  hipertensao: number
+  infeccao: number
+  indiretas: number
+  aids: number
+  circulatorio: number
+  naoEspecificadas: number
+}
 
 export interface ReportData {
   municipio: string
@@ -58,6 +70,7 @@ export interface ReportData {
   matTendLabel: string
   matPorAno: ReportMatPorAno[]
   matAnoRecente: number | null
+  matPorCausa: ReportMatPorCausa | null
   infBrasil: number | null
   infPiaui: number | null
   infMun: number | null
@@ -639,6 +652,29 @@ function barChartVertical(rows: { label: string; n: number; pct: number }[], tit
   </div>`
 }
 
+function matCausaTable(c: ReportMatPorCausa | null, ano: number | null): string {
+  if (!c || c.total <= 0) return ''
+  // grupos com subitens indentados; só exibe linhas com valor > 0
+  const grupos: { label: string; n: number; sub?: boolean }[] = [
+    { label: 'Causas obstétricas diretas', n: c.diretas },
+    { label: 'Aborto', n: c.aborto, sub: true },
+    { label: 'Hemorragia', n: c.hemorragia, sub: true },
+    { label: 'Hipertensão', n: c.hipertensao, sub: true },
+    { label: 'Infecção puerperal', n: c.infeccao, sub: true },
+    { label: 'Causas obstétricas indiretas', n: c.indiretas },
+    { label: 'AIDS', n: c.aids, sub: true },
+    { label: 'Doenças do aparelho circulatório', n: c.circulatorio, sub: true },
+    { label: 'Causas não especificadas', n: c.naoEspecificadas },
+  ].filter(r => r.n > 0)
+  if (!grupos.length) return ''
+  const rows = grupos.map(r => {
+    const pctVal = c.total > 0 ? (r.n / c.total) * 100 : 0
+    return `<tr><td style="${r.sub ? 'padding-left:26px;color:#5d6b7e' : 'font-weight:700'}">${esc(r.label)}</td><td>${fmt(r.n)}</td><td>${pct(pctVal)}</td></tr>`
+  }).join('')
+  return `<p class="subsection-title">Detalhamento por causa obstétrica${ano ? ` (${ano})` : ''}</p>
+    <div class="table-wrap"><table><thead><tr><th>Causa</th><th>Óbitos</th><th>% do total de maternos</th></tr></thead><tbody>${rows}<tr><td style="font-weight:800">Total de óbitos maternos declarados</td><td style="font-weight:800">${fmt(c.total)}</td><td style="font-weight:800">100%</td></tr></tbody></table></div>`
+}
+
 /* ── render helpers ──────────────────────────────────────────────────────── */
 const topbar = (d: ReportData) => `
   <div class="page-topbar">
@@ -902,6 +938,7 @@ export function buildReportHtml(d: ReportData, n: ReportNarrative): string {
       <div class="stat-card"><label>Variação</label><div class="value" style="color:${d.matTendencia === 'down' ? 'var(--green2)' : d.matTendencia === 'up' ? '#c12d2d' : 'var(--yellow)'}">${icon(d.matTendencia === 'up' ? 'trending-up' : d.matTendencia === 'down' ? 'trending-down' : 'move-right', 30, 2.4)}</div><span class="trend ${d.matTendencia === 'down' ? 'up' : d.matTendencia === 'up' ? 'down' : 'neutral'}">${esc(d.matTendLabel)}</span></div>
     </div>
     ${d.matPorAno.length ? `<p class="subsection-title">Evolução histórica da taxa de mortalidade materna</p>${lineChart(d.matPorAno, '#f0a92e', 'Taxa por 100 mil nascidos vivos · Fonte: SIM/DATASUS')}` : ''}
+    ${matCausaTable(d.matPorCausa, d.matAnoRecente)}
     <div class="fontes-box"><h4>Fonte dos dados</h4><ul><li><strong>Mortalidade materna</strong> Sistema de Informação sobre Mortalidade — SIM (DATASUS / Ministério da Saúde)</li></ul></div>
     ${iaNote(n.notas?.mortMaterna)}
   </div>
