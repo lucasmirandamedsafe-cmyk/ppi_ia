@@ -17,7 +17,7 @@ import {
   CartesianGrid,
   Legend,
 } from 'recharts'
-import { RefreshCw, FileText, BookOpen } from 'lucide-react'
+import { RefreshCw, FileText, BookOpen, Presentation } from 'lucide-react'
 import PiauiMap from './PiauiMap'
 import RelatorioIAModal from './RelatorioIAModal'
 
@@ -182,6 +182,32 @@ export default function MortalidadeMaternaView({ cidade, onSelectCity }: { cidad
     }
   }, [])
 
+  /* ── Apresentação .pptx (Revista Alerta 2026) ── */
+  const [pptLoading, setPptLoading] = useState(false)
+
+  const gerarApresentacao = useCallback(async () => {
+    setPptLoading(true)
+    try {
+      const res = await fetch('/api/gerar-revista-materna-pptx')
+      if (!res.ok) {
+        const d = await res.json().catch(() => ({}))
+        throw new Error(d.error ?? 'Erro ao gerar apresentação')
+      }
+      const blob = await res.blob()
+      const disp = res.headers.get('Content-Disposition') ?? ''
+      const fname = /filename="?([^"]+)"?/.exec(disp)?.[1] ?? 'apresentacao-alerta-2026.pptx'
+      const url = URL.createObjectURL(blob)
+      const a = document.createElement('a')
+      a.href = url; a.download = fname
+      document.body.appendChild(a); a.click(); a.remove()
+      URL.revokeObjectURL(url)
+    } catch (e) {
+      alert(e instanceof Error ? e.message : 'Erro ao gerar apresentação')
+    } finally {
+      setPptLoading(false)
+    }
+  }, [])
+
   const fetchData = useCallback(async () => {
     setLoading(true)
     try {
@@ -216,6 +242,16 @@ export default function MortalidadeMaternaView({ cidade, onSelectCity }: { cidad
           >
             <BookOpen className="w-3.5 h-3.5" />
             Revista Alerta 2026
+          </button>
+          <button
+            onClick={gerarApresentacao}
+            disabled={loading || relLoading || pptLoading}
+            className="flex items-center gap-1.5 text-base text-white px-3 py-1.5 rounded-lg transition-all disabled:opacity-50"
+            style={{ background: '#9d4cb3' }}
+            title="Gerar apresentação (.pptx) do Alerta 2026 — design da apresentação, dados da revista"
+          >
+            <Presentation className={`w-3.5 h-3.5 ${pptLoading ? 'animate-pulse' : ''}`} />
+            {pptLoading ? 'Gerando…' : 'Apresentação Alerta 2026'}
           </button>
           <button
             onClick={gerarRelatorio}

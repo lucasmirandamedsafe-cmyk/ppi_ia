@@ -1,7 +1,7 @@
 'use client'
 
 import { useEffect, useRef, useState } from 'react'
-import { X, Printer, Pencil, Check } from 'lucide-react'
+import { X, Printer, Pencil, Check, Download } from 'lucide-react'
 
 interface Props {
   open: boolean
@@ -191,6 +191,7 @@ function LoadingScreen({ municipio }: { municipio: string | null }) {
 export default function RelatorioIAModal({ open, loading, html, municipio, error, onClose }: Props) {
   const iframeRef = useRef<HTMLIFrameElement>(null)
   const [editing, setEditing] = useState(false)
+  const [exporting, setExporting] = useState(false)
 
   useEffect(() => {
     if (!open) return
@@ -216,6 +217,42 @@ export default function RelatorioIAModal({ open, loading, html, municipio, error
     // garante que os contornos de edição não saiam no PDF
     if (editing) { setEditing(false); win.postMessage({ type: 'ppi-edit', on: false }, '*') }
     win.focus(); win.print()
+  }
+
+  const handleExportPdf = async () => {
+    if (exporting) return
+    // desliga o modo de edição para não capturar contornos
+    if (editing) { setEditing(false); iframeRef.current?.contentWindow?.postMessage({ type: 'ppi-edit', on: false }, '*') }
+    setExporting(true)
+    try {
+      // usa o DOM atual do iframe (inclui edições inline); fallback para o html original
+      const doc = iframeRef.current?.contentDocument
+      const current = doc?.documentElement?.outerHTML
+      const payload = current ? `<!DOCTYPE html>${current}` : html
+      const res = await fetch('/api/export-pdf', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ html: payload, filename: (municipio || 'relatorio').toLowerCase().replace(/\s+/g, '-') }),
+      })
+      if (!res.ok) {
+        const d = await res.json().catch(() => ({}))
+        alert(d.error || 'Não foi possível gerar o PDF. Use "Imprimir / Salvar PDF".')
+        return
+      }
+      const blob = await res.blob()
+      const url = URL.createObjectURL(blob)
+      const a = document.createElement('a')
+      a.href = url
+      a.download = `${(municipio || 'relatorio').toLowerCase().replace(/\s+/g, '-')}.pdf`
+      document.body.appendChild(a)
+      a.click()
+      a.remove()
+      setTimeout(() => URL.revokeObjectURL(url), 4000)
+    } catch {
+      alert('Falha ao gerar o PDF. Use "Imprimir / Salvar PDF".')
+    } finally {
+      setExporting(false)
+    }
   }
 
   return (
@@ -247,6 +284,18 @@ export default function RelatorioIAModal({ open, loading, html, municipio, error
               {editing
                 ? <><Check className="w-3.5 h-3.5" /> Concluir edição</>
                 : <><Pencil className="w-3.5 h-3.5" /> Editar</>}
+            </button>
+          )}
+          {html && !loading && (
+            <button
+              onClick={handleExportPdf}
+              disabled={exporting}
+              className="flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-white transition-colors disabled:opacity-60"
+              style={{ background: '#2DBE7A', fontSize: 12, fontWeight: 700 }}
+            >
+              {exporting
+                ? <><span className="w-3.5 h-3.5 border-2 border-white/40 border-t-white rounded-full animate-spin" /> Gerando PDF…</>
+                : <><Download className="w-3.5 h-3.5" /> Baixar PDF (A4)</>}
             </button>
           )}
           {html && !loading && (

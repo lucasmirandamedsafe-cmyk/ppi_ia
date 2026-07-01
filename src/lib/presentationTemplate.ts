@@ -1839,3 +1839,512 @@ export function buildPresentation(data: ReportData, narrative: ReportNarrative, 
 
   return pres
 }
+
+/* ═══════════════════════════════════════════════════════════════════════════
+   ███  REVISTA · ALERTA 2026 — Mortalidade Materna no Piauí  ███
+   Recria, em formato .pptx, o conteúdo editorial curado da "Revista Alerta 2026"
+   (buildRevistaMaternaHtml de reportTemplate.ts) reaproveitando o mesmo sistema
+   de design da apresentação Piauí (topbar, sec, footer, brand-strip, destaque,
+   gráfico de linha, carta). Dados = revista; design = pptx existente.
+   ═══════════════════════════════════════════════════════════════════════════ */
+
+/* paleta editorial da revista (idêntica ao objeto P de buildRevistaMaternaHtml) */
+const REV = {
+  navy: '18406E', teal: '0E9DB8', pink: 'C2185B', orange: 'E8650A',
+  purple: '9D4CB3', green: '10956D', salmon: 'F16A6A', gold: GOLD,
+} as const
+
+/* card editorial — corresponde ao .alerta/.card do HTML da revista:
+   fundo branco, régua de acento à esquerda, título display + corpo.
+   `body`: string (parágrafo) ou string[] (lista com marcadores). */
+function revCard(
+  s: pptxgen.Slide, x: number, y: number, w: number, h: number,
+  accent: string, title: string, body: string | string[],
+) {
+  s.addShape('roundRect', { x, y, w, h, fill: { color: SURFACE }, line: { color: LINE, width: 0.5 }, rectRadius: 0.06 })
+  s.addShape('rect', { x, y: y + 0.08, w: 0.06, h: h - 0.16, fill: { color: accent } })
+  s.addText(title, { x: x + 0.26, y: y + 0.14, w: w - 0.46, h: 0.32, fontSize: 12.5, bold: true, color: INK, fontFace: FONT_TITLE, valign: 'top' })
+  const bodyY = y + 0.52, bodyH = h - 0.66
+  if (Array.isArray(body)) {
+    s.addText(
+      body.map((t, i, a) => ({ text: t + (i < a.length - 1 ? '\n' : ''), options: { bullet: { characterCode: '2022', indent: 12 }, color: INK } })),
+      { x: x + 0.26, y: bodyY, w: w - 0.5, h: bodyH, fontSize: 9.5, fontFace: FONT_BODY, valign: 'top', lineSpacingMultiple: 1.12, paraSpaceAfter: 3 },
+    )
+  } else {
+    s.addText(body, { x: x + 0.26, y: bodyY, w: w - 0.5, h: bodyH, fontSize: 9.5, color: MUTED, fontFace: FONT_BODY, valign: 'top', lineSpacingMultiple: 1.16 })
+  }
+}
+
+/* faixa de alerta — corresponde a .alerta.{azul|amarelo|verde} do HTML:
+   régua de acento, tile colorido com glifo, título + corpo. */
+function revAlert(
+  s: pptxgen.Slide, x: number, y: number, w: number, h: number,
+  accent: string, tileBg: string, title: string, body: string,
+) {
+  s.addShape('roundRect', { x, y, w, h, fill: { color: SURFACE }, line: { color: LINE, width: 0.5 }, rectRadius: 0.06 })
+  s.addShape('rect', { x, y: y + 0.08, w: 0.06, h: h - 0.16, fill: { color: accent } })
+  const tile = 0.42
+  s.addShape('roundRect', { x: x + 0.24, y: y + 0.2, w: tile, h: tile, fill: { color: tileBg }, rectRadius: 0.09 })
+  s.addText('i', { x: x + 0.24, y: y + 0.18, w: tile, h: tile, fontSize: 17, bold: true, italic: true, color: accent, fontFace: FONT_TITLE, align: 'center', valign: 'middle' })
+  const tx = x + 0.24 + tile + 0.22, tw = x + w - tx - 0.24
+  s.addText(title, { x: tx, y: y + 0.16, w: tw, h: 0.3, fontSize: 12, bold: true, color: INK, fontFace: FONT_TITLE })
+  s.addText(body, { x: tx, y: y + 0.48, w: tw, h: h - 0.6, fontSize: 9.5, color: MUTED, fontFace: FONT_BODY, valign: 'top', lineSpacingMultiple: 1.2 })
+}
+
+/* etapa numerada — corresponde ao revStep() do HTML (fluxos assistenciais). */
+function revStep(
+  s: pptxgen.Slide, x: number, y: number, w: number, h: number,
+  num: number, color: string, title: string, desc: string,
+) {
+  s.addShape('roundRect', { x, y, w, h, fill: { color: SURFACE }, line: { color: LINE, width: 0.5 }, rectRadius: 0.08 })
+  s.addShape('rect', { x, y, w, h: 0.06, fill: { color } })
+  const bd = 0.42
+  s.addShape('ellipse', { x: x + 0.2, y: y + 0.2, w: bd, h: bd, fill: { color } })
+  s.addText(String(num), { x: x + 0.2, y: y + 0.19, w: bd, h: bd, fontSize: 15, bold: true, color: SURFACE, fontFace: FONT_TITLE, align: 'center', valign: 'middle' })
+  s.addText(title, { x: x + 0.2, y: y + 0.7, w: w - 0.4, h: 0.34, fontSize: 10.5, bold: true, color: INK, fontFace: FONT_TITLE, valign: 'top' })
+  s.addText(desc, { x: x + 0.2, y: y + 1.04, w: w - 0.4, h: h - 1.14, fontSize: 8.3, color: MUTED, fontFace: FONT_BODY, valign: 'top', lineSpacingMultiple: 1.08 })
+}
+
+/* barras horizontais — corresponde a revBarsH/revBarsV do HTML (macrorregiões, causas). */
+function revBarsH(
+  s: pptxgen.Slide, x: number, y: number, w: number, title: string,
+  items: { label: string; valor: number; valStr?: string; color: string }[],
+  rowH = 0.42,
+) {
+  s.addText(title, { x, y, w, h: 0.26, fontSize: 11, bold: true, color: INK, fontFace: FONT_BODY })
+  const labelW = 3.4, valW = 1.5
+  const trackX = x + labelW + 0.15
+  const trackMaxW = w - labelW - valW - 0.3
+  const vmax = Math.max(...items.map(i => i.valor), 1)
+  let by = y + 0.42
+  items.forEach(it => {
+    s.addText(it.label, { x, y: by, w: labelW, h: rowH - 0.06, fontSize: 9.5, color: MUTED, fontFace: FONT_BODY, valign: 'middle', align: 'right' })
+    s.addShape('roundRect', { x: trackX, y: by + 0.09, w: trackMaxW, h: 0.18, fill: { color: 'ECE8DF' }, rectRadius: 0.09 })
+    const bw = Math.max((it.valor / vmax) * trackMaxW, 0.12)
+    s.addShape('roundRect', { x: trackX, y: by + 0.09, w: bw, h: 0.18, fill: { color: it.color }, rectRadius: 0.09 })
+    s.addText(it.valStr ?? String(it.valor), { x: trackX + trackMaxW + 0.12, y: by, w: valW, h: rowH - 0.06, fontSize: 10, bold: true, color: INK, fontFace: FONT_TITLE, valign: 'middle' })
+    by += rowH
+  })
+  return by
+}
+
+const REV_BRAND = 'Pacto pelas Crianças'
+
+/* ── SLIDE 1 · CAPA ────────────────────────────────────────────────────────
+   Dossiê técnico-editorial. Composição editorial assimétrica: bloco
+   tipográfico à esquerda + medalhão do Pacto à direita como contrapeso.
+   Assinatura: anéis concêntricos de "pulso/alerta" irradiando atrás do
+   medalhão (radar/batimento — específico do tema "Alerta"). Faixa discreta
+   com os três números-manchete (81,9 · 12 · +33,3%) antecipa o conteúdo. */
+const REV_INK   = '0E2447'   /* navy profundo do campo */
+const REV_SLATE = '9FB0C8'   /* ardósia — textos de apoio */
+const REV_GOLD  = 'E9C84A'   /* ouro Pacto */
+const REV_CORAL = 'F16A6A'   /* coral de alerta (usado com parcimônia) */
+function addRevCapa(pres: pptxgen, _mesAno: string, corte: string, _dataGeracao: string) {
+  const s = pres.addSlide()
+  s.background = { color: REV_INK }
+
+  /* campo navy com profundidade — gradient horizontal (esquerda legível → direita mais escura) */
+  addGradientBand(s, 0, 0, PW, PH, [{ pos: 0, color: '17325C' }, { pos: 1, color: REV_INK }], 60)
+  /* atmosfera: brilho teal muito sutil no canto inferior esquerdo */
+  s.addShape('ellipse', { x: -2.2, y: 4.4, w: 6.2, h: 6.2, fill: { color: '1F8A80', transparency: 92 }, line: { type: 'none' } })
+
+  /* ── ASSINATURA · anéis de pulso/alerta atrás do medalhão ── */
+  const cx = 9.95, cy = 3.35
+  ;[[1.34, 70], [1.82, 80], [2.32, 88], [2.86, 93]].forEach(([r, t]) => {
+    s.addShape('ellipse', { x: cx - r, y: cy - r, w: r * 2, h: r * 2, fill: { color: REV_INK, transparency: 100 }, line: { color: REV_GOLD, width: 1, transparency: t } })
+  })
+
+  /* ── topo: logo PPI branca à esquerda + selo textual à direita ── */
+  const logoHor = loadImg(PI_LOGO_HOR_BRANCA)
+  if (logoHor) {
+    const lh = 0.56, lw = lh * (1080 / 312)
+    s.addImage({ data: logoHor, x: MX, y: 0.56, w: lw, h: lh })
+  } else {
+    s.addText(REV_BRAND, { x: MX, y: 0.56, w: 6, h: 0.56, fontSize: 15, bold: true, color: SURFACE, fontFace: FONT_TITLE, valign: 'middle' })
+  }
+  s.addText('PACTO PELAS CRIANÇAS · GOVERNO DO PIAUÍ', { x: PW - MX - 6, y: 0.6, w: 6, h: 0.44, fontSize: 9, bold: true, color: REV_SLATE, fontFace: FONT_BODY, align: 'right', valign: 'middle', charSpacing: 1.2 })
+
+  /* ── eyebrow ── */
+  s.addShape('rect', { x: MX, y: 2.12, w: 0.44, h: 0.03, fill: { color: REV_GOLD } })
+  s.addText('RELATÓRIO TÉCNICO-EDITORIAL · PIAUÍ', { x: MX + 0.6, y: 2.0, w: 6.5, h: 0.26, fontSize: 10.5, bold: true, color: REV_GOLD, fontFace: FONT_BODY, charSpacing: 2.6, valign: 'middle' })
+
+  /* ── pré-título + hero ── */
+  s.addText('Mortalidade materna no Piauí', { x: MX - 0.02, y: 2.4, w: 7.7, h: 0.5, fontSize: 22, color: 'D7E0EC', fontFace: FONT_TITLE, valign: 'middle' })
+  s.addText('Alerta 2026', { x: MX - 0.06, y: 2.9, w: 8, h: 1.2, fontSize: 66, bold: true, color: REV_GOLD, fontFace: FONT_TITLE, charSpacing: -0.5, valign: 'middle' })
+  /* régua coral curta sob o hero (sinal de alerta, sem exagero) */
+  s.addShape('rect', { x: MX, y: 4.2, w: 1.45, h: 0.06, fill: { color: REV_CORAL } })
+
+  /* ── lead ── */
+  s.addText('Síntese do alerta epidemiológico — tendência, territórios, causas e resposta assistencial imediata da rede.',
+    { x: MX, y: 4.42, w: 6.95, h: 0.62, fontSize: 12.5, italic: true, color: REV_SLATE, fontFace: FONT_BODY, lineSpacingMultiple: 1.34, valign: 'top' })
+
+  /* ── cover tease · três números-manchete (antecipa o conteúdo) ── */
+  const barY = 5.5, barW = 7.15, barH = 1.02
+  s.addShape('roundRect', { x: MX, y: barY, w: barW, h: barH, fill: { color: SURFACE, transparency: 93 }, line: { color: SURFACE, width: 0.5, transparency: 84 }, rectRadius: 0.09 })
+  const stats: { v: string; l: string; c: string }[] = [
+    { v: '81,9', l: 'razão de mort. materna 2026*', c: REV_GOLD },
+    { v: '12', l: 'óbitos maternos*', c: SURFACE },
+    { v: '+33,3%', l: 'variação vs. 2025', c: REV_CORAL },
+  ]
+  const itemW = barW / 3
+  stats.forEach((st, i) => {
+    const ix = MX + i * itemW
+    s.addText(st.v, { x: ix + 0.26, y: barY + 0.14, w: itemW - 0.3, h: 0.46, fontSize: 25, bold: true, color: st.c, fontFace: FONT_TITLE, valign: 'middle' })
+    s.addText(st.l, { x: ix + 0.28, y: barY + 0.62, w: itemW - 0.36, h: 0.32, fontSize: 8.3, color: REV_SLATE, fontFace: FONT_BODY, valign: 'top' })
+    if (i < 2) s.addShape('line', { x: ix + itemW, y: barY + 0.2, w: 0, h: barH - 0.4, line: { color: SURFACE, width: 0.5, transparency: 80 } })
+  })
+
+  /* ── medalhão branco com a logo colorida do Pacto (contrapeso à direita) ── */
+  const med = 2.5, medX = cx - med / 2, medY = cy - med / 2
+  s.addShape('ellipse', { x: medX - 0.06, y: medY - 0.06, w: med + 0.12, h: med + 0.12, fill: { color: REV_GOLD, transparency: 70 }, line: { type: 'none' } })
+  s.addShape('ellipse', { x: medX, y: medY, w: med, h: med, fill: { color: SURFACE }, line: { type: 'none' } })
+  const logo = loadImg('logo-pacto-colorida.png')
+  if (logo) {
+    const lg = med * 0.84
+    s.addImage({ data: logo, x: medX + (med - lg) / 2, y: medY + (med - lg) / 2, w: lg, h: lg })
+  }
+
+  /* ── rodapé: fio de marca 6-cores + wordmark + corte ── */
+  addStrip6(s, PH - 0.08, 0.08)
+  s.addText('Piauí Primeira Infância · Pacto pelas Crianças', { x: MX, y: 6.74, w: 7.5, h: 0.3, fontSize: 11, bold: true, color: 'B3BECC', fontFace: FONT_TITLE, valign: 'middle' })
+  s.addText(`Dados parciais até ${corte}`, { x: PW - MX - 4.5, y: 6.76, w: 4.5, h: 0.3, fontSize: 10, color: REV_SLATE, fontFace: FONT_BODY, align: 'right', valign: 'middle' })
+}
+
+/* helper de chrome comum às páginas internas da revista */
+function revPage(pres: pptxgen, mesAno: string, num: string, accent: string, kicker: string, title: string, sub: string): pptxgen.Slide {
+  const s = pres.addSlide()
+  s.background = { color: PAPER }
+  addTopbar(s, 'Piauí', mesAno, REV_BRAND)
+  addBrandStrip(s)
+  addSec(s, num, accent, kicker, title, sub)
+  return s
+}
+
+function addRevFoot(s: pptxgen.Slide, corte: string) {
+  s.addText(`Mortalidade materna no Piauí · dados parciais até ${corte}`, { x: MX, y: 6.86, w: 8, h: 0.2, fontSize: 8, italic: true, color: MUTED, fontFace: FONT_BODY })
+  addFooter(s, 'Piauí Primeira Infância')
+}
+
+/* ── SLIDE 2 · SÍNTESE ─────────────────────────────────────────────────── */
+function addRevSintese(pres: pptxgen, mesAno: string, corte: string) {
+  const s = revPage(pres, mesAno, '1', REV.gold, 'Síntese', 'Sumário executivo do alerta epidemiológico',
+    'A razão de mortalidade materna parcial de 2026 apresenta elevação e requer resposta assistencial imediata.')
+
+  const cw = 2.75, cgap = 0.32
+  const tx = (PW - (cw * 4 + cgap * 3)) / 2
+  const cy = 1.5
+  addDestaque(s, tx, cy, cw, 'Razão de mort. materna 2026*', '81,9', 'óbitos por 100 mil NV', REV.pink)
+  addDestaque(s, tx + (cw + cgap), cy, cw, 'Óbitos 2026*', '12', `até ${corte}`, REV.orange)
+  addDestaque(s, tx + (cw + cgap) * 2, cy, cw, 'Nascidos vivos*', '14.651', 'SINASC parcial', REV.teal)
+  addDestaque(s, tx + (cw + cgap) * 3, cy, cw, 'Variação', '+33,3%', 'Razão de 61,4 para 81,9', REV.purple)
+
+  const gap = 0.4, cardW = (CW - gap) / 2, cardY = 3.05, cardH = 2.35
+  revCard(s, MX, cardY, cardW, cardH, REV.pink, 'Leitura para decisão', [
+    'Reduzir vazios assistenciais nos hospitais regionais.',
+    'Garantir resposta de especialista em tempo oportuno.',
+    'Padronizar protocolos para causas evitáveis.',
+    'Monitorar semanalmente óbitos e near miss.',
+  ])
+  revCard(s, MX + cardW + gap, cardY, cardW, cardH, REV.teal, 'Resposta integrada',
+    'A resposta assistencial combina vigilância, estratificação de risco, atenção básica, teleobstetrícia de urgência, Piauí Saúde Digital para alto risco e acompanhamento puerperal. O dado de 2026 não deve esperar o fechamento anual: mesmo parcial, já ultrapassa 2025.')
+
+  revAlert(s, MX, 5.65, CW, 1.02, REV.gold, YELLOW_BG, 'Mensagem central',
+    'Transformar dados preocupantes em cuidado real: identificar risco, agir antes do agravamento, reduzir atrasos de decisão e aproximar especialistas das equipes regionais.')
+  addRevFoot(s, corte)
+}
+
+/* ── SLIDE 3 · TENDÊNCIA ───────────────────────────────────────────────── */
+function addRevTendencia(pres: pptxgen, mesAno: string, corte: string) {
+  const s = revPage(pres, mesAno, '2', REV.teal, 'Tendência', 'Evolução da razão de mortalidade materna (2022–2026)',
+    'Após redução em 2025, a razão parcial de 2026 retorna a patamar elevado.')
+
+  const trend = [
+    { ano: 2022, taxa: 87.5 }, { ano: 2023, taxa: 54.6 }, { ano: 2024, taxa: 88.6 },
+    { ano: 2025, taxa: 61.4 }, { ano: 2026, taxa: 81.9 },
+  ]
+  s.addText('A razão de mortalidade materna expressa óbitos maternos por 100 mil nascidos vivos. A referência global recomendada é inferior a 70/100 mil NV.',
+    { x: MX, y: 1.42, w: CW, h: 0.3, fontSize: 9.5, italic: true, color: MUTED, fontFace: FONT_BODY })
+  addMultiLineChartCard(s, MX, 1.85, CW, 2.9, 'Razão de mortalidade materna parcial por ano',
+    trend.map(t => String(t.ano)),
+    [{ name: 'Razão', color: REV.teal, values: trend.map(t => t.taxa) }], dec)
+
+  const gap = 0.36, cardW = (CW - gap * 2) / 3, cardY = 4.95, cardH = 1.7
+  revCard(s, MX, cardY, cardW, cardH, REV.teal, 'Sinal precoce', 'O ano ainda é parcial, mas o indicador já ultrapassa o valor de 2025.')
+  revCard(s, MX + cardW + gap, cardY, cardW, cardH, REV.pink, 'Magnitude', `12 óbitos maternos registrados até ${corte}.`)
+  revCard(s, MX + (cardW + gap) * 2, cardY, cardW, cardH, REV.orange, 'Resposta', 'A prioridade é encurtar o tempo entre risco, decisão e tratamento.')
+  addRevFoot(s, corte)
+}
+
+/* ── SLIDE 4 · TERRITÓRIOS ─────────────────────────────────────────────── */
+function addRevTerritorios(pres: pptxgen, mesAno: string, corte: string) {
+  const s = revPage(pres, mesAno, '3', REV.orange, 'Territórios', 'Distribuição regional da razão parcial',
+    'Em 2026, Litoral e Cerrados apresentam as maiores razões parciais de mortalidade materna.')
+
+  const macro = [
+    { label: 'Litoral', valor: 139.1, obitos: 4, color: REV.pink },
+    { label: 'Cerrados', valor: 98.9, obitos: 3, color: REV.orange },
+    { label: 'Meio Norte', valor: 60.4, obitos: 4, color: REV.teal },
+    { label: 'Semiárido', valor: 47.1, obitos: 1, color: REV.purple },
+  ]
+  revBarsH(s, MX, 1.5, CW, 'Razão de mortalidade materna parcial em 2026 por macrorregião',
+    macro.map(m => ({ label: m.label, valor: m.valor, valStr: m.valor.toFixed(1).replace('.', ','), color: m.color })))
+
+  const cw = 2.75, cgap = 0.32
+  const tx = (PW - (cw * 4 + cgap * 3)) / 2
+  macro.forEach((m, i) => addDestaque(s, tx + i * (cw + cgap), 3.95, cw, m.label, m.valor.toFixed(1).replace('.', ','), `${m.obitos} óbito${m.obitos === 1 ? '' : 's'}`, m.color))
+
+  revAlert(s, MX, 5.55, CW, 1.12, REV.navy, BLUE_BG, 'Nota de interpretação',
+    'Macrorregiões com menor quantidade de nascidos vivos podem apresentar razão elevada com poucos óbitos. A gestão deve combinar três leituras: a razão de mortalidade materna, o número absoluto de óbitos e a capacidade local de resposta assistencial.')
+  addRevFoot(s, corte)
+}
+
+/* ── SLIDE 5 · CAUSAS ──────────────────────────────────────────────────── */
+function addRevCausas(pres: pptxgen, mesAno: string, corte: string) {
+  const s = revPage(pres, mesAno, '4', REV.pink, 'Causas', 'Distribuição das causas dos óbitos maternos',
+    'Agrupamento preliminar das causas em 2026, antes da conclusão das investigações.')
+
+  const causas = [
+    { label: 'Doenças clínicas maternas', valor: 3, color: REV.navy },
+    { label: 'Infecção / sepse / ITU', valor: 2, color: REV.pink },
+    { label: 'Hipertensão / eclâmpsia', valor: 2, color: REV.orange },
+    { label: 'Causa obstétrica não especificada', valor: 2, color: REV.purple },
+    { label: 'Hemorragia pós-parto', valor: 1, color: REV.teal },
+    { label: 'Gravidez ectópica / aborto', valor: 1, color: REV.green },
+    { label: 'Complicação do parto', valor: 1, color: REV.salmon },
+  ]
+  revBarsH(s, MX, 1.45, CW, 'Óbitos maternos 2026: agrupamento provável das causas',
+    causas.map(c => ({ label: c.label, valor: c.valor, color: c.color })), 0.34)
+
+  const gap = 0.4, cardW = (CW - gap) / 2, cardH = 1.0
+  const rows: [string, string, string][] = [
+    [REV.navy, 'Doenças clínicas maternas', 'Integração com cardiologia, endocrinologia, neurologia e pneumologia para gestantes clínicas complexas.'],
+    [REV.teal, 'Infecção / sepse / ITU', 'Bundle de sepse materna, antibiótico precoce, rastreio de ITU e protocolo de pielonefrite.'],
+    [REV.pink, 'Hipertensão / eclâmpsia', 'Kit eclâmpsia, sulfato de magnésio, anti-hipertensivos e teleobstetrícia para PA grave.'],
+    [REV.orange, 'Hemorragia / parto', 'Estratificação de risco hemorrágico, uterotônicos, ácido tranexâmico e rota de sangue.'],
+  ]
+  rows.forEach(([c, t, b], i) => {
+    const cx = MX + (i % 2) * (cardW + gap)
+    const cy = 4.45 + Math.floor(i / 2) * (cardH + 0.14)
+    revCard(s, cx, cy, cardW, cardH, c, t, b)
+  })
+  addRevFoot(s, corte)
+}
+
+/* ── SLIDE 6 · FLUXO (teleobstetrícia de urgência) ─────────────────────── */
+function addRevFluxo(pres: pptxgen, mesAno: string, corte: string) {
+  const s = revPage(pres, mesAno, '5', REV.teal, 'Fluxo', 'Fluxo assistencial: teleobstetrícia de urgência',
+    'Para gestante ou puérpera em hospital regional com sinais de gravidade ou gatilho clínico.')
+
+  revAlert(s, MX, 1.45, CW, 0.98, REV.teal, 'E3F4F7', 'Rede de urgência obstétrica',
+    'Em urgência/emergência, a gestante procura os hospitais regionais de referência. A equipe clínica aciona a plataforma Piauí Primeira Infância e realiza teleatendimento com obstetra de plantão 24 horas para manejo, estabilização e transferência.')
+
+  const sgap = 0.24, sw = (CW - sgap * 3) / 4, sy = 2.6, sh = 1.55
+  const steps: [number, string, string, string][] = [
+    [1, REV.teal, 'Entrada e triagem', 'Sinais vitais, idade gestacional, comorbidades, queixa e sinais de risco.'],
+    [2, REV.orange, 'Gatilho clínico', 'PA grave, sangramento, sepse, dispneia, dor torácica, choque ou alteração neurológica.'],
+    [3, REV.teal, 'Aciona obstetra', 'Teleobstetrícia 24h com equipe local, regulação e registro padronizado.'],
+    [4, REV.orange, 'Estabiliza e decide', 'Medicação, exames, sangue, antibiótico e transferência segura.'],
+  ]
+  steps.forEach(([n, c, t, d], i) => revStep(s, MX + i * (sw + sgap), sy, sw, sh, n, c, t, d))
+
+  /* box navy — gatilhos obrigatórios */
+  const boxY = 4.4, boxH = 2.25
+  s.addShape('roundRect', { x: MX, y: boxY, w: CW, h: boxH, fill: { color: NAVY_DEEP }, rectRadius: 0.1 })
+  s.addText('Gatilhos obrigatórios de teleobstetrícia', { x: MX + 0.3, y: boxY + 0.16, w: CW - 0.6, h: 0.32, fontSize: 13, bold: true, color: SURFACE, fontFace: FONT_TITLE })
+  const gats = ['Hipertensão grave', 'Pré-eclâmpsia/eclâmpsia', 'Cefaleia/alteração neurológica', 'Dor torácica/dispneia', 'Sangramento', 'Choque', 'Parto iminente de alto risco', 'Suspeita de gravidez ectópica', 'Sepse/infecção grave', 'Diabetes descompensado', 'Dor abdominal grave', 'Necessidade de transferência']
+  const cols = 3, colW = (CW - 0.6) / cols, gy0 = boxY + 0.58, gRowH = 0.4
+  gats.forEach((g, i) => {
+    const col = i % cols, row = Math.floor(i / cols)
+    const gx = MX + 0.3 + col * colW, gy = gy0 + row * gRowH
+    s.addShape('ellipse', { x: gx, y: gy + 0.07, w: 0.1, h: 0.1, fill: { color: YELLOW } })
+    s.addText(g, { x: gx + 0.2, y: gy, w: colW - 0.28, h: 0.34, fontSize: 9.5, color: WHITE_90, fontFace: FONT_BODY, valign: 'middle' })
+  })
+  addRevFoot(s, corte)
+}
+
+/* ── SLIDE 7 · ALTO RISCO (ambulatório digital) ────────────────────────── */
+function addRevAltoRisco(pres: pptxgen, mesAno: string, corte: string) {
+  const s = revPage(pres, mesAno, '6', REV.purple, 'Alto risco', 'Ambulatório digital de alto risco',
+    'A gestante de alto risco não deve permanecer sem avaliação especializada enquanto aguarda a referência.')
+
+  revCard(s, MX, 1.4, CW, 1.28, REV.purple, 'Critério assistencial para gestantes de alto risco', [
+    'Toda gestante de alto risco gestacional deve ter teleconsulta pelo Piauí Saúde Digital em até 7 dias.',
+    'Nos casos de maior gravidade clínica ou obstétrica, a avaliação deve ocorrer em até 72 horas.',
+    'A conduta deve orientar seguimento, exames pendentes, sinais de alarme e destino assistencial.',
+  ])
+
+  const sgap = 0.24, sw = (CW - sgap * 3) / 4, sy = 2.82, sh = 1.42
+  const steps: [number, string, string, string][] = [
+    [1, REV.orange, 'Estratifica', 'APS/hospital registra risco na caderneta ou prontuário.'],
+    [2, REV.purple, 'Fila única', 'Gestantes de alto risco entram em fila regulada e transparente.'],
+    [3, REV.orange, 'Teleconsulta', 'Obstetra orienta plano de cuidado enquanto aguarda referência.'],
+    [4, REV.purple, 'Busca ativa', 'Faltosas e puérperas de risco com alertas D1, D3, D7 e D42.'],
+  ]
+  steps.forEach(([n, c, t, d], i) => revStep(s, MX + i * (sw + sgap), sy, sw, sh, n, c, t, d))
+
+  const gap = 0.4, cardW = (CW - gap) / 2, cardY = 4.42, cardH = 2.24
+  revCard(s, MX, cardY, cardW, cardH, REV.orange, 'Quem priorizar', [
+    'Hipertensão, pré-eclâmpsia precoce ou HELLP',
+    'Diabetes prévio ou insulinodependente',
+    'Cardiopatia, doença respiratória ou renal',
+    'Pielonefrite, infecção grave ou sepse prévia',
+    'Placenta prévia/acretismo, anemia grave',
+    'História de óbito fetal ou puérpera de risco',
+  ])
+  revCard(s, MX + cardW + gap, cardY, cardW, cardH, REV.teal, 'Produto esperado da teleconsulta',
+    'Plano individual de cuidado: exames pendentes, medicações, sinais de alarme, maternidade de referência, rota de transporte, data da próxima avaliação e responsabilidade da APS. Indicador de processo: proporção de gestantes de alto risco com teleconsulta no prazo definido.')
+  addRevFoot(s, corte)
+}
+
+/* ── SLIDE 8 · ATENÇÃO BÁSICA ──────────────────────────────────────────── */
+function addRevAtencaoBasica(pres: pptxgen, mesAno: string, corte: string) {
+  const s = revPage(pres, mesAno, '7', REV.green, 'Atenção básica', 'Pré-natal oportuno e APS preparada',
+    'Reduzir a mortalidade materna requer risco identificado, acompanhamento longitudinal e equipes capacitadas.')
+
+  const gap = 0.4, cardW = (CW - gap) / 2, cardH = 1.28
+  const cards: [string, string, string][] = [
+    [REV.teal, 'Mínimo de 7 consultas pré-natais', 'Acompanhamento mais próximo, com registro do risco, sinais de alarme, exames e plano de parto/referência.'],
+    [REV.pink, 'Educação continuada das equipes', 'Capacitação permanente das equipes de atenção básica para manejo inicial, sinais de gravidade, protocolos e fluxos digitais.'],
+    [REV.orange, 'Busca ativa de faltosas', 'Alertas para ausência em consulta, exames pendentes, puerpério de risco e gestantes sem consulta em tempo adequado.'],
+    [REV.purple, 'Integração APS · regional · referência', 'Linha de cuidado com responsabilidades claras, contrarreferência após alta e seguimento puerperal em D7 e D42.'],
+  ]
+  cards.forEach(([c, t, b], i) => {
+    const cx = MX + (i % 2) * (cardW + gap)
+    const cy = 1.5 + Math.floor(i / 2) * (cardH + 0.18)
+    revCard(s, cx, cy, cardW, cardH, c, t, b)
+  })
+
+  revAlert(s, MX, 4.5, CW, 2.15, REV.green, GREEN_BG, 'Aplicação prática na rede',
+    'Toda gestante com risco identificado recebe plano de cuidado e data da próxima avaliação. A UBS acompanha faltas, exames pendentes, pressão arterial, sinais de alarme e puerpério. As equipes regionais utilizam protocolos padronizados para hipertensão, hemorragia, sepse e causas clínicas. A gestante de alto risco é inserida em teleconsulta enquanto aguarda o serviço de referência.')
+  addRevFoot(s, corte)
+}
+
+/* ── SLIDE 9 · PROTOCOLOS POR CAUSA ────────────────────────────────────── */
+function addRevProtocolos(pres: pptxgen, mesAno: string, corte: string) {
+  const s = revPage(pres, mesAno, '8', REV.pink, 'Protocolos', 'Protocolos por causa de óbito',
+    'A resposta precisa ser clínica, operacional e mensurável.')
+
+  const grupos: { c: string; t: string; a: string[]; ind: string[] }[] = [
+    { c: REV.pink, t: 'Hipertensão / eclâmpsia', a: ['Kit eclâmpsia em todos os regionais', 'Sulfato de magnésio e anti-hipertensivos', 'Teleobstetrícia obrigatória para PA grave', 'Consulta puerperal precoce para hipertensas'], ind: ['% unidades com MgSO4', 'Tempo PA grave → tratamento', '% gatilhos com teleobstetrícia'] },
+    { c: REV.orange, t: 'Hemorragia / parto', a: ['Estratificação de risco hemorrágico', 'Kit hemorragia e uterotônicos', 'Ácido tranexâmico quando indicado', 'Rota de sangue e transferência segura'], ind: ['Tempo diagnóstico → uterotônico/TXA', 'Disponibilidade de sangue', 'Adesão ao checklist'] },
+    { c: REV.teal, t: 'Infecção / sepse / ITU', a: ['Bundle sepse materna', 'Antibiótico em até 1 hora na suspeita', 'Rastreio e reavaliação de ITU', 'Protocolo de pielonefrite e infecção puerperal'], ind: ['Tempo suspeita → antibiótico', '% bundle completo', '% ITU reavaliada'] },
+  ]
+  const cardH = 1.5, cardGap = 0.1
+  let y = 1.34
+  grupos.forEach(g => {
+    s.addShape('roundRect', { x: MX, y, w: CW, h: cardH, fill: { color: SURFACE }, line: { color: LINE, width: 0.5 }, rectRadius: 0.07 })
+    s.addShape('rect', { x: MX, y: y + 0.08, w: 0.06, h: cardH - 0.16, fill: { color: g.c } })
+    s.addText(g.t, { x: MX + 0.26, y: y + 0.1, w: CW * 0.6, h: 0.28, fontSize: 12, bold: true, color: INK, fontFace: FONT_TITLE })
+    const colX = MX + 0.26, colW = CW * 0.58
+    s.addText('AÇÕES ASSISTENCIAIS', { x: colX, y: y + 0.42, w: colW, h: 0.18, fontSize: 7.5, bold: true, color: MUTED, fontFace: FONT_BODY, charSpacing: 0.6 })
+    s.addText(g.a.map((t, i, a) => ({ text: t + (i < a.length - 1 ? '\n' : ''), options: { bullet: { characterCode: '2022', indent: 9 }, color: INK } })),
+      { x: colX, y: y + 0.6, w: colW, h: cardH - 0.68, fontSize: 7.8, fontFace: FONT_BODY, valign: 'top', lineSpacingMultiple: 0.96 })
+    /* coluna direita — indicadores em bloco cinza */
+    const rx = MX + CW * 0.62, rw = CW * 0.36
+    s.addShape('roundRect', { x: rx, y: y + 0.1, w: rw, h: cardH - 0.2, fill: { color: 'F7F8FB' }, rectRadius: 0.06 })
+    s.addText('INDICADORES', { x: rx + 0.16, y: y + 0.2, w: rw - 0.3, h: 0.18, fontSize: 7.5, bold: true, color: NAVY, fontFace: FONT_BODY, charSpacing: 0.6 })
+    s.addText(g.ind.map((t, i, a) => ({ text: t + (i < a.length - 1 ? '\n' : ''), options: { bullet: { characterCode: '2022', indent: 9 }, color: INK } })),
+      { x: rx + 0.16, y: y + 0.4, w: rw - 0.3, h: cardH - 0.5, fontSize: 7.8, fontFace: FONT_BODY, valign: 'top', lineSpacingMultiple: 0.96 })
+    y += cardH + cardGap
+  })
+
+  revAlert(s, MX, y + 0.02, CW, 0.72, REV.navy, BLUE_BG, 'Causas clínicas e não especificadas',
+    'Cardiopatias, diabetes, causas O95/não especificadas e eventos sentinela exigem investigação estruturada, revisão do percurso assistencial e classificação de evitabilidade e dos três atrasos.')
+  addRevFoot(s, corte)
+}
+
+/* ── SLIDE 10 · LINHA DE CUIDADO ───────────────────────────────────────── */
+function addRevLinhaCuidado(pres: pptxgen, mesAno: string, corte: string) {
+  const s = revPage(pres, mesAno, '9', REV.teal, 'Linha de cuidado', 'Linha de cuidado materno-infantil',
+    'Da identificação precoce ao cuidado especializado: um fluxo único, regionalizado e monitorado.')
+
+  const etapas: [string, string, string][] = [
+    [REV.teal, 'Identificação na APS', 'Cadastro, pré-natal, estratificação de risco, exames e sinais de alarme.'],
+    [REV.pink, 'Acompanhamento próximo', 'Mínimo de 7 consultas pré-natais, busca ativa de faltosas e plano de cuidado.'],
+    [REV.orange, 'Alto risco no Piauí Saúde Digital', 'Teleconsulta em até 7 dias; casos graves em até 72 horas.'],
+    [REV.purple, 'Urgência no hospital regional', 'Gatilho clínico, estabilização e teleobstetrícia 24h com obstetra de plantão.'],
+    [REV.green, 'Referência e contrarreferência', 'Transferência segura quando indicada, alta com plano e retorno à APS/puerpério.'],
+  ]
+  const cardH = 0.7, cardGap = 0.14
+  let y = 1.5
+  etapas.forEach(([c, t, d], i) => {
+    s.addShape('roundRect', { x: MX, y, w: CW, h: cardH, fill: { color: SURFACE }, line: { color: LINE, width: 0.5 }, rectRadius: 0.08 })
+    s.addShape('rect', { x: MX, y, w: 0.07, h: cardH, fill: { color: c } })
+    const bd = 0.46
+    s.addShape('ellipse', { x: MX + 0.24, y: y + (cardH - bd) / 2, w: bd, h: bd, fill: { color: c } })
+    s.addText(String(i + 1), { x: MX + 0.24, y: y + (cardH - bd) / 2, w: bd, h: bd, fontSize: 18, bold: true, color: SURFACE, fontFace: FONT_TITLE, align: 'center', valign: 'middle' })
+    s.addText(t, { x: MX + 0.92, y: y + 0.1, w: CW - 1.2, h: 0.26, fontSize: 12, bold: true, color: INK, fontFace: FONT_TITLE, valign: 'middle' })
+    s.addText(d, { x: MX + 0.92, y: y + 0.38, w: CW - 1.2, h: 0.28, fontSize: 8.8, color: MUTED, fontFace: FONT_BODY, valign: 'top' })
+    y += cardH + cardGap
+  })
+
+  revAlert(s, MX, y, CW, 6.68 - y, REV.navy, BLUE_BG, 'Princípio operacional',
+    'Cada etapa deve gerar registro, indicador e responsabilidade definida. O cuidado não termina na transferência: retorna à APS com plano de acompanhamento e vigilância puerperal.')
+  addRevFoot(s, corte)
+}
+
+/* ── SLIDE 11 · CARTA DE RECOMENDAÇÃO ──────────────────────────────────── */
+function addRevCarta(pres: pptxgen, mesAno: string, corte: string) {
+  const s = revPage(pres, mesAno, '10', REV.gold, 'Síntese', 'Síntese das medidas assistenciais',
+    'Conjunto de ações apresentadas à Secretaria de Saúde para resposta imediata à mortalidade materna em 2026.')
+
+  /* carta navy — mesma linguagem do addCarta, com bullets da carta editorial */
+  const cx = MX, cy = 1.45, cw = CW, ch = 4.2
+  s.addShape('roundRect', { x: cx, y: cy, w: cw, h: ch, fill: { color: NAVY_DEEP }, rectRadius: 0.1 })
+  const segH = ch / 3
+  ;[REV.green, YELLOW, REV.orange].forEach((c, i) => s.addShape('rect', { x: cx, y: cy + i * segH, w: 0.08, h: segH + 0.02, fill: { color: c } }))
+  s.addText('Carta de recomendação — Pacto pelas Crianças do Piauí', { x: cx + 0.34, y: cy + 0.22, w: cw - 0.68, h: 0.34, fontSize: 15, bold: true, color: SURFACE, fontFace: FONT_TITLE })
+  s.addText('Ações apresentadas à Secretaria de Saúde para resposta imediata à mortalidade materna em 2026 · Coordenação: Isabel Fonteles', { x: cx + 0.34, y: cy + 0.58, w: cw - 0.68, h: 0.26, fontSize: 9.5, color: WHITE_55, fontFace: FONT_BODY })
+
+  const bullets = [
+    'Garantir teleconsulta pelo Piauí Saúde Digital para toda gestante de alto risco em até 7 dias; casos graves em até 72 horas.',
+    'Organizar a rede de urgência: gestantes em urgência/emergência procuram hospitais regionais de referência.',
+    'Permitir que o clínico acione, pela plataforma, obstetra de plantão 24h para orientar tratamento, estabilização e transferência.',
+    'Reforçar educação continuada para equipes da atenção básica e hospitais regionais.',
+    'Assegurar mínimo de 7 consultas pré-natais e busca ativa de faltosas, puérperas e gestantes de risco.',
+    'Estabelecer e monitorar protocolos para hipertensão/eclâmpsia, hemorragia, sepse/infecção, causas clínicas e puerpério.',
+  ]
+  s.addText(
+    bullets.map((b, i, a) => ({ text: b + (i < a.length - 1 ? '\n' : ''), options: { bullet: { characterCode: '2192', indent: 16 }, color: WHITE_90 } })),
+    { x: cx + 0.34, y: cy + 0.98, w: cw - 0.68, h: ch - 1.14, fontSize: 10, fontFace: FONT_BODY, valign: 'top', lineSpacingMultiple: 1.12, paraSpaceAfter: 3 },
+  )
+
+  /* assinatura */
+  const sigY = 5.9
+  s.addShape('ellipse', { x: MX, y: sigY, w: 0.6, h: 0.6, fill: { color: REV.pink } })
+  s.addText('IF', { x: MX, y: sigY, w: 0.6, h: 0.6, fontSize: 15, bold: true, color: SURFACE, fontFace: FONT_TITLE, align: 'center', valign: 'middle' })
+  s.addText('Isabel Fonteles', { x: MX + 0.78, y: sigY + 0.02, w: 6, h: 0.3, fontSize: 13, bold: true, color: INK, fontFace: FONT_TITLE })
+  s.addText('Coordenadora do Pacto pelas Crianças', { x: MX + 0.78, y: sigY + 0.32, w: 6, h: 0.26, fontSize: 9.5, color: MUTED, fontFace: FONT_BODY })
+  s.addText('Base de apoio: SESAPI/SIM/SINASC · razão de mortalidade materna do Piauí e regiões 2022–2026 · Ministério da Saúde e OMS.',
+    { x: MX + 6.9, y: sigY + 0.04, w: CW - 6.9, h: 0.6, fontSize: 8, italic: true, color: MUTED, fontFace: FONT_BODY, valign: 'top', lineSpacingMultiple: 1.15 })
+  addRevFoot(s, corte)
+}
+
+/* ── MAIN BUILDER · REVISTA ALERTA 2026 ────────────────────────────────── */
+export function buildRevistaMaternaPresentation(opts?: { mesAno?: string; corte?: string; dataGeracao?: string }): pptxgen {
+  const mesAno = opts?.mesAno ?? 'Junho/2026'
+  const corte = opts?.corte ?? '09/06/2026'
+  const dataGeracao = opts?.dataGeracao ?? new Date().toLocaleDateString('pt-BR')
+
+  const pres = new pptxgen()
+  pres.layout = 'LAYOUT_WIDE'
+  pres.author = 'Pacto pelas Crianças · Piauí'
+  pres.title = 'Mortalidade Materna no Piauí — Alerta 2026'
+  pres.subject = 'Relatório técnico-editorial de mortalidade materna'
+  pres.company = 'Governo do Estado do Piauí'
+
+  addRevCapa(pres, mesAno, corte, dataGeracao)
+  addRevSintese(pres, mesAno, corte)
+  addRevTendencia(pres, mesAno, corte)
+  addRevTerritorios(pres, mesAno, corte)
+  addRevCausas(pres, mesAno, corte)
+  addRevFluxo(pres, mesAno, corte)
+  addRevAltoRisco(pres, mesAno, corte)
+  addRevAtencaoBasica(pres, mesAno, corte)
+  addRevProtocolos(pres, mesAno, corte)
+  addRevLinhaCuidado(pres, mesAno, corte)
+  addRevCarta(pres, mesAno, corte)
+
+  return pres
+}
