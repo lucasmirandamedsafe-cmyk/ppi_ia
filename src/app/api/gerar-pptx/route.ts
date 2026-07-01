@@ -1,6 +1,6 @@
 import { NextResponse } from 'next/server'
-import { buildPresentation } from '@/lib/presentationTemplate'
-import { aggregateReport } from '@/lib/reportData'
+import { buildPresentation, type Recomendacoes } from '@/lib/presentationTemplate'
+import { aggregateReport, gerarRecomendacoes } from '@/lib/reportData'
 
 // Agrega ~16 endpoints internos + IA e monta o .pptx — runtime Node e tempo.
 export const runtime = 'nodejs'
@@ -13,7 +13,21 @@ const slug = (s: string) =>
 export async function GET(req: Request) {
   try {
     const { data, narrative, municipio } = await aggregateReport(req)
-    const pres = buildPresentation(data, narrative)
+
+    // topicos=mortalidade-materna,cobertura-vacinal → filtra os slides gerados
+    const { searchParams } = new URL(req.url)
+    const topicos = (searchParams.get('topicos') ?? '')
+      .split(',')
+      .map((t) => t.trim())
+      .filter(Boolean)
+
+    // recomendacoes=true → IA analisa os tópicos selecionados e sugere condutas
+    let recomendacoes: Recomendacoes | undefined
+    if (searchParams.get('recomendacoes') === 'true') {
+      recomendacoes = await gerarRecomendacoes(data, topicos, municipio)
+    }
+
+    const pres = buildPresentation(data, narrative, topicos, recomendacoes)
 
     // pptxgenjs devolve um Buffer Node quando outputType = 'nodebuffer'
     const buf = (await pres.write({ outputType: 'nodebuffer' })) as Buffer

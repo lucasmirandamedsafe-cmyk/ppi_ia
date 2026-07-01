@@ -32,6 +32,7 @@ export interface ReportCarretinha {
 }
 
 export interface ReportMatPorAno { ano: number; taxa: number; obitos: number }
+export interface ReportMatPorCausaPorAno { ano: number; diretas: number; indiretas: number; total: number }
 export interface ReportMatPorCausa {
   total: number
   diretas: number
@@ -71,6 +72,8 @@ export interface ReportData {
   matPorAno: ReportMatPorAno[]
   matAnoRecente: number | null
   matPorCausa: ReportMatPorCausa | null
+  matPorCausaPorAno: ReportMatPorCausaPorAno[]
+  obitosMaternos2026: { ordem: number; idade: string; municipio: string; causa: string; status: string }[]
   infBrasil: number | null
   infPiaui: number | null
   infMun: number | null
@@ -206,6 +209,10 @@ const LUCIDE: Record<string, string> = {
   'trending-up': '<path d="M16 7h6v6"/><path d="m22 7-8.5 8.5-5-5L2 17"/>',
   'trending-down': '<path d="M16 17h6v-6"/><path d="m22 17-8.5-8.5-5 5L2 7"/>',
   'move-right': '<path d="M18 8l4 4-4 4"/><path d="M2 12h20"/>',
+  'heart-pulse': '<path d="M19 14c1.49-1.46 3-3.21 3-5.5A5.5 5.5 0 0 0 16.5 3c-1.76 0-3 .5-4.5 2-1.5-1.5-2.74-2-4.5-2A5.5 5.5 0 0 0 2 8.5c0 2.3 1.5 4.05 3 5.5l7 7Z"/><path d="M3.22 12H9.5l.5-1 2 4.5 2-7 1.5 3.5h5.27"/>',
+  'droplet': '<path d="M12 22a7 7 0 0 0 7-7c0-2-1-3.9-3-5.5s-3.5-4-4-6.5c-.5 2.5-2 4.9-4 6.5C6 11.1 5 13 5 15a7 7 0 0 0 7 7z"/>',
+  'biohazard': '<circle cx="12" cy="11.9" r="2"/><path d="M6.7 3.4c-.9 2.5 0 5.2 2.2 6.7C6.5 9 3.7 9.6 2 11.6"/><path d="m8.9 10.1 1.4.8"/><path d="M17.3 3.4c.9 2.5 0 5.2-2.2 6.7 2.4-1.2 5.2-.6 6.9 1.5"/><path d="m15.1 10.1-1.4.8"/><path d="M16.7 20.8c-2.6-.4-4.6-2.6-4.7-5.3-.2 2.6-2.1 4.8-4.7 5.2"/><path d="M12 13.9v1.6"/><path d="M13.5 5.4c-1-.2-2-.2-3 0"/><path d="M17 16.4c.7-.7 1.2-1.6 1.5-2.5"/><path d="M5.5 13.9c.3.9.8 1.8 1.5 2.5"/>',
+  'activity': '<path d="M22 12h-2.48a2 2 0 0 0-1.93 1.46l-2.35 8.36a.25.25 0 0 1-.48 0L9.24 2.18a.25.25 0 0 0-.48 0l-2.35 8.36A2 2 0 0 1 4.49 12H2"/>',
 }
 /** Ícone em bloco (para chips/tiles). */
 const icon = (name: string, size = 18, sw = 2) =>
@@ -559,6 +566,63 @@ function lineChart(rows: ReportMatPorAno[], color: string, unidade: string): str
   </div>`
 }
 
+/* ── gráfico de linha SVG com 2 séries (causas diretas vs indiretas) ─────── */
+function lineChartCausas(rows: ReportMatPorCausaPorAno[]): string {
+  if (!rows.length) return ''
+  const COR_DIR = '#e8650a', COR_IND = '#10956d'
+  const W = 666, H = 190, PL = 46, PR = 16, PT = 28, PB = 38
+  const iW = W - PL - PR, iH = H - PT - PB
+  const maxVal = Math.max(...rows.flatMap(r => [r.diretas, r.indiretas]), 1)
+  const xOf = (i: number) => PL + (rows.length === 1 ? iW / 2 : i / (rows.length - 1) * iW)
+  const yOf = (v: number) => PT + iH - (v / maxVal) * iH
+
+  const serie = (key: 'diretas' | 'indiretas', color: string, dash: boolean) => {
+    const pts = rows.map((r, i) => `${xOf(i)},${yOf(r[key])}`).join(' ')
+    const nodes = rows.map((r, i) => {
+      const x = xOf(i), y = yOf(r[key]), v = r[key]
+      const isFirst = i === 0, isLast = i === rows.length - 1
+      const anchor = isFirst ? 'start' : isLast ? 'end' : 'middle'
+      const dy = key === 'diretas' ? -9 : 14
+      const valueLabel = v > 0 ? `<text x="${x}" y="${y + dy}" text-anchor="${anchor}" font-size="9.5" font-weight="700" fill="${color}">${fmt(v)}</text>` : ''
+      return `
+        <circle cx="${x}" cy="${y}" r="4" fill="${color}" stroke="#fff" stroke-width="1.5">
+          <title>${r.ano} · ${key === 'diretas' ? 'Diretas' : 'Indiretas'}: ${fmt(v)}</title>
+        </circle>
+        ${valueLabel}`
+    }).join('')
+    return `<polyline points="${pts}" fill="none" stroke="${color}" stroke-width="2.5" stroke-linejoin="round" stroke-linecap="round"${dash ? ' stroke-dasharray="6,4"' : ''}/>${nodes}`
+  }
+
+  const xLabels = rows.map((r, i) => {
+    const x = xOf(i)
+    const isFirst = i === 0, isLast = i === rows.length - 1
+    const anchor = isFirst ? 'start' : isLast ? 'end' : 'middle'
+    return `<text x="${x}" y="${H - 22}" text-anchor="${anchor}" font-size="10" fill="#5d6b7e">${r.ano}</text>`
+  }).join('')
+
+  const yLines = [0, 0.25, 0.5, 0.75, 1].map(f => {
+    const v = maxVal * f, y = yOf(v)
+    return `<line x1="${PL}" x2="${W - PR}" y1="${y}" y2="${y}" stroke="#e8e3d8" stroke-width="1"/>
+      <text x="${PL - 4}" y="${y + 3.5}" text-anchor="end" font-size="9" fill="#8a9ab0">${v.toFixed(0)}</text>`
+  }).join('')
+
+  const legend = `<div style="display:flex;justify-content:center;gap:22px;font-size:10.5px;color:#5d6b7e;margin-top:4px">
+    <span style="display:inline-flex;align-items:center;gap:6px"><svg width="22" height="6" style="overflow:visible"><line x1="0" y1="3" x2="22" y2="3" stroke="${COR_DIR}" stroke-width="2.5"/></svg>Causas diretas</span>
+    <span style="display:inline-flex;align-items:center;gap:6px"><svg width="22" height="6" style="overflow:visible"><line x1="0" y1="3" x2="22" y2="3" stroke="${COR_IND}" stroke-width="2.5" stroke-dasharray="6,4"/></svg>Causas indiretas</span>
+  </div>`
+
+  return `<div style="margin-bottom:22px">
+    <svg viewBox="0 0 ${W} ${H}" xmlns="http://www.w3.org/2000/svg" style="width:100%;display:block;overflow:visible">
+      ${yLines}
+      ${serie('indiretas', COR_IND, true)}
+      ${serie('diretas', COR_DIR, false)}
+      ${xLabels}
+    </svg>
+    ${legend}
+    <div style="text-align:center;font-size:10px;color:#8a9ab0;margin-top:2px">Nº de óbitos maternos por ano · Fonte: SIM/DATASUS</div>
+  </div>`
+}
+
 /* ── gráfico de linha SVG genérico (label + value) ───────────────────────── */
 function lineChartLabels(rows: { label: string; value: number }[], color: string, unidade: string): string {
   if (!rows.length) return ''
@@ -676,7 +740,7 @@ function matCausaTable(c: ReportMatPorCausa | null, ano: number | null): string 
 }
 
 /* ── render helpers ──────────────────────────────────────────────────────── */
-const topbar = (d: ReportData) => `
+const topbar = (d: { municipio: string; mesAno: string }) => `
   <div class="page-topbar">
     <span class="l">Pacto pelas Crianças · Piauí Primeira Infância</span>
     <span class="r">${esc(d.municipio)} · ${esc(d.mesAno)}</span>
@@ -939,6 +1003,7 @@ export function buildReportHtml(d: ReportData, n: ReportNarrative): string {
     </div>
     ${d.matPorAno.length ? `<p class="subsection-title">Evolução histórica da taxa de mortalidade materna</p>${lineChart(d.matPorAno, '#f0a92e', 'Taxa por 100 mil nascidos vivos · Fonte: SIM/DATASUS')}` : ''}
     ${matCausaTable(d.matPorCausa, d.matAnoRecente)}
+    ${d.matPorCausaPorAno.length ? `<p class="subsection-title">Evolução — Causas Diretas vs Indiretas</p>${lineChartCausas(d.matPorCausaPorAno)}` : ''}
     <div class="fontes-box"><h4>Fonte dos dados</h4><ul><li><strong>Mortalidade materna</strong> Sistema de Informação sobre Mortalidade — SIM (DATASUS / Ministério da Saúde)</li></ul></div>
     ${iaNote(n.notas?.mortMaterna)}
   </div>
@@ -1342,6 +1407,530 @@ ${d.carretinha ? `<div class="page">${topbar(d)}
   });
 })();
 </script>
+</body></html>`
+}
+
+/* ═══════════════════════════════════════════════════════════════════════════
+   RELATÓRIO FOCADO — MORTALIDADE MATERNA
+   Mesmo design do relatório completo, mas apenas com o bloco de mortalidade
+   materna (equivalente aos slides de Mortalidade Materna da apresentação):
+   comparativo, evolução, causas, "Principais Causas Identificadas" e a
+   Estratégia PPI (com Linha de Emergência Obstétrica e Piauí Saúde Digital).
+   ═══════════════════════════════════════════════════════════════════════════ */
+export interface MatReportInput {
+  municipio: string
+  escopo: 'municipal' | 'estadual'
+  mesAno: string
+  dataGeracao: string
+  mesorregiao: string
+  matBrasil: number | null
+  matPiaui: number | null
+  matMun: number | null
+  matObitos: number
+  matTendencia: 'up' | 'down' | 'neutral'
+  matTendLabel: string
+  matPorAno: ReportMatPorAno[]
+  matAnoRecente: number | null
+  matPorCausa: ReportMatPorCausa | null
+  matPorCausaPorAno: ReportMatPorCausaPorAno[]
+  nota?: string
+}
+
+export function buildMortalidadeMaternaReportHtml(d: MatReportInput): string {
+  const isEst = d.escopo === 'estadual'
+  const nomeLocal = isEst ? 'Piauí' : d.municipio
+  const anoRef = d.matAnoRecente
+
+  const comp = (br: number | null, pi: number | null, mun: number | null, unidade: string) => `
+    <div class="comparativo${isEst ? ' comparativo-2' : ''}">
+      <div class="comp-card brasil"><div class="local">${iic('globe', 13)}Brasil (2025)</div><div class="taxa">${dec(br)}</div><div class="unidade">${unidade}</div></div>
+      <div class="comp-card piaui"><div class="local">${iic('map-pin', 13)}Piauí (2025)</div><div class="taxa">${dec(pi)}</div><div class="unidade">${unidade}</div></div>
+      ${isEst ? '' : `<div class="comp-card mun"><div class="local">${iic('building', 13)}${esc(nomeLocal)} (2025)</div><div class="taxa">${dec(mun)}</div><div class="unidade">${unidade}</div></div>`}
+    </div>`
+
+  /* ── "Principais Causas Identificadas" — três cards (espelha a apresentação) ── */
+  const cats: { color: string; bg: string; icon: string; title: string; sub: string; items: string[] }[] = [
+    { color: '#E11D2A', bg: '#FCE9EA', icon: 'heart-pulse', title: 'Hipertensão', sub: 'Síndromes hipertensivas da gestação e puerpério', items: ['Eclâmpsia no puerpério', 'Pré-eclâmpsia não especificada'] },
+    { color: '#E8650A', bg: '#FDEEE0', icon: 'droplet', title: 'Hemorragia', sub: 'Hemorragias obstétricas', items: ['Hemorragia pós-parto imediato', 'Inércia uterina'] },
+    { color: '#0E9DB8', bg: '#E3F4F7', icon: 'biohazard', title: 'Infecção', sub: 'Infecções da gestação e do puerpério', items: ['Infecção puerperal', 'Infecção do trato urinário na gravidez'] },
+  ]
+  const causaCards = cats.map(c => `
+    <div style="flex:1;min-width:0;border:1.5px solid ${c.color};border-radius:14px;overflow:hidden;background:#fff;box-shadow:0 6px 18px -12px ${c.color}66">
+      <div style="background:${c.color};padding:12px 10px 26px;text-align:center;color:#fff;font-weight:800;font-size:15px;letter-spacing:.01em">${esc(c.title)}</div>
+      <div style="display:flex;justify-content:center;margin-top:-22px"><div style="width:44px;height:44px;border-radius:50%;background:${c.bg};border:1.5px solid ${c.color};display:flex;align-items:center;justify-content:center;color:${c.color}">${icon(c.icon, 22, 2.1)}</div></div>
+      <div style="padding:8px 14px 14px;text-align:center">
+        <p style="font-size:11px;color:var(--muted);margin:6px 0 10px;line-height:1.35">${esc(c.sub)}</p>
+        ${c.items.map(it => `<div style="display:flex;align-items:flex-start;gap:8px;text-align:left;margin:7px 0"><span style="width:9px;height:9px;border-radius:3px;background:${c.color};flex-shrink:0;margin-top:4px"></span><span style="font-size:11.5px;color:var(--ink)">${esc(it)}</span></div>`).join('')}
+      </div>
+    </div>`).join('')
+
+  const chips: { txt: string; c: string }[] = [
+    { txt: 'Doenças do aparelho circulatório', c: '#9333EA' },
+    { txt: 'Doenças respiratórias na gravidez', c: '#0EA5B7' },
+    { txt: 'Diabetes mellitus tipo 1', c: '#E11D2A' },
+    { txt: 'Gravidez ectópica', c: '#E8650A' },
+    { txt: 'Causa obstétrica não especificada', c: '#2563C9' },
+  ]
+  const chipsHtml = chips.map(ch => `<span style="display:inline-flex;align-items:center;gap:7px;border:1px solid ${ch.c};background:${ch.c}14;color:${ch.c};font-size:11px;font-weight:700;padding:6px 12px;border-radius:999px"><span style="width:8px;height:8px;border-radius:50%;background:${ch.c}"></span>${esc(ch.txt)}</span>`).join('')
+
+  /* ── Estratégia PPI — 7 ações (espelha a apresentação) ── */
+  const estrategias: { color: string; icon: string; title: string; desc: string }[] = [
+    { color: C.green,  icon: 'clipboard-list', title: 'Estratificação precoce do risco gestacional', desc: 'Identificação oportuna de gestantes de risco ainda no pré-natal da Atenção Primária, com a classificação de risco registrada e atualizada no PPI.' },
+    { color: C.teal,   icon: 'stethoscope',    title: 'Acompanhamento das gestantes de alto risco', desc: 'Monitoramento contínuo e referenciado para serviços especializados, com condutas de obstetrícia de alto risco apoiadas pelo Piauí Saúde Digital.' },
+    { color: '#E11D2A', icon: 'siren',         title: 'Linha de Emergência Obstétrica', desc: 'Acionamento imediato diante de sinais de gravidade — hemorragia, hipertensão grave e infecção/sepse —, com regulação ágil de leito e transporte para a maternidade de referência.' },
+    { color: C.purple, icon: 'laptop',         title: 'Piauí Saúde Digital · Telemedicina', desc: 'Telemedicina conectada a todos os hospitais estaduais: teleconsulta, telediagnóstico e segunda opinião especializada para condutas obstétricas sem deslocamento da família.' },
+    { color: C.yellow, icon: 'calendar',       title: 'Vigilância ativa do puerpério', desc: 'Acompanhamento sistemático no pós-parto — principal janela dos óbitos maternos tardios — para identificação precoce de complicações.' },
+    { color: C.orange, icon: 'activity',       title: 'Monitoramento em tempo real', desc: 'Casos acompanhados pela Plataforma Piauí Primeira Infância, com dados atualizados e rastreabilidade individual de cada gestante.' },
+    { color: C.navy,   icon: 'handshake',      title: 'Integração entre serviços', desc: 'Conexão entre Atenção Primária, maternidades e serviços especializados para intervenções oportunas em toda a rede de cuidado.' },
+  ]
+  const estrategiaCards = estrategias.map((e, i) => `
+    <div style="display:flex;align-items:stretch;gap:14px;border:1px solid var(--line);border-left:5px solid ${e.color};border-radius:12px;background:#fff;padding:12px 16px;margin-bottom:10px">
+      <div style="flex-shrink:0;width:40px;height:40px;border-radius:11px;background:${e.color};color:#fff;display:flex;align-items:center;justify-content:center;font-weight:800;font-size:17px;align-self:center">${i + 1}</div>
+      <div style="flex-shrink:0;display:flex;align-items:center;color:${e.color}">${icon(e.icon, 20, 2)}</div>
+      <div style="min-width:0">
+        <h4 style="margin:0 0 3px;font-size:13.5px;font-weight:800;color:var(--ink)">${esc(e.title)}</h4>
+        <p style="margin:0;font-size:11.5px;color:var(--muted);line-height:1.4">${esc(e.desc)}</p>
+      </div>
+    </div>`).join('')
+
+  const resumo = `Este relatório apresenta o panorama da mortalidade materna ${isEst ? 'do estado do Piauí' : `do município de ${esc(d.municipio)}`}, com base no Sistema de Informação sobre Mortalidade (SIM/DATASUS): comparativo com Brasil e Piauí, evolução histórica, detalhamento por causa obstétrica e a estratégia do Piauí Primeira Infância para redução dos óbitos evitáveis.`
+
+  return `<!DOCTYPE html><html lang="pt-BR"><head><meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Mortalidade Materna — ${esc(nomeLocal)}</title>
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,400;12..96,500;12..96,600;12..96,700;12..96,800&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=Fraunces:ital,opsz,wght@0,9..144,400;0,9..144,500;0,9..144,600;1,9..144,400;1,9..144,500&display=swap" rel="stylesheet">
+<style>${STYLE}</style></head><body>
+
+<!-- CAPA -->
+<div class="page"><div class="capa">
+  <div class="capa-grain"></div><div class="capa-rings"></div><div class="capa-grid"></div>
+  <header class="capa-top">
+    <div class="capa-id">${CAPA_ICON_SVG}<div class="div"></div>
+      <div><strong>PIAUÍ PRIMEIRA INFÂNCIA</strong><span>Pacto pelas Crianças · Governo do Estado</span></div>
+    </div>
+    <div class="capa-seal"><b>Governo do Estado do Piauí</b><span>Vigilância · ${isEst ? 'Estadual' : 'Municipal'}</span></div>
+  </header>
+  <div class="capa-mid">
+    <div class="capa-eyebrow"><span class="ln"></span><span>Relatório de Vigilância</span></div>
+    <h1><span class="pre">Mortalidade Materna</span><span class="name">${esc(isEst ? 'Estado do Piauí' : d.municipio)}</span></h1>
+    <p class="capa-lead">Panorama dos óbitos maternos declarados, causas obstétricas e estratégia de enfrentamento — Fonte: SIM/DATASUS.</p>
+    <div class="capa-meta">
+      <div class="capa-meta-item"><label>Período de Referência</label><span>${esc(d.mesAno)}</span></div>
+      <div class="capa-meta-item"><label>${isEst ? 'Abrangência' : 'Território'}</label><span>${esc(d.mesorregiao)}</span></div>
+      <div class="capa-meta-item"><label>Ano dos dados</label><span>${anoRef ?? '—'}</span></div>
+    </div>
+  </div>
+  <footer class="capa-bottom">
+    <div class="capa-wordmark">Pacto pelas Crianças</div>
+    <div class="r"><span class="capa-chip">Gerado em ${esc(d.dataGeracao)}</span><span class="capa-url">primeirainfancia.pi.gov.br · @piauiprimeirainfancia</span></div>
+  </footer>
+</div><div class="brand-strip"></div></div>
+
+<!-- MORTALIDADE MATERNA -->
+<div class="page">${topbar(d)}
+  ${sec('1', C.yellow, 'Vigilância', 'Mortalidade Materna', `Comparativo Brasil × Piauí${isEst ? '' : ` × ${esc(nomeLocal)}`} · taxa por 100 mil NV`)}
+  <div class="section-body">
+    <p class="lead">${resumo}</p>
+    ${anoRef ? `<div class="note" style="margin-bottom:14px">${iic('calendar')}Dados referentes ao ano de <strong>${anoRef}</strong> · Fonte: SIM/DATASUS (Ministério da Saúde).</div>` : ''}
+    ${comp(d.matBrasil, d.matPiaui, d.matMun, 'óbitos / 100 mil NV')}
+    <div class="stat-grid cols-2">
+      <div class="stat-card c-orange"><label>Óbitos maternos totais (${anoRef ?? '2025'})</label><div class="value">${fmt(d.matObitos)}</div><div class="sub">No período de referência</div></div>
+      <div class="stat-card"><label>Variação</label><div class="value" style="color:${d.matTendencia === 'down' ? 'var(--green2)' : d.matTendencia === 'up' ? '#c12d2d' : 'var(--yellow)'}">${icon(d.matTendencia === 'up' ? 'trending-up' : d.matTendencia === 'down' ? 'trending-down' : 'move-right', 30, 2.4)}</div><span class="trend ${d.matTendencia === 'down' ? 'up' : d.matTendencia === 'up' ? 'down' : 'neutral'}">${esc(d.matTendLabel)}</span></div>
+    </div>
+    ${d.matPorAno.length ? `<p class="subsection-title">Evolução histórica da taxa de mortalidade materna</p>${lineChart(d.matPorAno, '#f0a92e', 'Taxa por 100 mil nascidos vivos · Fonte: SIM/DATASUS')}` : ''}
+    ${d.matPorCausaPorAno.length ? `<p class="subsection-title">Evolução — Causas Diretas vs Indiretas</p>${lineChartCausas(d.matPorCausaPorAno)}` : ''}
+    ${matCausaTable(d.matPorCausa, anoRef)}
+    <div class="fontes-box"><h4>Fonte dos dados</h4><ul><li><strong>Mortalidade materna</strong> Sistema de Informação sobre Mortalidade — SIM (DATASUS / Ministério da Saúde)</li></ul></div>
+    ${iaNote(d.nota)}
+  </div>
+  ${pageFooter}
+</div>
+
+<!-- PRINCIPAIS CAUSAS IDENTIFICADAS -->
+<div class="page">${topbar(d)}
+  ${sec('2', C.yellow, 'Vigilância', 'Principais Causas Identificadas', 'Detalhamento dos óbitos maternos declarados por causa obstétrica')}
+  <div class="section-body">
+    <p class="lead">Predominância de causas obstétricas diretas nas declarações de óbito materno.</p>
+    <div style="display:flex;gap:16px;align-items:stretch;margin:6px 0 18px">${causaCards}</div>
+    <div class="alerta amarelo"><div class="alerta-icon">${icon('info')}</div><div><h4>Outras condições registradas</h4><p>Casos associados a outras complicações clínicas e obstétricas:</p><div style="display:flex;flex-wrap:wrap;gap:9px;margin-top:10px">${chipsHtml}</div></div></div>
+  </div>
+  ${pageFooter}
+</div>
+
+<!-- ESTRATÉGIA PPI -->
+<div class="page">${topbar(d)}
+  ${sec('3', C.green, 'Estratégia', 'Estratégia PPI', 'Ações do Piauí Primeira Infância para redução da mortalidade materna')}
+  <div class="section-body">
+    ${estrategiaCards}
+    <div class="alerta azul" style="margin-top:4px"><div class="alerta-icon">${icon('target')}</div><div><h4>Objetivo</h4><p>Reduzir a mortalidade materna por meio de intervenções oportunas e integração da rede de cuidado — da Atenção Primária às maternidades de referência.</p></div></div>
+    <div class="fontes-box"><h4>Fonte dos dados</h4><ul><li><strong>Mortalidade materna</strong> Sistema de Informação sobre Mortalidade — SIM (DATASUS / Ministério da Saúde)</li></ul></div>
+  </div>
+  <div class="brand-strip" style="margin-top:auto"></div>
+  ${pageFooter}
+</div>
+
+<script>
+(function () {
+  window.addEventListener('message', function (ev) {
+    if (!ev.data || ev.data.type !== 'ppi-edit') return;
+    document.body.classList.toggle('ppi-editing', !!ev.data.on);
+    document.querySelectorAll('[data-editable]').forEach(function (el) {
+      el.contentEditable = ev.data.on ? 'true' : 'false';
+      if (ev.data.on) el.spellcheck = false;
+    });
+    if (ev.data.on) { var first = document.querySelector('[data-editable]'); if (first) first.focus(); }
+  });
+})();
+</script>
+</body></html>`
+}
+
+/* ═══════════════════════════════════════════════════════════════════════════
+   REVISTA — MORTALIDADE MATERNA (versão técnico-editorial)
+   Recria a revista "Mortalidade Materna no Piauí · Alerta 2026" com o design
+   do nosso relatório (capa navy, sec(), cards .destaque/.alerta, fontes-box).
+   Conteúdo editorial curado (dados parciais 2026); constantes no topo do build.
+   ═══════════════════════════════════════════════════════════════════════════ */
+
+/* gráfico de linha da revista: domínio fixo, linha de referência e rótulos de óbitos */
+function revLineChart(rows: { ano: number; taxa: number; obitos: number }[], ref: number, yMin: number, yMax: number): string {
+  const W = 680, H = 300, PL = 52, PR = 24, PT = 30, PB = 34
+  const iW = W - PL - PR, iH = H - PT - PB
+  const xOf = (i: number) => PL + (rows.length === 1 ? iW / 2 : i / (rows.length - 1) * iW)
+  const yOf = (v: number) => PT + iH - ((v - yMin) / (yMax - yMin)) * iH
+  const line = rows.map((r, i) => `${xOf(i)},${yOf(r.taxa)}`).join(' ')
+  const grid = [0, 0.2, 0.4, 0.6, 0.8, 1].map(f => {
+    const v = yMin + (yMax - yMin) * f, y = yOf(v)
+    return `<line x1="${PL}" x2="${W - PR}" y1="${y}" y2="${y}" stroke="#e8e3d8" stroke-width="1"/><text x="${PL - 6}" y="${y + 3.5}" text-anchor="end" font-size="10" fill="#8a9ab0">${v.toFixed(0)}</text>`
+  }).join('')
+  const refY = yOf(ref)
+  const refLine = `<line x1="${PL}" x2="${W - PR}" y1="${refY}" y2="${refY}" stroke="#e8650a" stroke-width="2" stroke-dasharray="8,5"/><text x="${PL + 8}" y="${refY - 6}" font-size="10.5" font-weight="600" fill="#e8650a">referência global &lt;${ref}/100 mil NV</text>`
+  const nodes = rows.map((r, i) => {
+    const x = xOf(i), y = yOf(r.taxa)
+    const last = i === rows.length - 1
+    const anchor = i === 0 ? 'start' : last ? 'end' : 'middle'
+    return `${last ? `<circle cx="${x}" cy="${y}" r="9" fill="#C2185B"/>` : `<circle cx="${x}" cy="${y}" r="6" fill="#0E7C86"/>`}
+      <text x="${x}" y="${y - 22}" text-anchor="${anchor}" font-size="12.5" font-weight="800" fill="var(--ink)">${r.taxa.toFixed(1).replace('.', ',')}</text>
+      <text x="${x}" y="${y - 8}" text-anchor="${anchor}" font-size="11" fill="#5d6b7e">${r.obitos} óbitos</text>`
+  }).join('')
+  const xLabels = rows.map((r, i) => `<text x="${xOf(i)}" y="${H - 8}" text-anchor="middle" font-size="12" font-weight="700" fill="var(--ink)">${r.ano}</text>`).join('')
+  return `<div style="background:#fff;border:1px solid var(--line);border-radius:16px;padding:18px 18px 6px;box-shadow:0 8px 26px -18px rgba(20,35,60,.35);margin-bottom:22px">
+    <p style="text-align:center;font-family:'Bricolage Grotesque',sans-serif;font-size:16px;font-weight:800;color:var(--navy);margin-bottom:6px">Piauí: Razão de mortalidade materna por 100 mil nascidos vivos</p>
+    <svg viewBox="0 0 ${W} ${H}" xmlns="http://www.w3.org/2000/svg" style="width:100%;display:block;overflow:visible">
+      ${grid}
+      <text transform="translate(14 ${PT + iH / 2}) rotate(-90)" text-anchor="middle" font-size="10.5" font-weight="600" fill="#5d6b7e">Óbitos por 100 mil nascidos vivos</text>
+      <polyline points="${line}" fill="none" stroke="#0E7C86" stroke-width="3" stroke-linejoin="round" stroke-linecap="round"/>
+      ${refLine}${nodes}${xLabels}
+    </svg></div>`
+}
+
+/* barras verticais da revista: cor por categoria, rótulo de valor + óbitos, linha de referência */
+function revBarsV(rows: { label: string; valor: number; obitos: number; color: string }[], ref: number, title: string): string {
+  const W = 680, H = 320, PL = 52, PR = 20, PT = 34, PB = 44
+  const iW = W - PL - PR, iH = H - PT - PB
+  const yMax = Math.ceil(Math.max(...rows.map(r => r.valor), ref) / 40) * 40
+  const yOf = (v: number) => PT + iH - (v / yMax) * iH
+  const colW = iW / rows.length
+  const barW = Math.min(colW * 0.5, 88)
+  const grid: string[] = []
+  for (let v = 0; v <= yMax; v += 20) grid.push(`<line x1="${PL}" x2="${W - PR}" y1="${yOf(v)}" y2="${yOf(v)}" stroke="#e8e3d8" stroke-width="1"/><text x="${PL - 6}" y="${yOf(v) + 3.5}" text-anchor="end" font-size="10" fill="#8a9ab0">${v}</text>`)
+  const bars = rows.map((r, i) => {
+    const cx = PL + colW * i + colW / 2, by = yOf(r.valor), bh = PT + iH - by
+    return `<rect x="${cx - barW / 2}" y="${by}" width="${barW}" height="${bh}" rx="4" fill="${r.color}"/>
+      <text x="${cx}" y="${by - 22}" text-anchor="middle" font-size="12.5" font-weight="800" fill="var(--ink)">${r.valor.toFixed(1).replace('.', ',')}</text>
+      <text x="${cx}" y="${by - 8}" text-anchor="middle" font-size="10.5" fill="#5d6b7e">${r.obitos} óbito${r.obitos === 1 ? '' : 's'}</text>
+      <text x="${cx}" y="${H - 12}" text-anchor="middle" font-size="11.5" fill="var(--ink)">${esc(r.label)}</text>`
+  }).join('')
+  const refY = yOf(ref)
+  const refLine = `<line x1="${PL}" x2="${W - PR}" y1="${refY}" y2="${refY}" stroke="#5d6b7e" stroke-width="1.5" stroke-dasharray="7,5"/><text x="${W - PR - 2}" y="${refY - 6}" text-anchor="end" font-size="10" fill="#5d6b7e">${ref}/100 mil NV</text>`
+  return `<div style="background:#fff;border:1px solid var(--line);border-radius:16px;padding:18px 18px 8px;box-shadow:0 8px 26px -18px rgba(20,35,60,.35);margin-bottom:22px">
+    <p style="text-align:center;font-family:'Bricolage Grotesque',sans-serif;font-size:16px;font-weight:800;color:var(--navy);margin-bottom:6px">${esc(title)}</p>
+    <svg viewBox="0 0 ${W} ${H}" xmlns="http://www.w3.org/2000/svg" style="width:100%;display:block;overflow:visible">${grid.join('')}<text transform="translate(14 ${PT + iH / 2}) rotate(-90)" text-anchor="middle" font-size="10.5" font-weight="600" fill="#5d6b7e">Óbitos por 100 mil nascidos vivos</text>${refLine}${bars}</svg></div>`
+}
+
+/* barras horizontais da revista (agrupamento de causas) */
+function revBarsH(rows: { label: string; valor: number; color: string }[], title: string): string {
+  const W = 680, PL = 210, PR = 40, PT = 16, rowH = 40, gap = 12
+  const H = PT + rows.length * (rowH + gap) + 30
+  const iW = W - PL - PR
+  const vMax = Math.max(...rows.map(r => r.valor), 1)
+  const bars = rows.map((r, i) => {
+    const y = PT + i * (rowH + gap)
+    const bw = (r.valor / vMax) * iW
+    return `<text x="${PL - 12}" y="${y + rowH / 2 + 4}" text-anchor="end" font-size="12" fill="var(--ink)">${esc(r.label)}</text>
+      <rect x="${PL}" y="${y}" width="${bw}" height="${rowH}" rx="4" fill="${r.color}"/>
+      <text x="${PL + bw + 12}" y="${y + rowH / 2 + 5}" font-size="14" font-weight="800" fill="var(--ink)">${r.valor}</text>`
+  }).join('')
+  const axisY = PT + rows.length * (rowH + gap)
+  const ticks = [0, 1, 2, 3].filter(t => t <= vMax).map(t => {
+    const x = PL + (t / vMax) * iW
+    return `<line x1="${x}" x2="${x}" y1="${PT}" y2="${axisY}" stroke="#eee7db" stroke-width="1"/><text x="${x}" y="${axisY + 16}" text-anchor="middle" font-size="10" fill="#8a9ab0">${t}</text>`
+  }).join('')
+  return `<div style="background:#fff;border:1px solid var(--line);border-radius:16px;padding:18px 18px 10px;box-shadow:0 8px 26px -18px rgba(20,35,60,.35);margin-bottom:22px">
+    <p style="text-align:center;font-family:'Bricolage Grotesque',sans-serif;font-size:16px;font-weight:800;color:var(--navy);margin-bottom:10px">${esc(title)}</p>
+    <svg viewBox="0 0 ${W} ${H}" xmlns="http://www.w3.org/2000/svg" style="width:100%;display:block;overflow:visible">${ticks}${bars}<text x="${PL + iW / 2}" y="${axisY + 28}" text-anchor="middle" font-size="10.5" fill="#8a9ab0">número de óbitos</text></svg></div>`
+}
+
+/* passo numerado (fluxos de 4 etapas) */
+function revStep(n: number, color: string, titulo: string, texto: string, arrow: boolean): string {
+  return `<div style="flex:1;min-width:0;display:flex;align-items:center;gap:8px">
+    <div style="flex:1;min-width:0;min-height:118px;background:#fff;border:1px solid var(--line);border-radius:12px;padding:12px 12px 12px 14px">
+      <div style="display:flex;align-items:center;gap:9px;margin-bottom:6px"><span style="flex-shrink:0;width:26px;height:26px;border-radius:50%;background:${color};color:#fff;display:flex;align-items:center;justify-content:center;font-weight:800;font-size:13px">${n}</span><span style="font-family:'Bricolage Grotesque',sans-serif;font-weight:800;font-size:13.5px;color:var(--ink)">${esc(titulo)}</span></div>
+      <p style="margin:0;font-size:11px;color:var(--muted);line-height:1.4">${esc(texto)}</p>
+    </div>
+    ${arrow ? `<div style="flex-shrink:0;display:flex;align-items:center;color:${color};font-size:20px;font-weight:800">${iic('move-right', 20)}</div>` : ''}
+  </div>`
+}
+
+export function buildRevistaMaternaHtml(opts?: { mesAno?: string; dataGeracao?: string; corte?: string }): string {
+  const mesAno = opts?.mesAno ?? 'Junho/2026'
+  const dataGeracao = opts?.dataGeracao ?? new Date().toLocaleDateString('pt-BR')
+  const corte = opts?.corte ?? '09/06/2026'
+  const foot = `Mortalidade materna no Piauí · dados parciais até ${corte}`
+  const P = { navy: '#18406e', teal: '#0E9DB8', pink: '#C2185B', orange: '#e8650a', purple: '#9d4cb3', green: '#10956d', salmon: '#F16A6A' }
+
+  /* ── dados editoriais (revista) ── */
+  const trend = [
+    { ano: 2022, taxa: 87.5, obitos: 37 },
+    { ano: 2023, taxa: 54.6, obitos: 23 },
+    { ano: 2024, taxa: 88.6, obitos: 35 },
+    { ano: 2025, taxa: 61.4, obitos: 25 },
+    { ano: 2026, taxa: 81.9, obitos: 12 },
+  ]
+  const macro = [
+    { label: 'Litoral', valor: 139.1, obitos: 4, color: P.pink },
+    { label: 'Cerrados', valor: 98.9, obitos: 3, color: P.orange },
+    { label: 'Meio Norte', valor: 60.4, obitos: 4, color: P.teal },
+    { label: 'Semiárido', valor: 47.1, obitos: 1, color: P.purple },
+  ]
+  const causas = [
+    { label: 'Doenças clínicas maternas', valor: 3, color: P.navy },
+    { label: 'Infecção/sepse/ITU', valor: 2, color: P.pink },
+    { label: 'Hipertensão/eclâmpsia', valor: 2, color: P.orange },
+    { label: 'Causa obstétrica não especificada', valor: 2, color: P.purple },
+    { label: 'Hemorragia pós-parto', valor: 1, color: P.teal },
+    { label: 'Gravidez ectópica/aborto', valor: 1, color: P.green },
+    { label: 'Complicação do parto', valor: 1, color: P.salmon },
+  ]
+
+  const kpi = (ac: string, k: string, v: string, c: string) => `<div class="destaque" style="--ac:${ac}"><div class="k">${k}</div><div class="v">${v}</div><div class="c">${c}</div></div>`
+  const card = (accent: string, titulo: string, inner: string) => `<div class="alerta" style="border-left:5px solid ${accent}"><div style="min-width:0"><h4 style="font-family:'Bricolage Grotesque',sans-serif;font-size:16px;color:var(--ink);margin-bottom:8px">${esc(titulo)}</h4>${inner}</div></div>`
+  const li = (items: string[], color: string) => `<ul style="list-style:none;margin:0;padding:0">${items.map(t => `<li style="position:relative;padding-left:16px;margin:5px 0;font-size:12px;color:var(--ink);line-height:1.4"><span style="position:absolute;left:0;top:6px;width:7px;height:7px;border-radius:50%;background:${color}"></span>${esc(t)}</li>`).join('')}</ul>`
+
+  const rt = (s: string) => `<div class="page-topbar"><span class="l">Relatório Técnico-Editorial · Piauí Primeira Infância</span><span class="r">Piauí · ${esc(mesAno)}</span></div>${s}`
+  const rf = `<div class="page-footer"><span>${esc(foot)}</span><span class="right">primeirainfancia.pi.gov.br</span></div>`
+
+  return `<!DOCTYPE html><html lang="pt-BR"><head><meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Mortalidade Materna no Piauí — Alerta 2026</title>
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,400;12..96,500;12..96,600;12..96,700;12..96,800&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=Fraunces:ital,opsz,wght@0,9..144,400;0,9..144,500;0,9..144,600;1,9..144,400;1,9..144,500&display=swap" rel="stylesheet">
+<style>${STYLE}</style></head><body>
+
+<!-- CAPA (revista · selo Pacto) -->
+<div class="page" style="background:#18315a"><div class="capa" style="padding:56px 60px;background:#18315a;color:#fff">
+  <!-- círculos decorativos -->
+  <div style="position:absolute;top:-70px;left:-120px;width:330px;height:330px;border-radius:50%;background:#31648f;opacity:.75"></div>
+  <div style="position:absolute;top:110px;right:-150px;width:450px;height:450px;border-radius:50%;background:#3a6392;opacity:.7"></div>
+  <div style="position:absolute;bottom:-160px;left:-90px;width:350px;height:350px;border-radius:50%;background:#1f8a80;opacity:.72"></div>
+  <div style="position:absolute;bottom:-120px;right:-70px;width:300px;height:300px;border-radius:50%;background:#1f8a80;opacity:.68"></div>
+
+  <!-- pill topo -->
+  <div style="position:relative;z-index:2"><span style="display:inline-block;background:#e9c84a;color:#18315a;font-family:'Bricolage Grotesque',sans-serif;font-weight:800;font-size:12px;letter-spacing:.08em;padding:9px 22px;border-radius:999px">PACTO PELAS CRIANÇAS DO PIAUÍ</span></div>
+
+  <!-- título centralizado -->
+  <div style="position:relative;z-index:2;text-align:center;margin-top:64px">
+    <h1 style="font-family:'Bricolage Grotesque',sans-serif;font-weight:800;font-size:44px;line-height:1.12;margin:0 auto;max-width:740px;color:#fff">Relatório técnico do Pacto pelas Crianças com dados coletados no Programa Piauí Primeira Infância</h1>
+    <p style="font-family:'Bricolage Grotesque',sans-serif;font-weight:800;font-size:19px;color:#e9c84a;margin:30px 0 8px">Mortalidade materna no Piauí | dados parciais até ${esc(corte)}</p>
+  </div>
+
+  <!-- selo centralizado (logo colorida em medalhão branco) -->
+  <div style="position:relative;z-index:2;flex:1;display:flex;align-items:center;justify-content:center">
+    <div style="width:340px;height:340px;border-radius:50%;background:#fff;display:flex;align-items:center;justify-content:center;box-shadow:0 18px 50px -20px rgba(0,0,0,.55)">
+      <img src="/logo-pacto-colorida.png" alt="Pacto pelas Crianças do Piauí — Primeira infância é para vida toda" style="width:288px;height:auto;display:block"/>
+    </div>
+  </div>
+
+  <!-- rodapé -->
+  <div style="position:relative;z-index:2;text-align:center;font-size:11.5px;color:#9fb0c8">Versão editorial para reunião técnica | dados atualizados até ${esc(corte)}</div>
+</div></div>
+
+<!-- 02 · O ALERTA EM UMA PÁGINA -->
+<div class="page">${rt(sec('1', C.gold, 'Síntese', 'Sumário executivo do alerta epidemiológico', 'A razão de mortalidade materna parcial de 2026 apresenta elevação e requer resposta assistencial imediata.'))}
+  <div class="section-body">
+    <div class="destaque-grid">
+      ${kpi(P.pink, 'Razão de mortalidade materna 2026*', '81,9', 'óbitos por 100 mil nascidos vivos')}
+      ${kpi(P.orange, 'Óbitos 2026*', '12', `até ${corte}`)}
+      ${kpi(P.teal, 'Nascidos vivos*', '14.651', 'SINASC parcial')}
+      ${kpi(P.purple, 'Variação', '+33,3%', 'Razão de 61,4 para 81,9')}
+    </div>
+    <div style="display:grid;grid-template-columns:1fr 1fr;gap:16px;margin-top:6px">
+      ${card(P.pink, 'Leitura para decisão', `<p style="font-size:12.5px;color:var(--ink);line-height:1.5;margin-bottom:10px">O dado de 2026 não deve esperar o fechamento anual. Mesmo parcial, a razão de mortalidade materna já ultrapassa o patamar de 2025 e sinaliza necessidade de ação rápida, com foco na rede regional, no pré-natal, no alto risco e nas urgências obstétricas.</p>${li(['Reduzir vazios assistenciais nos hospitais regionais.', 'Garantir resposta de especialista em tempo oportuno.', 'Padronizar protocolos para causas evitáveis.', 'Monitorar semanalmente óbitos e near miss.'], P.pink)}`)}
+      ${card(P.teal, 'Resposta integrada', `<p style="font-size:12.5px;color:var(--ink);line-height:1.5;margin:0">A resposta assistencial combina vigilância, estratificação de risco, atenção básica, teleobstetrícia de urgência, Piauí Saúde Digital para alto risco e acompanhamento puerperal.</p>`)}
+    </div>
+    <div class="alerta amarelo" style="margin-top:16px"><div class="alerta-icon">${icon('info')}</div><div><h4>Mensagem central</h4><p>Transformar dados preocupantes em cuidado real: identificar risco, agir antes do agravamento, reduzir atrasos de decisão e aproximar especialistas das equipes regionais.</p></div></div>
+  </div>
+  ${rf}
+</div>
+
+<!-- 03 · A CURVA VOLTOU A SUBIR -->
+<div class="page">${rt(sec('2', C.teal, 'Tendência', 'Evolução temporal da razão de mortalidade materna (2022–2026)', 'Após redução em 2025, a razão de mortalidade materna parcial de 2026 retorna a patamar elevado.'))}
+  <div class="section-body">
+    <div class="note" style="margin-bottom:14px">${iic('info')}A razão de mortalidade materna expressa o número de óbitos maternos para cada <strong>100 mil nascidos vivos</strong> no período. A referência global recomendada é inferior a 70/100 mil NV.</div>
+    ${revLineChart(trend, 70, 40, 100)}
+    <div style="display:grid;grid-template-columns:1fr 1fr 1fr;gap:14px">
+      ${card(P.teal, 'Sinal precoce', `<p style="font-size:12px;color:var(--muted);margin:0;line-height:1.45">O ano ainda é parcial, mas o indicador já ultrapassa o valor de 2025.</p>`)}
+      ${card(P.pink, 'Magnitude', `<p style="font-size:12px;color:var(--muted);margin:0;line-height:1.45">12 óbitos maternos registrados até ${corte}.</p>`)}
+      ${card(P.orange, 'Resposta', `<p style="font-size:12px;color:var(--muted);margin:0;line-height:1.45">A prioridade é encurtar o tempo entre risco, decisão e tratamento.</p>`)}
+    </div>
+  </div>
+  ${rf}
+</div>
+
+<!-- 04 · ONDE A REDE PRECISA OLHAR PRIMEIRO -->
+<div class="page">${rt(sec('3', C.orange, 'Territórios', 'Distribuição regional da razão de mortalidade materna parcial', 'Em 2026, Litoral e Cerrados apresentam as maiores razões parciais de mortalidade materna.'))}
+  <div class="section-body">
+    ${revBarsV(macro, 70, 'Razão de mortalidade materna parcial em 2026 por macrorregião')}
+    <div class="destaque-grid">
+      ${macro.map(m => kpi(m.color, m.label, m.valor.toFixed(1).replace('.', ','), `${m.obitos} óbito${m.obitos === 1 ? '' : 's'}`)).join('')}
+    </div>
+    <div class="alerta azul" style="margin-top:6px"><div class="alerta-icon">${icon('info')}</div><div><h4>Nota de interpretação</h4><p>Macrorregiões com menor quantidade de nascidos vivos podem apresentar razão de mortalidade materna elevada com poucos óbitos. Por isso, a gestão deve combinar três leituras: a razão de mortalidade materna, o número absoluto de óbitos e a capacidade local de resposta assistencial.</p></div></div>
+  </div>
+  ${rf}
+</div>
+
+<!-- 05 · O QUE ESTÁ POR TRÁS DOS ÓBITOS -->
+<div class="page">${rt(sec('4', C.pink, 'Causas', 'Distribuição das causas dos óbitos maternos', 'Agrupamento preliminar das causas em 2026, antes da conclusão de todas as investigações.'))}
+  <div class="section-body">
+    ${revBarsH(causas, 'Óbitos maternos 2026: agrupamento provável das causas')}
+    <div style="display:grid;grid-template-columns:1fr 1fr;gap:14px">
+      ${card(P.navy, 'Doenças clínicas maternas', `<p style="font-size:12px;color:var(--muted);margin:0;line-height:1.45">Integração com cardiologia, endocrinologia, neurologia e pneumologia para gestantes clínicas complexas.</p>`)}
+      ${card(P.teal, 'Infecção / sepse / ITU', `<p style="font-size:12px;color:var(--muted);margin:0;line-height:1.45">Bundle de sepse materna, antibiótico precoce, rastreio de ITU e protocolo de pielonefrite.</p>`)}
+      ${card(P.pink, 'Hipertensão / eclâmpsia', `<p style="font-size:12px;color:var(--muted);margin:0;line-height:1.45">Kit eclâmpsia, sulfato de magnésio, anti-hipertensivos e teleobstetrícia para PA grave.</p>`)}
+      ${card(P.orange, 'Hemorragia / parto', `<p style="font-size:12px;color:var(--muted);margin:0;line-height:1.45">Estratificação de risco hemorrágico, uterotônicos, ácido tranexâmico e rota de sangue.</p>`)}
+    </div>
+  </div>
+  ${rf}
+</div>
+
+<!-- 06 · FLUXO ASSISTENCIAL: TELEOBSTETRÍCIA DE URGÊNCIA -->
+<div class="page">${rt(sec('5', C.teal, 'Fluxo', 'Fluxo assistencial: teleobstetrícia de urgência', 'Para gestante ou puérpera atendida em hospital regional com sinais de gravidade ou gatilho clínico.'))}
+  <div class="section-body">
+    ${card(P.teal, 'Rede de urgência obstétrica', `<p style="font-size:12.5px;color:var(--ink);line-height:1.5;margin:0">Gestantes em situação de urgência ou emergência devem procurar os hospitais regionais de referência. Nesses serviços, a equipe clínica pode acionar a plataforma Piauí Primeira Infância e realizar teleatendimento com obstetra de plantão 24 horas para orientação do manejo, estabilização e transferência.</p>`)}
+    <div style="display:flex;align-items:flex-start;gap:8px;margin:16px 0">
+      ${revStep(1, P.teal, 'Entrada e triagem', 'Sinais vitais, idade gestacional, comorbidades, queixa e sinais de risco.', true)}
+      ${revStep(2, P.orange, 'Gatilho clínico', 'PA grave, sangramento, sepse, dispneia, dor torácica, choque ou alteração neurológica.', true)}
+      ${revStep(3, P.teal, 'Aciona obstetra', 'Teleobstetrícia 24h com equipe local, regulação e registro padronizado.', true)}
+      ${revStep(4, P.orange, 'Estabiliza e decide', 'Medicação, exames, sangue, antibiótico, transferência segura e decisão de destino.', false)}
+    </div>
+    <div style="display:grid;grid-template-columns:1fr 1fr;gap:14px">
+      ${card(P.navy, 'Objetivo operacional', `<p style="font-size:12px;color:var(--muted);margin:0;line-height:1.45">Reduzir o vazio assistencial regional e encurtar o tempo entre identificação do risco, decisão terapêutica, estabilização, regulação e acesso ao serviço de referência.</p>`)}
+      ${card(P.pink, 'Checklist mínimo antes de transferir', li(['Acesso venoso e sinais vitais seriados', 'Medicação de estabilização conforme síndrome', 'Exames mínimos e avaliação de sangue/rota', 'Regulação com destino pactuado', 'Contrarreferência para a Atenção Primária à Saúde após alta'], P.pink))}
+    </div>
+    <div style="background:#0d2444;color:#fff;border-radius:14px;padding:20px 24px;margin-top:16px">
+      <h4 style="font-family:'Bricolage Grotesque',sans-serif;font-size:16px;font-weight:800;margin-bottom:12px">Gatilhos obrigatórios de teleobstetrícia</h4>
+      <div style="display:grid;grid-template-columns:1fr 1fr 1fr;gap:6px 20px">
+        ${['Hipertensão grave', 'Pré-eclâmpsia/eclâmpsia', 'Cefaleia/alteração neurológica', 'Dor torácica/dispneia', 'Sangramento', 'Choque', 'Parto iminente de alto risco', 'Suspeita de gravidez ectópica', 'Sepse/infecção grave', 'Diabetes descompensado', 'Dor abdominal grave', 'Necessidade de transferência']
+          .map(t => `<div style="display:flex;align-items:flex-start;gap:8px;font-size:12px;color:#e4ebf5"><span style="flex-shrink:0;width:7px;height:7px;border-radius:50%;background:#f0a92e;margin-top:5px"></span>${t}</div>`).join('')}
+      </div>
+    </div>
+  </div>
+  ${rf}
+</div>
+
+<!-- 07 · AMBULATÓRIO DIGITAL DE ALTO RISCO -->
+<div class="page">${rt(sec('6', C.purple, 'Alto risco', 'Ambulatório digital de alto risco', 'A gestante de alto risco não deve permanecer sem avaliação especializada enquanto aguarda o serviço de referência.'))}
+  <div class="section-body">
+    ${card(P.purple, 'Critério assistencial para gestantes de alto risco', li([
+      'Toda gestante classificada como alto risco gestacional deve ter teleconsulta pelo Piauí Saúde Digital em até 7 dias.',
+      'Nos casos de maior gravidade clínica ou obstétrica, a avaliação deve ocorrer em até 72 horas.',
+      'A conduta da teleconsulta deve orientar seguimento, exames pendentes, sinais de alarme e destino assistencial.',
+    ], P.purple))}
+    <div style="display:flex;align-items:flex-start;gap:8px;margin:16px 0">
+      ${revStep(1, P.orange, 'Estratifica', 'Atenção Primária à Saúde/hospital registra risco na caderneta ou prontuário.', true)}
+      ${revStep(2, P.purple, 'Fila única', 'Gestantes de alto risco entram em fila regulada e transparente.', true)}
+      ${revStep(3, P.orange, 'Teleconsulta', 'Obstetra orienta plano de cuidado enquanto aguarda referência.', true)}
+      ${revStep(4, P.purple, 'Busca ativa', 'Faltosas e puérperas de risco com alertas D1, D3, D7 e D42.', false)}
+    </div>
+    <div style="display:grid;grid-template-columns:1fr 1fr;gap:14px">
+      ${card(P.orange, 'Quem priorizar', li(['Hipertensão, pré-eclâmpsia precoce ou HELLP', 'Diabetes prévio ou insulinodependente', 'Cardiopatia, doença respiratória ou renal', 'Pielonefrite, infecção grave ou sepse prévia', 'Placenta prévia/acretismo, anemia grave', 'História de óbito fetal ou puérpera de risco'], P.orange))}
+      ${card(P.teal, 'Produto esperado da teleconsulta', `<p style="font-size:12.5px;color:var(--ink);line-height:1.5;margin-bottom:10px">Plano individual de cuidado: exames pendentes, medicações, sinais de alarme, maternidade de referência, rota de transporte, data da próxima avaliação e responsabilidade da Atenção Primária à Saúde.</p><p style="font-size:11px;color:var(--muted);margin:0;border-top:2px solid ${P.teal};padding-top:8px">Indicador de processo: proporção de gestantes de alto risco com teleconsulta no prazo definido.</p>`)}
+    </div>
+  </div>
+  ${rf}
+</div>
+
+<!-- 08 · PRÉ-NATAL FORTE, Atenção Primária à Saúde PREPARADA -->
+<div class="page">${rt(sec('7', C.green, 'Atenção básica', 'Pré-natal oportuno e Atenção Primária à Saúde preparada', 'A redução da mortalidade materna requer risco identificado, acompanhamento longitudinal e equipes capacitadas.'))}
+  <div class="section-body">
+    <div style="display:grid;grid-template-columns:1fr 1fr;gap:14px">
+      ${card(P.teal, 'Mínimo de 7 consultas pré-natais', `<p style="font-size:12px;color:var(--muted);margin:0;line-height:1.45">Acompanhamento mais próximo, com registro do risco, sinais de alarme, exames e plano de parto/referência.</p>`)}
+      ${card(P.pink, 'Educação continuada das equipes', `<p style="font-size:12px;color:var(--muted);margin:0;line-height:1.45">Capacitação permanente das equipes de atenção básica para manejo inicial, sinais de gravidade, protocolos e uso dos fluxos digitais.</p>`)}
+      ${card(P.orange, 'Busca ativa de faltosas', `<p style="font-size:12px;color:var(--muted);margin:0;line-height:1.45">Alertas para ausência em consulta, exames pendentes, puerpério de risco e gestantes sem consulta em tempo adequado.</p>`)}
+      ${card(P.purple, 'Integração Atenção Primária à Saúde · regional · referência', `<p style="font-size:12px;color:var(--muted);margin:0;line-height:1.45">Linha de cuidado com responsabilidades claras, contrarreferência após alta e seguimento puerperal em D7 e D42.</p>`)}
+    </div>
+    <div class="alerta verde" style="margin-top:16px"><div class="alerta-icon">${icon('clipboard-list')}</div><div><h4>Aplicação prática na rede</h4>${li(['Toda gestante com risco identificado recebe plano de cuidado e data da próxima avaliação.', 'A UBS acompanha faltas, exames pendentes, pressão arterial, sinais de alarme e puerpério.', 'As equipes regionais utilizam protocolos padronizados para hipertensão, hemorragia, sepse e causas clínicas.', 'A gestante de alto risco é inserida em teleconsulta enquanto aguarda o serviço de referência.'], P.green)}</div></div>
+  </div>
+  ${rf}
+</div>
+
+<!-- 09 · PROTOCOLOS POR CAUSA DE ÓBITO -->
+<div class="page">${rt(sec('8', C.pink, 'Protocolos', 'Protocolos por causa de óbito', 'A resposta precisa ser clínica, operacional e mensurável.'))}
+  <div class="section-body">
+    ${[
+      { c: P.pink, t: 'Hipertensão / eclâmpsia', a: ['Kit eclâmpsia em todos os regionais', 'Sulfato de magnésio e anti-hipertensivos disponíveis', 'Teleobstetrícia obrigatória para PA grave', 'Consulta puerperal precoce para hipertensas'], ind: ['% unidades com MgSO4', 'Tempo PA grave → tratamento', '% gatilhos com teleobstetrícia'] },
+      { c: P.orange, t: 'Hemorragia / parto', a: ['Estratificação de risco hemorrágico', 'Kit hemorragia e uterotônicos', 'Ácido tranexâmico quando indicado', 'Rota de sangue e transferência segura'], ind: ['Tempo diagnóstico → uterotônico/TXA', 'Disponibilidade de sangue', 'Adesão ao checklist'] },
+      { c: P.teal, t: 'Infecção / sepse / ITU', a: ['Bundle sepse materna', 'Antibiótico em até 1 hora na suspeita', 'Rastreio e reavaliação de ITU', 'Protocolo de pielonefrite e infecção puerperal'], ind: ['Tempo suspeita → antibiótico', '% bundle completo', '% ITU reavaliada'] },
+    ].map(g => `<div class="alerta" style="border-left:5px solid ${g.c}"><div style="display:grid;grid-template-columns:1.4fr 1fr;gap:18px;min-width:0;width:100%"><div><h4 style="font-family:'Bricolage Grotesque',sans-serif;font-size:16px;color:var(--ink);margin-bottom:8px">${g.t}</h4><p style="font-size:11px;font-weight:700;text-transform:uppercase;letter-spacing:.06em;color:var(--muted);margin-bottom:4px">Ações assistenciais</p>${li(g.a, g.c)}</div><div style="background:#f7f8fb;border-radius:10px;padding:12px 14px"><p style="font-size:11px;font-weight:800;text-transform:uppercase;letter-spacing:.06em;color:var(--navy);margin-bottom:4px">Indicadores</p>${li(g.ind, g.c)}</div></div></div>`).join('')}
+    <div class="alerta azul" style="margin-top:4px"><div class="alerta-icon">${icon('info')}</div><div><h4>Causas clínicas e causas não especificadas</h4><p>Cardiopatias, diabetes, doenças respiratórias, causas O95/não especificadas e eventos sentinela devem gerar investigação estruturada e revisão do percurso assistencial, com classificação de evitabilidade e dos três atrasos.</p></div></div>
+  </div>
+  ${rf}
+</div>
+
+<!-- 10 · LINHA DE CUIDADO MATERNO-INFANTIL -->
+<div class="page">${rt(sec('9', C.teal, 'Linha de cuidado', 'Linha de cuidado materno-infantil', 'Da identificação precoce ao cuidado especializado: um fluxo único, regionalizado e monitorado.'))}
+  <div class="section-body">
+    <div style="position:relative;padding-left:8px">
+      ${[
+        { c: P.teal, t: '1. Identificação na Atenção Primária à Saúde', d: 'Cadastro, pré-natal, estratificação de risco, exames e sinais de alarme.' },
+        { c: P.pink, t: '2. Acompanhamento próximo', d: 'Mínimo de 7 consultas pré-natais, busca ativa de faltosas e plano de cuidado.' },
+        { c: P.orange, t: '3. Alto risco no Piauí Saúde Digital', d: 'Teleconsulta em até 7 dias; casos graves em até 72 horas.' },
+        { c: P.purple, t: '4. Urgência no hospital regional', d: 'Gatilho clínico, estabilização e teleobstetrícia 24h com obstetra de plantão.' },
+        { c: P.green, t: '5. Referência e contrarreferência', d: 'Transferência segura quando indicada, alta com plano e retorno à Atenção Primária à Saúde/puerpério.' },
+      ].map((s, i, arr) => `<div style="display:flex;gap:16px;align-items:stretch;margin-bottom:${i === arr.length - 1 ? 0 : 12}px">
+        <div style="flex-shrink:0;display:flex;flex-direction:column;align-items:center;width:34px"><span style="width:32px;height:32px;border-radius:50%;background:${s.c};color:#fff;display:flex;align-items:center;justify-content:center;font-weight:800;font-size:14px">${i + 1}</span>${i === arr.length - 1 ? '' : `<span style="flex:1;width:3px;background:${s.c}30;margin:2px 0"></span>`}</div>
+        <div style="flex:1;background:#fff;border:1px solid var(--line);border-radius:12px;padding:14px 18px;box-shadow:0 4px 14px -10px rgba(20,35,60,.3)"><h4 style="font-family:'Bricolage Grotesque',sans-serif;font-size:15px;color:var(--ink);margin:0 0 3px">${esc(s.t)}</h4><p style="margin:0;font-size:12px;color:var(--muted);line-height:1.4">${esc(s.d)}</p></div>
+      </div>`).join('')}
+    </div>
+    <div class="alerta azul" style="margin-top:16px"><div class="alerta-icon">${icon('target')}</div><div><h4>Princípio operacional</h4><p>Cada etapa deve gerar registro, indicador e responsabilidade definida. O cuidado não termina na transferência: retorna à Atenção Primária à Saúde com plano de acompanhamento e vigilância puerperal.</p></div></div>
+  </div>
+  ${rf}
+</div>
+
+<!-- 11 · SÍNTESE DAS MEDIDAS ASSISTENCIAIS -->
+<div class="page">${rt(sec('10', C.gold, 'Síntese', 'Síntese das medidas assistenciais', 'Conjunto de ações apresentadas à Secretaria de Saúde para resposta imediata à mortalidade materna em 2026.'))}
+  <div class="section-body">
+    <div class="carta"><div class="carta-accent"></div>
+      <h3>Carta de recomendação - Pacto pelas Crianças do Piauí</h3>
+      <p class="sub-carta">Conjunto de ações apresentadas à Secretaria de Saúde para resposta imediata à mortalidade materna em 2026 · Coordenação: Isabel Fonteles</p>
+      <ul class="carta-lista">
+        <li>Garantir teleconsulta pelo Piauí Saúde Digital para toda gestante de alto risco em até 7 dias; casos graves em até 72 horas.</li>
+        <li>Organizar a rede de urgência: gestantes em urgência/emergência procuram hospitais regionais de referência.</li>
+        <li>Permitir que o clínico acione, pela plataforma Piauí Primeira Infância, obstetra de plantão 24h para orientar tratamento, estabilização e transferência.</li>
+        <li>Reforçar educação continuada para equipes da atenção básica e hospitais regionais.</li>
+        <li>Assegurar mínimo de 7 consultas pré-natais e busca ativa de faltosas, puérperas e gestantes de risco.</li>
+        <li>Estabelecer e monitorar protocolos para hipertensão/eclâmpsia, hemorragia, sepse/infecção, causas clínicas e puerpério.</li>
+      </ul>
+      <p style="font-family:'Fraunces',serif;color:rgba(255,255,255,.9);font-size:13px;line-height:1.5;margin-top:18px;padding-top:16px;border-top:1px solid rgba(255,255,255,.14)"><strong style="color:#fff">Formulação final —</strong> A resposta à mortalidade materna depende de integração entre atenção básica, hospitais regionais, regulação, teleobstetrícia, saúde digital e protocolos clínicos monitorados por indicadores semanais.</p>
+      <div class="carta-assinatura"><div class="avatar">IF</div><div><strong>Isabel Fonteles</strong><span>Coordenadora do Pacto pelas Crianças</span></div></div>
+    </div>
+    <div class="fontes-box"><h4>Base de apoio</h4><ul><li>Planilhas SESAPI/SIM/SINASC Federal; dados de razão de mortalidade materna do Piauí e regiões 2022–2026; protocolos e materiais técnicos do Piauí Primeira Infância; Ministério da Saúde e OMS.</li></ul></div>
+  </div>
+  <div class="brand-strip" style="margin-top:auto"></div>
+  ${rf}
+</div>
+
 </body></html>`
 }
 

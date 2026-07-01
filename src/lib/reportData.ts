@@ -7,7 +7,8 @@
 import OpenAI from 'openai'
 import { queryMySQL } from '@/lib/mysql'
 import { parseLocation, cityFilter, type LocationFilter } from '@/lib/locationFilter'
-import type { ReportData, ReportNarrative, ReportCarretinha } from '@/lib/reportTemplate'
+import type { ReportData, ReportNarrative, ReportCarretinha, MatReportInput } from '@/lib/reportTemplate'
+import type { Recomendacoes } from '@/lib/presentationTemplate'
 
 const openai = new OpenAI({ apiKey: process.env.OPENAI_API_KEY })
 const MODEL = process.env.OPENAI_MODEL ?? 'gpt-4o'
@@ -94,6 +95,68 @@ export interface AggregatedReport {
 }
 
 /** Reúne todos os indicadores do relatório Piauí e gera a narrativa de IA. */
+/**
+ * Agregação LEVE — só mortalidade materna (sem IA, sem os ~16 endpoints).
+ * Usada pelo /api/gerar-relatorio-materna para o relatório focado.
+ */
+export async function aggregateMortalidadeMaterna(req: Request): Promise<MatReportInput> {
+  const origin = new URL(req.url).origin
+  // Aceita o NOME da cidade (mesmo formato do /api/mortalidade-materna-metrics
+  // e do que a MortalidadeMaternaView já possui). Vazio = estadual.
+  const cidadeNome = (new URL(req.url).searchParams.get('cidade') ?? '').trim() || undefined
+
+  const j = async (path: string): Promise<AnyObj> => {
+    for (let attempt = 1; attempt <= 2; attempt++) {
+      try {
+        const r = await fetch(`${origin}${path}`, { cache: 'no-store' })
+        if (r.ok) return await r.json()
+      } catch { /* tenta de novo */ }
+    }
+    return {}
+  }
+
+  const filtros = cidadeNome ? await j('/api/filtros') : {}
+  const cidadeObj = cidadeNome ? (filtros.cidades ?? []).find((c: AnyObj) => c.nome === cidadeNome) : undefined
+  const territObj = cidadeObj?.territorioId
+    ? (filtros.territorios ?? []).find((t: AnyObj) => t.id === cidadeObj.territorioId)
+    : undefined
+  const escopo: 'municipal' | 'estadual' = cidadeNome ? 'municipal' : 'estadual'
+  const municipio = cidadeNome ?? 'Piauí (Estado)'
+  const cidadePgQs = cidadeNome ? `&cidade=${encodeURIComponent(cidadeNome)}` : ''
+
+  const [matMunR, matPiR] = await Promise.all([
+    j(`/api/mortalidade-materna-metrics?x=1${cidadePgQs}`),
+    j(`/api/mortalidade-materna-metrics?x=1`),
+  ])
+
+  const tendArr: AnyObj[] = matMunR.porAno ?? []
+  let matTend: 'up' | 'down' | 'neutral' = 'neutral'
+  let matTendLabel = 'Estável'
+  if (tendArr.length >= 2) {
+    const first = num(tendArr[0].taxa), last = num(tendArr.at(-1)?.taxa)
+    if (last > first * 1.05) { matTend = 'up'; matTendLabel = 'Crescente' }
+    else if (last < first * 0.95) { matTend = 'down'; matTendLabel = 'Decrescente' }
+  }
+
+  const now = new Date()
+  return {
+    municipio, escopo,
+    mesAno: `${cap(MESES[now.getMonth()])}/${now.getFullYear()}`,
+    dataGeracao: now.toLocaleDateString('pt-BR'),
+    mesorregiao: escopo === 'estadual' ? 'Todos os territórios' : (territObj?.nome ?? '—'),
+    matBrasil: BR_MAT,
+    matPiaui: num(matPiR.taxa) || null,
+    matMun: num(matMunR.taxa),
+    matObitos: num(matMunR.obitos),
+    matTendencia: matTend,
+    matTendLabel,
+    matPorAno: (matMunR.porAno ?? []).map((r: AnyObj) => ({ ano: num(r.ano), taxa: num(r.taxa), obitos: num(r.obitos) })),
+    matAnoRecente: num(matMunR.anoRecente) || null,
+    matPorCausa: matMunR.porCausa ?? null,
+    matPorCausaPorAno: (matMunR.porCausaPorAno ?? []).map((r: AnyObj) => ({ ano: num(r.ano), diretas: num(r.diretas), indiretas: num(r.indiretas), total: num(r.total) })),
+  }
+}
+
 export async function aggregateReport(req: Request): Promise<AggregatedReport> {
   const loc = parseLocation(req)
   const origin = new URL(req.url).origin
@@ -130,7 +193,7 @@ export async function aggregateReport(req: Request): Promise<AggregatedReport> {
   /* coleta paralela */
   const [
     demo, saude, nut, edu, par, seg,
-    matMunR, matPiR, infIMunR, infIPiR, infNeoR, infPosR, cob, carr,
+    matMunR, matPiR, infIMunR, infIPiR, infNeoR, infPosR, cob, carr, obitos2026R,
     faixaRows, mesesRows,
   ] = await Promise.all([
     j(`/api/dashboard-metrics${q}`),
@@ -147,6 +210,7 @@ export async function aggregateReport(req: Request): Promise<AggregatedReport> {
     j(`/api/mortalidade-infantil-metrics?grupo=Pós-neonatal${cidadePgQs}`),
     j(`/api/cobertura-vacinal-metrics?vacina=BCG${cidadePgQs}`),
     j(`/api/carretinha-metrics${cidadePgQs ? `?${cidadePgQs.slice(1)}` : ''}`),
+    j(`/api/obitos-maternos-2026`),
     queryMySQL<{ f03: number; f45: number; f6: number }>(sqlFaixa(loc)),
     queryMySQL<{ ano: number; mes: number; n: number }>(sqlMesesParto(loc)),
   ])
@@ -254,6 +318,7 @@ export async function aggregateReport(req: Request): Promise<AggregatedReport> {
     matPorAno: (matMunR.porAno ?? []).map((r: AnyObj) => ({ ano: num(r.ano), taxa: num(r.taxa), obitos: num(r.obitos) })),
     matAnoRecente: num(matMunR.anoRecente) || null,
     matPorCausa: matMunR.porCausa ?? null,
+    matPorCausaPorAno: (matMunR.porCausaPorAno ?? []).map((r: AnyObj) => ({ ano: num(r.ano), diretas: num(r.diretas), indiretas: num(r.indiretas), total: num(r.total) })),
     infBrasil: BR_INF, infPiaui: num(infIPiR.taxaTotais) || null, infMun: num(infIMunR.taxaTotais), infTable,
     infPorAno: (infIMunR.porAno ?? []).map((r: AnyObj) => ({ ano: num(r.ano), taxa: num(r.taxaTotais), obitos: num(r.obitosTotais) })),
     infAnoRecente: num(infIMunR.anoRecente) || null,
@@ -321,6 +386,13 @@ export async function aggregateReport(req: Request): Promise<AggregatedReport> {
       porIdade: (carr.porIdade ?? []).map((r: AnyObj) => ({ label: String(r.label), total: num(r.total), pct: num(r.pct) })),
       porZona: (carr.porZona ?? []).map((r: AnyObj) => ({ label: String(r.label), total: num(r.total), pct: num(r.pct) })),
     } as ReportCarretinha : undefined,
+    obitosMaternos2026: (obitos2026R?.rows ?? []).map((r: Record<string, unknown>) => ({
+      ordem: Number(r.ORDEM),
+      idade: String(r.IDADE ?? ''),
+      municipio: String(r['MUNICIPIO-R'] ?? ''),
+      causa: String(r['SCB_DO_SIM/ORIGINAL'] ?? ''),
+      status: String(r['STATUS_DA_INVEST.'] ?? '—'),
+    })),
   }
 
   const narrative = await gerarNarrativa(data)
@@ -460,5 +532,163 @@ Retorne SOMENTE JSON no formato:
       'Em educação, recomendamos verificar junto às escolas privadas e à secretaria a situação real de matrícula antes de definir estratégias.',
       `Na assistência social, contamos com ${estadual ? 'os municípios' : 'o município'} para ampliar a articulação com o CRAS e CREAS, apoiando as famílias identificadas nos dados.`,
     ],
+  }
+}
+
+/* ═══════════════════════════════════════════════════════════════════════════
+   RECOMENDAÇÕES DE IA POR TÓPICO (opcional, sob demanda na apresentação)
+   ═══════════════════════════════════════════════════════════════════════════ */
+
+const TOPICO_LABELS: Record<string, string> = {
+  'demografia': 'Demografia e Cadastro',
+  'saude': 'Saúde das Gestantes',
+  'nutricao': 'Nutrição',
+  'educacao': 'Educação',
+  'parentalidade': 'Parentalidade',
+  'seguranca': 'Assistência Social',
+  'mortalidade-materna': 'Mortalidade Materna',
+  'mortalidade-infantil': 'Mortalidade Infantil',
+  'cobertura-vacinal': 'Cobertura Vacinal',
+  'carretinha': 'Carretinha de Saúde',
+}
+
+/** Extrai o subconjunto de dados relevante para cada tópico (alimenta o prompt da IA). */
+function dadosDoTopico(d: ReportData, id: string): Record<string, unknown> | null {
+  switch (id) {
+    case 'demografia':
+      return {
+        criancas_0_6: d.criancasTotal,
+        faixa_etaria: d.faixa,
+        zona: d.zona,
+        cor_raca: d.cor.map(c => ({ cor: c.label, n: c.total, pct: c.pct })),
+        gestantes: { total: d.gestTotal, adolescentes: d.gestAdolescentes, pct_adolescentes: d.gestPctAdolescentes, alto_risco: d.gestAltoRisco },
+      }
+    case 'saude':
+      return {
+        gestantes_total: d.gestTotal,
+        adolescentes: d.gestAdolescentes, pct_adolescentes: d.gestPctAdolescentes,
+        alto_risco: d.gestAltoRisco,
+        meses_provaveis_parto: d.mesesParto.map(m => ({ mes: m.mes, n: m.n, pct: m.pct })),
+      }
+    case 'mortalidade-materna':
+      return {
+        taxa_municipio: d.matMun, taxa_piaui: d.matPiaui, taxa_brasil: d.matBrasil,
+        obitos: d.matObitos, tendencia: d.matTendLabel,
+        por_ano: d.matPorAno, por_causa: d.matPorCausa,
+      }
+    case 'mortalidade-infantil':
+      return {
+        taxa_municipio: d.infMun, taxa_piaui: d.infPiaui, taxa_brasil: d.infBrasil,
+        por_grupo: d.infTable, por_ano: d.infPorAno,
+      }
+    case 'nutricao':
+      return {
+        classificacao_peso: d.pesoDist.map(p => ({ classe: p.label, n: p.n, pct: p.pct })),
+        avaliacoes_com_dados: { estatura: d.estaturaComDados, imc: d.imcN, cefalico: d.cefalicoComDados, braquial: d.braquialN },
+      }
+    case 'educacao':
+      return {
+        matriculados: d.matriculados, pct_matriculados: d.pctMatriculados, mat_rural: d.matRural,
+        nao_matriculados: d.naoMatriculados, pct_nao_matriculados: d.pctNaoMatriculados, nao_rural: d.naoRural,
+        bncc: d.bncc, encaminhamentos: d.encamEspecialidade,
+      }
+    case 'cobertura-vacinal':
+      return {
+        ano: d.vacAno,
+        vacinas: d.vacinaGrupos.flatMap(g => g.items.map(v => ({ grupo: g.titulo, vacina: v.label, cobertura: v.pct }))),
+      }
+    case 'parentalidade':
+    case 'seguranca':
+      return {
+        familias_monoparentais: d.monoTotal,
+        avaliadas_assistencia: d.assistTotal,
+        beneficio_social: d.bolsaFamilia,
+        acesso_servicos: d.acessoServicos.map(a => ({ servico: a.label, n: a.n, pct: a.pct })),
+        inseguranca_alimentar: { n: d.insegGrave, pct: d.insegPct },
+        saneamento: { familias_sem: d.familiasSemSaneamento, pct_sem: d.pctSemSaneamento },
+        indicadores_vulnerabilidade: (d.indicadores ?? []).map(i => ({ label: i.label, n: i.n, pct_vuln: i.pctVuln })),
+        escolaridade_responsaveis: (d.escolaridadeResponsaveis ?? []).map(e => ({ nivel: e.nivel, total: e.total, pct: e.pct })),
+      }
+    case 'carretinha':
+      return d.carretinha
+        ? {
+            total_atendimentos: d.carretinha.total,
+            com_oculos: d.carretinha.comOculos, pct_oculos: d.carretinha.pctOculos,
+            total_oftalmologia: d.carretinha.totalOftalmologia,
+            municipios_atendidos: d.carretinha.totalMunicipios,
+            por_especialidade: d.carretinha.porEspecialidade,
+          }
+        : null
+    default:
+      return null
+  }
+}
+
+/**
+ * Gera recomendações de IA por tópico, baseadas SOMENTE nos dados reais
+ * filtrados pelos tópicos selecionados. Devolve {} se a IA falhar.
+ */
+export async function gerarRecomendacoes(
+  d: ReportData,
+  topicos: string[],
+  municipio: string,
+): Promise<Recomendacoes> {
+  const ids = (topicos.length ? topicos : Object.keys(TOPICO_LABELS))
+  const dadosFiltrados: Record<string, { titulo: string; dados: Record<string, unknown> }> = {}
+  for (const id of ids) {
+    const dados = dadosDoTopico(d, id)
+    if (dados) dadosFiltrados[id] = { titulo: TOPICO_LABELS[id] ?? id, dados }
+  }
+  if (!Object.keys(dadosFiltrados).length) return {}
+
+  try {
+    const resp = await openai.chat.completions.create({
+      model: MODEL,
+      temperature: 0.3,
+      response_format: { type: 'json_object' },
+      messages: [
+        {
+          role: 'system',
+          content: `Com base nos DADOS REAIS abaixo para ${municipio}, identifique os PRINCIPAIS PROBLEMAS em cada indicador e sugira CONDUTAS PRÁTICAS para resolvê-los.
+
+Para cada tópico relevante, responda no formato JSON:
+{
+  "topicId": {
+    "titulo": "Nome do Tópico",
+    "problemas": ["Problema 1 identificado nos dados...", "Problema 2..."],
+    "recomendacoes": ["Conduta 1 para resolver...", "Conduta 2..."]
+  }
+}
+
+Use EXATAMENTE as chaves (topicId) e o "titulo" fornecidos nos dados de entrada.
+
+REGRAS:
+- Baseie-se APENAS nos dados fornecidos, não invente.
+- Se o indicador está dentro do esperado, mencione isso em vez de forçar um problema.
+- Seja específico (ex: "taxa de 45.2/100mil está acima da nacional 50.9" em vez de "alta mortalidade").
+- Recomendações práticas e acionáveis.
+- Cobertura vacinal é um ÍNDICE (pode passar de 100%); não a trate como proporção simples.
+- Considere o PORTE do local: número pequeno pode representar % alto e vice-versa.
+- 2 a 4 problemas e 2 a 4 recomendações por tópico.
+- Retorne SOMENTE JSON.`,
+        },
+        { role: 'user', content: `DADOS:\n${JSON.stringify(dadosFiltrados)}` },
+      ],
+    })
+    const parsed = JSON.parse(resp.choices[0].message.content!) as Record<string, AnyObj>
+    const out: Recomendacoes = {}
+    for (const id of Object.keys(dadosFiltrados)) {
+      const r = parsed[id]
+      if (!r) continue
+      const problemas = Array.isArray(r.problemas) ? r.problemas.map(String).filter(Boolean).slice(0, 4) : []
+      const recomendacoes = Array.isArray(r.recomendacoes) ? r.recomendacoes.map(String).filter(Boolean).slice(0, 4) : []
+      if (problemas.length || recomendacoes.length) {
+        out[id] = { titulo: String(r.titulo || dadosFiltrados[id].titulo), problemas, recomendacoes }
+      }
+    }
+    return out
+  } catch (err) {
+    console.error('[reportData] gerarRecomendacoes falhou:', err)
+    return {}
   }
 }

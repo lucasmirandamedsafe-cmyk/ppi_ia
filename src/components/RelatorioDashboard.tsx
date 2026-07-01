@@ -5,7 +5,8 @@ import {
   PieChart, Pie, Cell, BarChart, Bar, XAxis, YAxis,
   ResponsiveContainer, LabelList,
 } from 'recharts'
-import { RefreshCw, Users, MapPin, Smile, Heart, ClipboardList, Activity, AlertTriangle, Baby, Palette, HeartPulse } from 'lucide-react'
+import { RefreshCw, Users, MapPin, Smile, Heart, ClipboardList, Activity, AlertTriangle, Baby, Palette, HeartPulse, Stethoscope, Apple, GraduationCap, Shield, Syringe, Truck, Check, Lightbulb } from 'lucide-react'
+import type { LucideIcon } from 'lucide-react'
 import SaudeView from './SaudeView'
 import NutricaoView from './NutricaoView'
 import EducacaoView from './EducacaoView'
@@ -59,6 +60,19 @@ const TABS = [
   { id: 'cobertura-vacinal',   label: 'Cob. Vacinal',   bg: '#7C3AED' },
   { id: 'carretinha',          label: 'Carretinha',     bg: '#0891B2' },
 ]
+
+const TAB_ICONS: Record<string, LucideIcon> = {
+  'demografia':          Users,
+  'saude':               Stethoscope,
+  'nutricao':            Apple,
+  'educacao':            GraduationCap,
+  'parentalidade':       Baby,
+  'seguranca':           Shield,
+  'mortalidade-materna': HeartPulse,
+  'mortalidade-infantil':Activity,
+  'cobertura-vacinal':   Syringe,
+  'carretinha':          Truck,
+}
 
 const COR_COLOR_MAP: Record<string, string> = {
   PARDA:    '#D97706',
@@ -177,11 +191,23 @@ export default function RelatorioDashboard() {
   }
 
   /* ── Apresentação PPTX ─────────────────────────────────────────────────── */
-  const [pptLoading, setPptLoading] = useState(false)
-  async function gerarApresentacao() {
+  const [pptLoading, setPptLoading]         = useState(false)
+  const [showTopicPicker, setShowTopicPicker] = useState(false)
+  const [selectedTopics, setSelectedTopics] = useState<string[]>(TABS.map(t => t.id))
+  const [includeRecomendacoes, setIncludeRecomendacoes] = useState(false)
+
+  const toggleTopic = (id: string) =>
+    setSelectedTopics(prev => prev.includes(id) ? prev.filter(t => t !== id) : [...prev, id])
+
+  async function gerarApresentacao(topicos: string[]) {
+    setShowTopicPicker(false)
     setPptLoading(true)
     try {
-      const res = await fetch(`/api/gerar-pptx${locQuery()}`)
+      const base = locQuery()
+      const sep = base ? '&' : '?'
+      const topicQuery = topicos.length ? `${sep}topicos=${encodeURIComponent(topicos.join(','))}` : ''
+      const recQuery = includeRecomendacoes ? `${base || topicQuery ? '&' : '?'}recomendacoes=true` : ''
+      const res = await fetch(`/api/gerar-pptx${base}${topicQuery}${recQuery}`)
       if (!res.ok) {
         const d = await res.json().catch(() => ({}))
         throw new Error(d.error ?? 'Erro ao gerar apresentação')
@@ -377,17 +403,17 @@ export default function RelatorioDashboard() {
             {relLoading ? 'Gerando…' : 'Gerar Relatório IA'}
           </button>
           <button
-            onClick={gerarApresentacao}
+            onClick={() => setShowTopicPicker(true)}
             disabled={pptLoading}
             className="self-end flex items-center gap-1.5 rounded-lg border transition-all shrink-0 disabled:opacity-60"
             style={{
               background: 'rgba(27,58,107,.08)', borderColor: 'rgba(27,58,107,.35)', color: '#1B3A6B',
               fontSize: 12, fontWeight: 700, letterSpacing: '0.03em', padding: '6px 12px', height: 30,
             }}
-            title="Gerar apresentação (.pptx) com IA"
+            title="Escolher tópicos e gerar apresentação (.pptx) com IA"
           >
             <Presentation className={`w-3.5 h-3.5 ${pptLoading ? 'animate-pulse' : ''}`} />
-            {pptLoading ? 'Gerando…' : 'Gerar Apresentação'}
+            {pptLoading ? 'Gerando…' : 'Personalizar Apresentação'}
           </button>
           <button
             onClick={() => { fetchMetrics(); setSaude(null); if (group === 'gestantes') fetchSaude(true) }}
@@ -713,6 +739,165 @@ export default function RelatorioDashboard() {
         error={relError}
         onClose={() => setRelOpen(false)}
       />
+
+      {/* ── PICKER DE TÓPICOS DA APRESENTAÇÃO ────────────────────────────── */}
+      {showTopicPicker && (
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center p-4"
+          style={{ background: 'rgba(13,31,60,.55)', animation: 'ppiBackdropIn .18s ease-out' }}
+          onClick={() => setShowTopicPicker(false)}
+        >
+          <style>{`
+            @keyframes ppiBackdropIn { from { opacity: 0 } to { opacity: 1 } }
+            @keyframes ppiModalIn { from { opacity: 0; transform: scale(.95) translateY(8px) } to { opacity: 1; transform: scale(1) translateY(0) } }
+          `}</style>
+          <div
+            className="bg-white rounded-2xl shadow-2xl w-full max-w-2xl overflow-hidden flex flex-col"
+            style={{ fontFamily: "'Barlow Condensed', sans-serif", maxHeight: '90vh', animation: 'ppiModalIn .22s cubic-bezier(.16,1,.3,1)' }}
+            onClick={e => e.stopPropagation()}
+          >
+            {/* Header */}
+            <div className="px-6 py-4 flex items-center gap-3 shrink-0" style={{ background: NAVY }}>
+              <div className="w-9 h-9 rounded-xl flex items-center justify-center shrink-0" style={{ background: 'rgba(255,255,255,.12)' }}>
+                <Presentation className="w-4.5 h-4.5 text-white" />
+              </div>
+              <div>
+                <h3 style={{ fontSize: 18, fontWeight: 800, letterSpacing: '0.04em' }} className="text-white uppercase leading-none">
+                  Personalizar Apresentação
+                </h3>
+                <p style={{ fontSize: 12.5, fontFamily: 'Barlow, sans-serif' }} className="text-white/60 mt-1">Selecione os tópicos a incluir no .pptx</p>
+              </div>
+            </div>
+
+            {/* Selecionar / Desmarcar todos */}
+            <div className="px-6 pt-4 flex items-center justify-between shrink-0">
+              <span style={{ fontSize: 12, fontWeight: 700, letterSpacing: '0.08em' }} className="text-slate-400 uppercase">
+                {selectedTopics.length} de {TABS.length} selecionados
+              </span>
+              <div className="flex items-center gap-3">
+                <button
+                  onClick={() => setSelectedTopics(TABS.map(t => t.id))}
+                  style={{ fontSize: 12, fontWeight: 700 }}
+                  className="text-navy uppercase tracking-wide hover:underline"
+                >
+                  Selecionar todos
+                </button>
+                <span className="text-slate-300">·</span>
+                <button
+                  onClick={() => setSelectedTopics([])}
+                  style={{ fontSize: 12, fontWeight: 700 }}
+                  className="text-slate-500 uppercase tracking-wide hover:underline"
+                >
+                  Desmarcar todos
+                </button>
+              </div>
+            </div>
+
+            {/* Cards de tópicos */}
+            <div className="px-6 py-4 grid grid-cols-2 gap-3 overflow-auto">
+              {TABS.map(tab => {
+                const checked = selectedTopics.includes(tab.id)
+                const Icon = TAB_ICONS[tab.id] ?? Palette
+                return (
+                  <button
+                    key={tab.id}
+                    type="button"
+                    onClick={() => toggleTopic(tab.id)}
+                    className="relative flex items-center gap-3 rounded-xl px-3 py-3 text-left transition-all duration-150 select-none"
+                    style={{
+                      background: checked ? `${tab.bg}14` : '#F8FAFC',
+                      border: `1.5px solid ${checked ? `${tab.bg}88` : '#E2E8F0'}`,
+                      borderLeft: `4px solid ${tab.bg}`,
+                      boxShadow: checked ? `0 1px 8px ${tab.bg}1F` : 'none',
+                    }}
+                  >
+                    <div
+                      className="w-9 h-9 rounded-lg flex items-center justify-center shrink-0 transition-all"
+                      style={{ background: checked ? tab.bg : `${tab.bg}1A`, color: checked ? '#fff' : tab.bg }}
+                    >
+                      <Icon className="w-4.5 h-4.5" />
+                    </div>
+                    <span
+                      className="flex-1 min-w-0"
+                      style={{ fontSize: 15.5, fontWeight: checked ? 700 : 600, color: checked ? '#1e293b' : '#64748b', lineHeight: 1.1 }}
+                    >
+                      {tab.label}
+                    </span>
+                    {/* badge de seleção */}
+                    <span
+                      className="w-5 h-5 rounded-full flex items-center justify-center shrink-0 transition-all"
+                      style={{
+                        background: checked ? tab.bg : 'transparent',
+                        border: `1.5px solid ${checked ? tab.bg : '#CBD5E1'}`,
+                      }}
+                    >
+                      {checked && <Check className="w-3 h-3 text-white" strokeWidth={3} />}
+                    </span>
+                  </button>
+                )
+              })}
+            </div>
+
+            {/* Toggle de recomendações */}
+            <div className="px-6 pb-4 shrink-0">
+              <button
+                type="button"
+                onClick={() => setIncludeRecomendacoes(v => !v)}
+                className="w-full flex items-center gap-3 rounded-xl px-4 py-3 text-left transition-all duration-150"
+                style={{
+                  background: includeRecomendacoes ? 'rgba(16,149,109,.08)' : '#F8FAFC',
+                  border: `1.5px solid ${includeRecomendacoes ? 'rgba(16,149,109,.5)' : '#E2E8F0'}`,
+                }}
+              >
+                <div
+                  className="w-9 h-9 rounded-lg flex items-center justify-center shrink-0"
+                  style={{ background: includeRecomendacoes ? '#10956D' : 'rgba(16,149,109,.12)', color: includeRecomendacoes ? '#fff' : '#10956D' }}
+                >
+                  <Lightbulb className="w-4.5 h-4.5" />
+                </div>
+                <div className="flex-1 min-w-0">
+                  <div style={{ fontSize: 15.5, fontWeight: 700, color: '#1e293b', lineHeight: 1.15 }}>
+                    Incluir recomendações baseadas nos dados
+                  </div>
+                  <div style={{ fontSize: 12.5, color: '#64748b', fontFamily: 'Barlow, sans-serif', marginTop: 2, lineHeight: 1.25 }}>
+                    A IA analisa os indicadores selecionados e sugere condutas para os principais problemas identificados
+                  </div>
+                </div>
+                {/* switch */}
+                <span
+                  className="relative shrink-0 rounded-full transition-all duration-200"
+                  style={{ width: 42, height: 24, background: includeRecomendacoes ? '#10956D' : '#CBD5E1' }}
+                >
+                  <span
+                    className="absolute rounded-full bg-white shadow transition-all duration-200"
+                    style={{ width: 18, height: 18, top: 3, left: includeRecomendacoes ? 21 : 3 }}
+                  />
+                </span>
+              </button>
+            </div>
+
+            {/* Ações */}
+            <div className="px-6 py-4 border-t border-border flex items-center justify-end gap-2 shrink-0">
+              <button
+                onClick={() => setShowTopicPicker(false)}
+                style={{ fontSize: 13, fontWeight: 700, padding: '9px 18px' }}
+                className="rounded-lg border border-border text-slate-600 hover:bg-surface uppercase tracking-wide transition-all"
+              >
+                Cancelar
+              </button>
+              <button
+                onClick={() => gerarApresentacao(selectedTopics)}
+                disabled={selectedTopics.length === 0}
+                style={{ fontSize: 13, fontWeight: 700, padding: '9px 22px', background: NAVY }}
+                className="rounded-lg text-white uppercase tracking-wide transition-all disabled:opacity-40 disabled:cursor-not-allowed flex items-center gap-2 hover:brightness-110"
+              >
+                <Presentation className="w-4 h-4" />
+                Gerar Apresentação
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   )
 }

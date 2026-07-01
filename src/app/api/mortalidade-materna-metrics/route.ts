@@ -69,16 +69,36 @@ function sqlPorCausa(cidade?: string) {
   `
 }
 
+// NOVA: evolução por ano de diretas vs indiretas (não só o ano mais recente).
+// Mesmos patterns mojibake-tolerantes de sqlPorCausa ("obst%tricas").
+function sqlPorCausaPorAno(cidade?: string) {
+  const filtro = cidade ? `AND m."localidade (nome)" = '${cidade.replace(/'/g, "''")}'` : ''
+  return `
+    SELECT
+      m."ano (uid)" AS ano,
+      COALESCE(SUM(CASE WHEN m."indicador (nome)" LIKE 'Com causas obst%tricas diretas' AND m."indicador (nome)" NOT LIKE 'Com causas obst%tricas diretas -%' THEN m.valor ELSE 0 END), 0)::int AS diretas,
+      COALESCE(SUM(CASE WHEN m."indicador (nome)" LIKE 'Com causas obst%tricas indiretas' AND m."indicador (nome)" NOT LIKE 'Com causas obst%tricas indiretas -%' THEN m.valor ELSE 0 END), 0)::int AS indiretas,
+      COALESCE(SUM(CASE WHEN m."indicador (nome)" = 'Maternos declarados' THEN m.valor ELSE 0 END), 0)::int AS total
+    FROM mortalidade_materna_completa_pi m
+    WHERE m."indicador (nome)" NOT LIKE '%MIF%' AND m."indicador (nome)" NOT LIKE '%mif%'
+      AND m."estatistica (nome)" = 'Número de óbitos'
+      ${filtro}
+    GROUP BY m."ano (uid)"
+    ORDER BY m."ano (uid)"
+  `
+}
+
 export async function GET(req: Request) {
   const { searchParams } = new URL(req.url)
   const cidade = searchParams.get('cidade') ?? undefined
 
   try {
     const sqlCidade = sqlPorCidade(cidade)
-    const [porAno, porCidade, porCausa] = await Promise.all([
+    const [porAno, porCidade, porCausa, porCausaPorAno] = await Promise.all([
       executeQuery(sqlPorAno(cidade)),
       sqlCidade ? executeQuery(sqlCidade) : Promise.resolve([]),
       executeQuery(sqlPorCausa(cidade)),
+      executeQuery(sqlPorCausaPorAno(cidade)),
     ])
 
     const anoRecente = porAno.at(-1)
@@ -98,6 +118,12 @@ export async function GET(req: Request) {
         cidade: String(r.cidade),
         taxa: Number(r.taxa),
         obitos: Number(r.obitos),
+      })),
+      porCausaPorAno: porCausaPorAno.map((r) => ({
+        ano: Number(r.ano),
+        diretas: Number(r.diretas),
+        indiretas: Number(r.indiretas),
+        total: Number(r.total),
       })),
       porCausa: {
         total: Number(causaRow.total_maternos ?? 0),

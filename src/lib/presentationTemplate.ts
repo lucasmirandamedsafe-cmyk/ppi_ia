@@ -38,6 +38,7 @@ export interface ReportCarretinha {
   porZona: ReportListItem[]
 }
 export interface ReportMatPorAno { ano: number; taxa: number; obitos: number }
+export interface ReportMatPorCausaPorAno { ano: number; diretas: number; indiretas: number; total: number }
 export interface ReportMatPorCausa {
   total: number; diretas: number; aborto: number; hemorragia: number; hipertensao: number
   infeccao: number; indiretas: number; aids: number; circulatorio: number; naoEspecificadas: number
@@ -53,6 +54,8 @@ export interface ReportData {
   matBrasil: number | null; matPiaui: number | null; matMun: number | null; matObitos: number
   matTendencia: 'up' | 'down' | 'neutral'; matTendLabel: string; matPorAno: ReportMatPorAno[]; matAnoRecente: number | null
   matPorCausa: ReportMatPorCausa | null
+  matPorCausaPorAno: ReportMatPorCausaPorAno[]
+  obitosMaternos2026: { ordem: number; idade: string; municipio: string; causa: string; status: string }[]
   infBrasil: number | null; infPiaui: number | null; infMun: number | null; infTable: ReportInfRow[]; infPorAno: ReportMatPorAno[]; infAnoRecente: number | null
   pesoDist: ReportPesoRow[]; estaturaDist: { label: string; n: number; pct: number; n12m: number; nMais12m: number }[]
   cefalicoDist: { label: string; n: number; pct: number; n12m: number; nMais12m: number }[]
@@ -131,6 +134,15 @@ export interface ReportNarrative {
   insights: { titulo: string; texto: string }[]
   cartaBullets: string[]
 }
+
+/* Recomendações de IA por tópico (geradas opcionalmente sob demanda).
+   Chave = id do tópico (ex.: 'mortalidade-materna'). */
+export interface RecomendacaoTopico {
+  titulo: string
+  problemas: string[]
+  recomendacoes: string[]
+}
+export type Recomendacoes = Record<string, RecomendacaoTopico>
 
 /* ═══════════════════════════════════════════════════════════════════════════
    HELPERS
@@ -273,6 +285,40 @@ function loadImg(name: string): string | null {
   } catch {
     return null
   }
+}
+
+/* ── ícones lucide (lucide.dev, MIT) embutidos como SVG data-URI ──
+   pptx não renderiza componentes React; reproduzimos o markup do <LucideIcon>
+   (viewBox 24, stroke currentColor, width 2, caps/joins arredondados). */
+const LUCIDE_NODES: Record<string, string> = {
+  // heart-pulse — usado para Hipertensão
+  'heart-pulse':
+    '<path d="M19 14c1.49-1.46 3-3.21 3-5.5A5.5 5.5 0 0 0 16.5 3c-1.76 0-3 .5-4.5 2-1.5-1.5-2.74-2-4.5-2A5.5 5.5 0 0 0 2 8.5c0 2.3 1.5 4.05 3 5.5l7 7Z"/>' +
+    '<path d="M3.22 12H9.5l.5-1 2 4.5 2-7 1.5 3.5h5.27"/>',
+  // droplet — usado para Hemorragia
+  'droplet':
+    '<path d="M12 22a7 7 0 0 0 7-7c0-2-1-3.9-3-5.5s-3.5-4-4-6.5c-.5 2.5-2 4.9-4 6.5C6 11.1 5 13 5 15a7 7 0 0 0 7 7z"/>',
+  // biohazard — usado para Infecção
+  'biohazard':
+    '<circle cx="12" cy="11.9" r="2"/>' +
+    '<path d="M6.7 3.4c-.9 2.5 0 5.2 2.2 6.7C6.5 9 3.7 9.6 2 11.6"/>' +
+    '<path d="m8.9 10.1 1.4.8"/>' +
+    '<path d="M17.3 3.4c.9 2.5 0 5.2-2.2 6.7 2.4-1.2 5.2-.6 6.9 1.5"/>' +
+    '<path d="m15.1 10.1-1.4.8"/>' +
+    '<path d="M16.7 20.8c-2.6-.4-4.6-2.6-4.7-5.3-.2 2.6-2.1 4.8-4.7 5.2"/>' +
+    '<path d="M12 13.9v1.6"/>' +
+    '<path d="M13.5 5.4c-1-.2-2-.2-3 0"/>' +
+    '<path d="M17 16.4c.7-.7 1.2-1.6 1.5-2.5"/>' +
+    '<path d="M5.5 13.9c.3.9.8 1.8 1.5 2.5"/>',
+}
+
+/** devolve um ícone lucide como SVG data-URI, com a cor (hex sem #) e espessura desejadas */
+function lucideIcon(name: keyof typeof LUCIDE_NODES | string, color: string, strokeWidth = 2): string {
+  const nodes = LUCIDE_NODES[name] ?? ''
+  const svg =
+    `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" ` +
+    `stroke="#${color}" stroke-width="${strokeWidth}" stroke-linecap="round" stroke-linejoin="round">${nodes}</svg>`
+  return 'data:image/svg+xml;base64,' + Buffer.from(svg).toString('base64')
 }
 
 /* ═══════════════════════════════════════════════════════════════════════════
@@ -433,6 +479,98 @@ function addEvolutionChartCard(
     s.addText(fmtVal(v), { x: cx - slot / 2, y: by - 0.26, w: slot, h: 0.22, fontSize: 9.5, bold: true, color: INK, fontFace: FONT_BODY, align: 'center' })
     /* rótulo do ano */
     s.addText(labels[i], { x: cx - slot / 2, y: plotBot + 0.06, w: slot, h: 0.22, fontSize: 10, color: MUTED, fontFace: FONT_BODY, align: 'center' })
+  })
+}
+
+/* gráfico de linhas (multi-série) — desenhado à mão com shapes (linhas + pontos),
+   para renderizar igual em qualquer visualizador. Espelha o padrão do lineChartCausas
+   do relatório HTML: eixo X por ano, legenda no topo, ponto e rótulo de valor por ano.
+   Segmentos ascendentes são tratados com flipV (pptxgen desenha a linha no sentido da box). */
+function addMultiLineChartCard(
+  s: pptxgen.Slide, x: number, y: number, w: number, h: number,
+  title: string, labels: string[],
+  series: { name: string; color: string; values: number[] }[],
+  fmtVal: (n: number) => string = fmt,
+) {
+  s.addShape('roundRect', { x, y, w, h, fill: { color: SURFACE }, line: { color: LINE, width: 0.5 }, rectRadius: 0.06 })
+
+  /* legenda (canto superior direito) — marcador + nome por série, só se houver mais de uma.
+     Desenhada antes do título para sabermos sua borda esquerda e evitar sobreposição. */
+  let legendLeft = x + w - 0.22
+  if (series.length > 1) {
+    let lgX = x + w - 0.24
+    ;[...series].reverse().forEach(se => {
+      const tw = 0.072 * se.name.length + 0.14
+      lgX -= tw
+      s.addText(se.name, { x: lgX, y: y + 0.16, w: tw, h: 0.24, fontSize: 9.5, bold: true, color: MUTED, fontFace: FONT_BODY, valign: 'middle' })
+      lgX -= 0.18
+      s.addShape('rect', { x: lgX, y: y + 0.275, w: 0.14, h: 0.045, fill: { color: se.color } })
+      s.addShape('ellipse', { x: lgX + 0.04, y: y + 0.245, w: 0.1, h: 0.1, fill: { color: se.color } })
+      lgX -= 0.24
+    })
+    legendLeft = lgX + 0.24
+  }
+
+  /* título — limitado à borda esquerda da legenda (com folga) e com auto-shrink p/ caber em 1 linha */
+  const titleW = Math.max(0.6, legendLeft - 0.12 - (x + 0.22))
+  s.addText(title, { x: x + 0.22, y: y + 0.16, w: titleW, h: 0.26, fontSize: 11, bold: true, color: INK, fontFace: FONT_BODY, fit: 'shrink' })
+
+  const n = labels.length
+  if (!n) return
+  const padL = 0.34, padR = 0.34, padTop = 0.8, padBot = 0.46
+  const plotX = x + padL, plotW = w - padL - padR
+  const plotTop = y + padTop, plotBot = y + h - padBot, plotH = plotBot - plotTop
+
+  const vmax = Math.max(...series.flatMap(se => se.values), 1)
+
+  /* linhas de grade horizontais (a última é a base do eixo) */
+  const grid = 3
+  for (let g = 0; g <= grid; g++) {
+    const gy = plotTop + (plotH / grid) * g
+    s.addShape('rect', { x: plotX, y: gy, w: plotW, h: 0.008, fill: { color: g === grid ? LINE : LINE2 } })
+  }
+
+  const px = (i: number) => (n > 1 ? plotX + (plotW / (n - 1)) * i : plotX + plotW / 2)
+  const py = (v: number) => plotBot - (v / vmax) * plotH
+
+  /* segmentos de linha por série — desenhados como retângulos finos rotacionados,
+     pois addShape('line', { flipV }) não renderiza de forma confiável no pptxgenjs */
+  const lineThickness = 0.028
+  series.forEach(se => {
+    for (let i = 0; i < n - 1; i++) {
+      const x1 = px(i), y1 = py(se.values[i])
+      const x2 = px(i + 1), y2 = py(se.values[i + 1])
+      const dx = x2 - x1, dy = y2 - y1
+      const len = Math.sqrt(dx * dx + dy * dy)
+      if (len === 0) continue
+      const angle = Math.atan2(dy, dx)
+      /* o retângulo é desenhado a partir do ponto médio (pptxgen rotaciona ao redor do centro):
+         posicionamos a box centrada no segmento e a rotacionamos pelo ângulo */
+      const midX = (x1 + x2) / 2, midY = (y1 + y2) / 2
+      s.addShape('roundRect', {
+        x: midX - len / 2, y: midY - lineThickness / 2, w: len, h: lineThickness,
+        fill: { color: se.color }, line: { type: 'none' },
+        rectRadius: lineThickness / 2,
+        rotate: (angle * 180) / Math.PI,
+      })
+    }
+  })
+
+  /* pontos + rótulos de valor (depois das linhas, para ficarem por cima) */
+  series.forEach((se, si) => {
+    se.values.forEach((v, i) => {
+      const cx = px(i), cy = py(v)
+      s.addShape('ellipse', { x: cx - 0.06, y: cy - 0.06, w: 0.12, h: 0.12, fill: { color: SURFACE }, line: { color: se.color, width: 1.5 } })
+      /* primeira série rotula acima do ponto, demais abaixo — evita sobreposição */
+      const above = si === 0
+      s.addText(fmtVal(v), { x: cx - 0.45, y: above ? cy - 0.28 : cy + 0.08, w: 0.9, h: 0.2, fontSize: 8.5, bold: true, color: se.color, fontFace: FONT_BODY, align: 'center' })
+    })
+  })
+
+  /* rótulos do eixo X (anos) */
+  labels.forEach((lb, i) => {
+    const cx = px(i)
+    s.addText(lb, { x: cx - 0.45, y: plotBot + 0.1, w: 0.9, h: 0.2, fontSize: 9.5, color: MUTED, fontFace: FONT_BODY, align: 'center' })
   })
 }
 
@@ -1200,10 +1338,28 @@ function addSlideMaternaPI(pres: pptxgen, d: ReportData) {
   const tC = d.matTendencia === 'down' ? GREEN : d.matTendencia === 'up' ? RED : YELLOW
   addStatCard(s, sx + sw + sgap, 3.55, sw, 'Variação', d.matTendLabel, '', tC)
 
+  const temTabela = d.matPorCausaPorAno.length > 0
+  const lowW = temTabela ? CW * 0.56 : CW
   if (d.matPorAno.length) {
-    addEvolutionChartCard(s, MX, 4.95, CW, 1.95,
+    /* gráfico de linha — evolução histórica da taxa (série única, amarelo) */
+    addMultiLineChartCard(s, MX, 4.95, lowW, 1.95,
       `Evolução histórica da taxa de mortalidade materna (${d.matPorAno[0].ano}–${d.matPorAno.at(-1)!.ano})`,
-      d.matPorAno.map(r => String(r.ano)), d.matPorAno.map(r => r.taxa), C_YELLOW, dec)
+      d.matPorAno.map(r => String(r.ano)),
+      [{ name: 'Taxa', color: C_YELLOW, values: d.matPorAno.map(r => r.taxa) }], dec)
+  }
+
+  /* segundo gráfico de linhas — evolução de causas diretas × indiretas por ano */
+  if (temTabela) {
+    const tx = MX + lowW + 0.3
+    const tw = CW - lowW - 0.3
+    const anos = d.matPorCausaPorAno
+    addMultiLineChartCard(s, tx, 4.95, tw, 1.95,
+      `Causas diretas × indiretas por ano (${anos[0].ano}–${anos.at(-1)!.ano})`,
+      anos.map(r => String(r.ano)),
+      [
+        { name: 'Diretas', color: C_ORANGE, values: anos.map(r => r.diretas) },
+        { name: 'Indiretas', color: C_GREEN, values: anos.map(r => r.indiretas) },
+      ], fmt)
   }
   addFooter(s, BRAND_PI)
 }
@@ -1236,16 +1392,184 @@ function addSlideCausasMaternasPI(pres: pptxgen, d: ReportData) {
     s.addText(`Dados referentes ao ano de ${d.matAnoRecente} · Fonte: SIM/DATASUS (Ministério da Saúde).`, { x: MX + 0.1, y: 1.4, w: CW - 0.2, h: 0.18, fontSize: 8, italic: true, color: MUTED, fontFace: FONT_BODY })
   }
 
-  const rows = linhas.map(r => [
-    (r.sub ? '    ' : '') + r.label,
-    fmt(r.n),
-    pct(c.total > 0 ? (r.n / c.total) * 100 : 0),
-  ])
-  rows.push(['Total de óbitos maternos declarados', fmt(c.total), '100%'])
+  s.addText('Óbitos maternos por causa (2026)', { x: MX, y: 1.85, w: CW, h: 0.26, fontSize: 11, bold: true, color: INK, fontFace: FONT_BODY })
 
-  s.addText(`Óbitos maternos por causa${d.matAnoRecente ? ` (${d.matAnoRecente})` : ''}`, { x: MX, y: 1.85, w: CW, h: 0.26, fontSize: 11, bold: true, color: INK, fontFace: FONT_BODY })
-  addTabela(s, MX, 2.2, CW, ['Causa', 'Óbitos', '% do total de maternos'],
-    rows, [CW * 0.5, CW * 0.2, CW * 0.3], C_YELLOW)
+  if (d.matPorCausaPorAno.length) {
+    /* gráfico de linhas — evolução das causas obstétricas diretas × indiretas ao longo dos anos */
+    const anos = d.matPorCausaPorAno
+    addMultiLineChartCard(s, MX, 2.25, CW, 4.35,
+      `Evolução por ano · causas obstétricas diretas × indiretas (${anos[0].ano}–${anos.at(-1)!.ano})`,
+      anos.map(r => String(r.ano)),
+      [
+        { name: 'Diretas', color: C_ORANGE, values: anos.map(r => r.diretas) },
+        { name: 'Indiretas', color: C_GREEN, values: anos.map(r => r.indiretas) },
+      ], fmt)
+  } else {
+    /* fallback — tabela de causas no ano de referência (sem série histórica disponível) */
+    const rows = linhas.map(r => [
+      (r.sub ? '    ' : '') + r.label,
+      fmt(r.n),
+      pct(c.total > 0 ? (r.n / c.total) * 100 : 0),
+    ])
+    rows.push(['Total de óbitos maternos declarados', fmt(c.total), '100%'])
+    addTabela(s, MX, 2.2, CW, ['Causa', 'Óbitos', '% do total de maternos'],
+      rows, [CW * 0.5, CW * 0.2, CW * 0.3], C_YELLOW)
+  }
+  addFooter(s, BRAND_PI)
+}
+
+/* ── SLIDE: ÓBITOS MATERNOS 2026 (casos em acompanhamento) ──────────────── */
+function addSlideObitosMaternos2026PI(pres: pptxgen, d: ReportData) {
+  const rows = d.obitosMaternos2026
+  if (!rows?.length) return
+  const s = pres.addSlide()
+  s.background = { color: PAPER }
+  addTopbar(s, fmtLocPI(d), d.mesAno, BRAND_PI)
+  addBrandStrip(s)
+  addSec(s, '5', C_YELLOW, 'Vigilância', 'Óbitos Maternos — Casos em Acompanhamento', 'Registros de óbito materno no SIM em 2026 · Piauí')
+
+  s.addText(`Total: ${rows.length} casos · Fonte: SIM/DATASUS`, { x: MX + 0.1, y: 1.45, w: CW - 0.2, h: 0.18, fontSize: 8, italic: true, color: MUTED, fontFace: FONT_BODY })
+
+  const tblRows = rows.slice(0, 12).map(r => [
+    String(r.ordem),
+    r.idade,
+    r.municipio,
+    r.causa.length > 50 ? r.causa.substring(0, 48) + '…' : r.causa,
+    r.status,
+  ])
+  addTabela(s, MX, 1.9, CW, ['#', 'Idade', 'Município', 'Causa (CID)', 'Status'],
+    tblRows, [CW * 0.05, CW * 0.08, CW * 0.18, CW * 0.44, CW * 0.25], C_YELLOW)
+  addFooter(s, BRAND_PI)
+}
+
+/* ── SLIDE: PRINCIPAIS CAUSAS IDENTIFICADAS (2026) ──────────────────────── */
+function addSlideCausasIdentificadasPI(pres: pptxgen) {
+  const s = pres.addSlide()
+  s.background = { color: PAPER }
+  addTopbar(s, 'Piauí', '', BRAND_PI)
+  addBrandStrip(s)
+  addSec(s, '5', C_YELLOW, 'Vigilância', 'Principais Causas Identificadas', 'Análise das declarações de óbito materno — 2026')
+
+  s.addText('Predominância de causas obstétricas diretas nas declarações de óbito materno de 2026.',
+    { x: MX, y: 1.45, w: CW, h: 0.24, fontSize: 11, color: INK, fontFace: FONT_BODY })
+
+  /* ── três cards grandes lado a lado: uma categoria por card ──
+     cores vibrantes, emoji no topo, sombra em múltiplas camadas */
+  const cats: { color: string; deep: string; bg: string; icon: string; title: string; sub: string; items: string[] }[] = [
+    { color: 'E11D2A', deep: 'A8121C', bg: 'FCE9EA', icon: 'heart-pulse', title: 'Hipertensão', sub: 'Síndromes hipertensivas da gestação e puerpério', items: ['Eclâmpsia no puerpério', 'Pré-eclâmpsia não especificada'] },
+    { color: 'F97316', deep: 'C2530A', bg: 'FDEEE0', icon: 'droplet',     title: 'Hemorragia',  sub: 'Hemorragias obstétricas', items: ['Hemorragia pós-parto imediato', 'Inércia uterina'] },
+    { color: '0E9DB8', deep: '0A7588', bg: 'E3F4F7', icon: 'biohazard',   title: 'Infecção',    sub: 'Infecções da gestação e do puerpério', items: ['Infecção puerperal', 'Infecção do trato urinário na gravidez'] },
+  ]
+  const gap = 0.36
+  const cardW = (CW - gap * 2) / 3
+  const cardY = 1.9, cardH = 2.92
+  const icoD = 0.7
+  cats.forEach((cat, ci) => {
+    const x = MX + ci * (cardW + gap)
+    /* sombra em duas camadas (deslocada e translúcida) */
+    s.addShape('roundRect', { x: x + 0.07, y: cardY + 0.11, w: cardW, h: cardH, fill: { color: cat.deep, transparency: 86 }, line: { type: 'none' }, rectRadius: 0.12 })
+    s.addShape('roundRect', { x: x + 0.035, y: cardY + 0.055, w: cardW, h: cardH, fill: { color: cat.deep, transparency: 72 }, line: { type: 'none' }, rectRadius: 0.12 })
+    /* corpo do card — branco com borda na cor vibrante */
+    s.addShape('roundRect', { x, y: cardY, w: cardW, h: cardH, fill: { color: SURFACE }, line: { color: cat.color, width: 1.25 }, rectRadius: 0.12 })
+    /* faixa colorida superior */
+    const headH = 1.02
+    s.addShape('roundRect', { x, y: cardY, w: cardW, h: headH, fill: { color: cat.color }, rectRadius: 0.12 })
+    s.addShape('rect', { x, y: cardY + headH - 0.16, w: cardW, h: 0.16, fill: { color: cat.color } })
+    /* ícone/emoji — círculo branco centralizado, sobreposto à faixa */
+    const icoX = x + (cardW - icoD) / 2
+    const icoY = cardY + headH - icoD / 2 - 0.02
+    s.addShape('ellipse', { x: icoX - 0.04, y: icoY - 0.04, w: icoD + 0.08, h: icoD + 0.08, fill: { color: cat.bg }, line: { type: 'none' } })
+    s.addShape('ellipse', { x: icoX, y: icoY, w: icoD, h: icoD, fill: { color: SURFACE }, line: { color: cat.color, width: 1.25 } })
+    /* ícone lucide centralizado no círculo branco, na cor vibrante do card */
+    const glyph = icoD * 0.52
+    s.addImage({ data: lucideIcon(cat.icon, cat.color, 2.1), x: icoX + (icoD - glyph) / 2, y: icoY + (icoD - glyph) / 2, w: glyph, h: glyph })
+    /* título grande centralizado na faixa */
+    s.addText(cat.title, { x: x + 0.12, y: cardY + 0.16, w: cardW - 0.24, h: 0.42, fontSize: 18, bold: true, color: SURFACE, fontFace: FONT_TITLE, align: 'center', valign: 'middle' })
+    /* subtítulo clínico centralizado abaixo do ícone */
+    s.addText(cat.sub, { x: x + 0.2, y: icoY + icoD + 0.04, w: cardW - 0.4, h: 0.5, fontSize: 8.5, color: MUTED, fontFace: FONT_BODY, align: 'center', valign: 'top', lineSpacingMultiple: 1.0 })
+    /* bullets estilizados — marcador na cor vibrante */
+    cat.items.forEach((it, i) => {
+      const by = icoY + icoD + 0.62 + i * 0.46
+      s.addShape('roundRect', { x: x + 0.26, y: by + 0.045, w: 0.12, h: 0.12, fill: { color: cat.color }, line: { type: 'none' }, rectRadius: 0.03 })
+      s.addText(it, { x: x + 0.48, y: by - 0.02, w: cardW - 0.72, h: 0.42, fontSize: 9, color: INK, fontFace: FONT_BODY, valign: 'top', lineSpacingMultiple: 1.05 })
+    })
+  })
+
+  /* ── card inferior: outras condições registradas → chips coloridos ── */
+  const botY = 5.04, botH = 1.78
+  /* sombra do card inferior */
+  s.addShape('roundRect', { x: MX + 0.05, y: botY + 0.08, w: CW, h: botH, fill: { color: '8A6A12', transparency: 84 }, line: { type: 'none' }, rectRadius: 0.12 })
+  s.addShape('roundRect', { x: MX, y: botY, w: CW, h: botH, fill: { color: YELLOW_BG }, line: { color: 'EFC76A', width: 1 }, rectRadius: 0.12 })
+  s.addShape('roundRect', { x: MX, y: botY, w: 0.1, h: botH, fill: { color: C_YELLOW }, rectRadius: 0.05 })
+  s.addShape('rect', { x: MX, y: botY + 0.1, w: 0.05, h: botH - 0.2, fill: { color: C_YELLOW } })
+  /* ícone "+" em círculo amarelo */
+  const bIco = 0.46
+  s.addShape('ellipse', { x: MX + 0.32, y: botY + 0.22, w: bIco, h: bIco, fill: { color: C_YELLOW }, line: { type: 'none' } })
+  s.addText('+', { x: MX + 0.32, y: botY + 0.18, w: bIco, h: bIco, fontSize: 26, bold: true, color: SURFACE, fontFace: FONT_TITLE, align: 'center', valign: 'middle' })
+  s.addText('Outras condições registradas', { x: MX + 0.94, y: botY + 0.22, w: CW - 1.2, h: 0.3, fontSize: 13, bold: true, color: INK, fontFace: FONT_TITLE })
+  s.addText('Casos associados a outras complicações clínicas e obstétricas', { x: MX + 0.94, y: botY + 0.52, w: CW - 1.2, h: 0.24, fontSize: 9, color: MUTED, fontFace: FONT_BODY })
+
+  /* chips/tags coloridos — palette rotativa vibrante */
+  const chips: { txt: string; c: string; bg: string }[] = [
+    { txt: 'Doenças do aparelho circulatório', c: '9333EA', bg: 'F2E6FB' },
+    { txt: 'Doenças respiratórias na gravidez', c: '0EA5B7', bg: 'E0F4F7' },
+    { txt: 'Diabetes mellitus tipo 1', c: 'E11D2A', bg: 'FBE6E7' },
+    { txt: 'Gravidez ectópica', c: 'F97316', bg: 'FDEEE0' },
+    { txt: 'Causa obstétrica não especificada', c: '2563C9', bg: 'E5EDFB' },
+  ]
+  const chipH = 0.34, chipGap = 0.14, rowGap = 0.12
+  const chipX0 = MX + 0.94
+  const maxX = MX + CW - 0.28
+  let chipX = chipX0, chipY = botY + 0.9
+  chips.forEach(ch => {
+    const cw = 0.088 * ch.txt.length + 0.5
+    /* quebra de linha quando estoura a largura */
+    if (chipX + cw > maxX) { chipX = chipX0; chipY += chipH + rowGap }
+    /* pílula colorida */
+    s.addShape('roundRect', { x: chipX, y: chipY, w: cw, h: chipH, fill: { color: ch.bg }, line: { color: ch.c, width: 1 }, rectRadius: chipH / 2 })
+    s.addShape('ellipse', { x: chipX + 0.16, y: chipY + chipH / 2 - 0.05, w: 0.1, h: 0.1, fill: { color: ch.c }, line: { type: 'none' } })
+    s.addText(ch.txt, { x: chipX + 0.34, y: chipY, w: cw - 0.44, h: chipH, fontSize: 8.5, bold: true, color: ch.c, fontFace: FONT_BODY, valign: 'middle' })
+    chipX += cw + chipGap
+  })
+
+  addFooter(s, BRAND_PI)
+}
+
+/* ── SLIDE: ESTRATÉGIA PPI ──────────────────────────────────────────────── */
+function addSlideEstrategiaPPI(pres: pptxgen) {
+  const s = pres.addSlide()
+  s.background = { color: PAPER }
+  addTopbar(s, 'Piauí', '', BRAND_PI)
+  addBrandStrip(s)
+  addSec(s, '5', C_YELLOW, 'Vigilância', 'Estratégia PPI', 'Ações para redução da mortalidade materna')
+
+  const estrategias: { color: string; title: string; desc: string }[] = [
+    { color: C_GREEN,  title: 'Estratificação precoce do risco gestacional', desc: 'Identificação oportuna de gestantes de risco ainda no pré-natal da Atenção Primária, com a classificação de risco registrada e atualizada no PPI.' },
+    { color: C_TEAL,   title: 'Acompanhamento das gestantes de alto risco', desc: 'Monitoramento contínuo e referenciado para serviços especializados, com condutas de obstetrícia de alto risco apoiadas pelo Piauí Saúde Digital.' },
+    { color: 'E11D2A', title: 'Linha de Emergência Obstétrica', desc: 'Acionamento imediato diante de sinais de gravidade — hemorragia, hipertensão grave e infecção/sepse —, com regulação ágil de leito e transporte para a maternidade de referência.' },
+    { color: C_PURPLE, title: 'Piauí Saúde Digital · Telemedicina', desc: 'Telemedicina conectada a todos os hospitais estaduais: teleconsulta, telediagnóstico e segunda opinião especializada para condutas obstétricas sem deslocamento da família.' },
+    { color: C_YELLOW, title: 'Vigilância ativa do puerpério', desc: 'Acompanhamento sistemático no pós-parto — principal janela dos óbitos maternos tardios — para identificação precoce de complicações.' },
+    { color: C_ORANGE, title: 'Monitoramento em tempo real', desc: 'Casos acompanhados pela Plataforma Piauí Primeira Infância, com dados atualizados e rastreabilidade individual de cada gestante.' },
+    { color: C_NAVY,   title: 'Integração entre serviços', desc: 'Conexão entre Atenção Primária, maternidades e serviços especializados para intervenções oportunas em toda a rede de cuidado.' },
+  ]
+
+  const cardH = 0.66, cardGap = 0.1
+  let y = 1.46
+  estrategias.forEach((e, i) => {
+    /* card */
+    s.addShape('roundRect', { x: MX, y, w: CW, h: cardH, fill: { color: SURFACE }, line: { color: LINE, width: 0.5 }, rectRadius: 0.08 })
+    /* barra de acento à esquerda */
+    s.addShape('rect', { x: MX, y, w: 0.07, h: cardH, fill: { color: e.color } })
+    /* badge numerado */
+    const bd = 0.46
+    s.addShape('roundRect', { x: MX + 0.24, y: y + (cardH - bd) / 2, w: bd, h: bd, fill: { color: e.color }, rectRadius: 0.1 })
+    s.addText(String(i + 1), { x: MX + 0.24, y: y + (cardH - bd) / 2, w: bd, h: bd, fontSize: 18, bold: true, color: SURFACE, fontFace: FONT_TITLE, align: 'center', valign: 'middle' })
+    /* título + descrição */
+    s.addText(e.title, { x: MX + 0.92, y: y + 0.1, w: CW - 1.2, h: 0.24, fontSize: 11.5, bold: true, color: INK, fontFace: FONT_TITLE, valign: 'middle' })
+    s.addText(e.desc, { x: MX + 0.92, y: y + 0.34, w: CW - 1.2, h: 0.28, fontSize: 8.6, color: MUTED, fontFace: FONT_BODY, valign: 'top', lineSpacingMultiple: 1.02 })
+    y += cardH + cardGap
+  })
+
   addFooter(s, BRAND_PI)
 }
 
@@ -1410,8 +1734,57 @@ function addSlideCartaPI(pres: pptxgen, n: ReportNarrative, d: ReportData) {
   addFooter(s, BRAND_PI)
 }
 
+/* ── SLIDE EXTRA · RECOMENDAÇÕES DE IA ──────────────────────────────────── */
+function addSlideRecomendacoesPI(pres: pptxgen, d: ReportData, rec: RecomendacaoTopico, accent: string) {
+  const s = pres.addSlide()
+  s.background = { color: NAVY_DEEP }
+  /* fundo navy com profundidade — consistente com a capa */
+  addGradientBand(s, 0, 0, PW, PH, [
+    { pos: 0, color: NAVY }, { pos: 0.55, color: NAVY2 }, { pos: 1, color: NAVY_DEEP },
+  ], 60)
+  /* fio de marca no topo */
+  addStrip6(s, 0, 0.07)
+  /* círculo decorativo translúcido na cor de acento */
+  s.addShape('ellipse', { x: PW - 2.6, y: -1.4, w: 3.6, h: 3.6, fill: { color: accent, transparency: 90 } })
+
+  /* cabeçalho */
+  s.addText('INTELIGÊNCIA · RECOMENDAÇÕES', { x: MX, y: 0.5, w: CW, h: 0.24, fontSize: 11, bold: true, color: accent, fontFace: FONT_BODY, charSpacing: 1.8 })
+  s.addText(`Recomendações — ${rec.titulo}`, { x: MX, y: 0.8, w: CW, h: 0.56, fontSize: 26, bold: true, color: SURFACE, fontFace: FONT_TITLE })
+  s.addShape('rect', { x: MX + 0.02, y: 1.42, w: 0.6, h: 0.04, fill: { color: accent } })
+  s.addText('Análise gerada por IA a partir dos dados reais consolidados deste recorte.', { x: MX, y: 1.52, w: CW, h: 0.22, fontSize: 9, italic: true, color: WHITE_55, fontFace: FONT_BODY })
+
+  const colGap = 0.5
+  const colW = (CW - colGap) / 2
+  const blockY = 2.0, blockH = 4.7
+
+  /* coluna esquerda — pontos de atenção identificados */
+  s.addShape('roundRect', { x: MX, y: blockY, w: colW, h: blockH, fill: { color: SURFACE, transparency: 92 }, line: { color: SURFACE, width: 0.5, transparency: 80 }, rectRadius: 0.08 })
+  s.addShape('rect', { x: MX, y: blockY, w: 0.06, h: blockH, fill: { color: YELLOW } })
+  s.addText('PONTOS DE ATENÇÃO IDENTIFICADOS', { x: MX + 0.28, y: blockY + 0.2, w: colW - 0.5, h: 0.24, fontSize: 11, bold: true, color: YELLOW, fontFace: FONT_BODY, charSpacing: 0.8 })
+  const probs = rec.problemas.slice(0, 6)
+  s.addText(
+    (probs.length ? probs : ['Os indicadores deste tópico estão dentro do esperado para o recorte analisado.'])
+      .map((p, i, arr) => ({ text: p + (i < arr.length - 1 ? '\n' : ''), options: { bullet: { characterCode: '2022', indent: 14 }, color: WHITE_90 } })),
+    { x: MX + 0.28, y: blockY + 0.56, w: colW - 0.5, h: blockH - 0.76, fontSize: 12, fontFace: FONT_BODY, valign: 'top', lineSpacingMultiple: 1.18, paraSpaceAfter: 7 },
+  )
+
+  /* coluna direita — condutas recomendadas */
+  const rx = MX + colW + colGap
+  s.addShape('roundRect', { x: rx, y: blockY, w: colW, h: blockH, fill: { color: SURFACE, transparency: 92 }, line: { color: SURFACE, width: 0.5, transparency: 80 }, rectRadius: 0.08 })
+  s.addShape('rect', { x: rx, y: blockY, w: 0.06, h: blockH, fill: { color: GREEN_L } })
+  s.addText('CONDUTAS RECOMENDADAS', { x: rx + 0.28, y: blockY + 0.2, w: colW - 0.5, h: 0.24, fontSize: 11, bold: true, color: GREEN_L, fontFace: FONT_BODY, charSpacing: 0.8 })
+  const recs = rec.recomendacoes.slice(0, 6)
+  s.addText(
+    (recs.length ? recs : ['Manter o acompanhamento e os registros atualizados na plataforma PPI.'])
+      .map((r, i, arr) => ({ text: r + (i < arr.length - 1 ? '\n' : ''), options: { bullet: { characterCode: '2192', indent: 16 }, color: WHITE_90 } })),
+    { x: rx + 0.28, y: blockY + 0.56, w: colW - 0.5, h: blockH - 0.76, fontSize: 12, fontFace: FONT_BODY, valign: 'top', lineSpacingMultiple: 1.18, paraSpaceAfter: 7 },
+  )
+
+  addFooter(s, BRAND_PI)
+}
+
 /* ── MAIN BUILDER PIAUÍ ────────────────────────────────────────────────── */
-export function buildPresentation(data: ReportData, narrative: ReportNarrative): pptxgen {
+export function buildPresentation(data: ReportData, narrative: ReportNarrative, topicos?: string[], recomendacoes?: Recomendacoes): pptxgen {
   const pres = new pptxgen()
   pres.layout = 'LAYOUT_WIDE'
   pres.author = 'Pacto pelas Crianças · Piauí'
@@ -1419,16 +1792,48 @@ export function buildPresentation(data: ReportData, narrative: ReportNarrative):
   pres.subject = 'Relatório de Indicadores da Primeira Infância'
   pres.company = 'Governo do Estado do Piauí'
 
+  /* Quando `topicos` é fornecido (não-vazio), apenas os slides cujo ID está
+     na lista são gerados. Sem `topicos` → comportamento atual (todos). */
+  const filtrar = Array.isArray(topicos) && topicos.length > 0
+  const want = (id: string) => !filtrar || topicos!.includes(id)
+
+  /* cor de acento por tópico — alinhada à seção correspondente */
+  const ACCENT_TOPICO: Record<string, string> = {
+    'demografia': C_PURPLE,
+    'mortalidade-materna': C_YELLOW,
+    'mortalidade-infantil': C_YELLOW,
+    'nutricao': C_PURPLE,
+    'educacao': C_GREEN,
+    'cobertura-vacinal': C_TEAL,
+  }
+  /* insere o slide de recomendações logo após o slide de dados do tópico */
+  const addRec = (id: string) => {
+    const r = recomendacoes?.[id]
+    if (r) addSlideRecomendacoesPI(pres, data, r, ACCENT_TOPICO[id] ?? C_GOLD)
+  }
+
+  /* Capa, Panorama, Insights e Carta são estruturais — sempre presentes. */
   addSlideCapaPI(pres, data)
   addSlidePanoramaPI(pres, data, narrative)
-  addSlideCriancasPI(pres, data, narrative)
-  addSlideGestantesPI(pres, data, narrative)
-  addSlideMaternaPI(pres, data)
-  addSlideCausasMaternasPI(pres, data)
-  addSlideInfantilPI(pres, data)
-  addSlideNutricaoPI(pres, data, narrative)
-  addSlideEducacaoPI(pres, data, narrative)
-  addSlideVacinasPI(pres, data)
+
+  if (want('demografia')) {
+    addSlideCriancasPI(pres, data, narrative)
+    addSlideGestantesPI(pres, data, narrative)
+    addRec('demografia')
+  }
+  if (want('mortalidade-materna')) {
+    addSlideMaternaPI(pres, data)
+    addSlideCausasMaternasPI(pres, data)
+    addSlideObitosMaternos2026PI(pres, data)
+    addSlideCausasIdentificadasPI(pres)
+    addSlideEstrategiaPPI(pres)
+    addRec('mortalidade-materna')
+  }
+  if (want('mortalidade-infantil')) { addSlideInfantilPI(pres, data);            addRec('mortalidade-infantil') }
+  if (want('nutricao'))             { addSlideNutricaoPI(pres, data, narrative); addRec('nutricao') }
+  if (want('educacao'))             { addSlideEducacaoPI(pres, data, narrative); addRec('educacao') }
+  if (want('cobertura-vacinal'))    { addSlideVacinasPI(pres, data);             addRec('cobertura-vacinal') }
+
   addSlideInsightsPI(pres, narrative, data)
   addSlideCartaPI(pres, narrative, data)
 
