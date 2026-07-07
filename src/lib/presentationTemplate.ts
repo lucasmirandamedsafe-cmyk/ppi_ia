@@ -44,6 +44,30 @@ export interface ReportMatPorCausa {
   infeccao: number; indiretas: number; aids: number; circulatorio: number; naoEspecificadas: number
 }
 
+/* ── IMPLANTAÇÃO (espelha ReportImplantacao de reportTemplate.ts) ───────────
+   área = área de ATUAÇÃO (Saúde / Educação / Assistência Social); território =
+   agregação geográfica. São dois recortes distintos — não confundir. As queries
+   já vêm filtradas por município; porTerritorio só é preenchido no escopo estadual. */
+export interface ReportImplAreaRow { area: string; total: number }
+export interface ReportImplCidadeRow { cidade: string; total: number }
+export interface ReportImplTerritorioRow { territorio: string; total: number }
+export interface ReportImplantacao {
+  profissionais: {
+    porArea: { saude: number; educacao: number; assistencia: number; total: number }
+    porCidade: { cidade: string; saude: number; educacao: number; assistencia: number; total: number }[]
+  }
+  unidades: {
+    total: number
+    porArea: { saude: number; educacao: number; assistencia: number }
+    porCidade: ReportImplCidadeRow[]
+  }
+  solicitacoes: {
+    total: number
+    porArea: ReportImplAreaRow[]           // por área de atuação
+    porTerritorio: ReportImplTerritorioRow[] // só preenchido no escopo estadual
+  }
+}
+
 export interface ReportData {
   municipio: string; escopo: 'municipal' | 'estadual'; mesAno: string; dataGeracao: string; mesorregiao: string
   populacaoEst: string; pop06Est: string; criancasTotal: number
@@ -71,6 +95,7 @@ export interface ReportData {
   insegQuestoes: { pergunta: string; sim: number; nao: number; pctSim: number; pctNao: number }[]
   insegGrave: number; insegRural: number | null; insegPct: number
   carretinha?: ReportCarretinha
+  implantacao?: ReportImplantacao
   criancaCaracterizacao?: { totalCriancas: number; rcn: { sim: number; nao: number; pctSim: number }; paisRcn: { sim: number; nao: number; pctSim: number }; laudo: { sim: number; nao: number; pctSim: number }; problemaSaude: { sim: number; nao: number; pctSim: number }; semCreche: { sim: number; nao: number; pctSim: number }; semPreEscola: { sim: number; nao: number; pctSim: number }; trabalhoInfantil: { sim: number; nao: number; pctSim: number } }
   gestanteCaracterizacao?: { totalGestantes: number; faixaEtaria: { label: string; total: number; pct: number }[]; preNatal: { sim: number; nao: number; pctSim: number }; violencia: { sim: number; nao: number; pctSim: number } }
   comunidades: { comunidade: string; total: number; pct: number }[]
@@ -1783,6 +1808,178 @@ function addSlideRecomendacoesPI(pres: pptxgen, d: ReportData, rec: Recomendacao
   addFooter(s, BRAND_PI)
 }
 
+/* ═══════════════════════════════════════════════════════════════════════════
+   ███  IMPLANTAÇÃO DA PLATAFORMA PPI  ███
+   Estado da adesão à plataforma em três slides: profissionais cadastrados,
+   unidades cadastradas e solicitações de cadastro. Cada recorte é apresentado
+   em DOIS blocos distintos — por ÁREA DE ATUAÇÃO (Saúde / Educação / Assistência
+   Social) e por MUNICÍPIO — nunca combinados. TERRITÓRIO (agregação geográfica)
+   só aparece nas solicitações e apenas no escopo estadual.
+   ═══════════════════════════════════════════════════════════════════════════ */
+
+/* cor por área de atuação — Saúde=verde, Educação=teal, Assistência=laranja */
+const IMPL_COR_SAUDE  = C_GREEN
+const IMPL_COR_EDUC   = C_TEAL
+const IMPL_COR_ASSIST = C_ORANGE
+const implAreaColor = (area: string): string => {
+  const a = norm(area)
+  if (a.includes('saude')) return IMPL_COR_SAUDE
+  if (a.includes('educ')) return IMPL_COR_EDUC
+  if (a.includes('assist')) return IMPL_COR_ASSIST
+  return C_NAVY
+}
+
+/* barras horizontais por categoria — mesmo padrão visual das faixas etárias
+   (rótulo à esquerda, barra arredondada na cor da categoria, valor + % à direita) */
+function addImplBars(
+  s: pptxgen.Slide, x: number, y: number, w: number,
+  items: { label: string; value: number; color: string }[],
+): number {
+  const total = items.reduce((sx, it) => sx + it.value, 0) || 1
+  const max = Math.max(...items.map(it => it.value), 1)
+  const labelW = 1.85, valW = 1.7, rowH = 0.5
+  const barMax = Math.max(w - labelW - valW - 0.2, 0.5)
+  items.forEach((it, i) => {
+    const by = y + i * rowH
+    const bw = Math.max((it.value / max) * barMax, 0.3)
+    s.addText(it.label, { x, y: by, w: labelW, h: 0.34, fontSize: 10, color: MUTED, fontFace: FONT_BODY, valign: 'middle' })
+    s.addShape('roundRect', { x: x + labelW, y: by + 0.04, w: bw, h: 0.26, fill: { color: it.color }, rectRadius: 0.03 })
+    s.addText(`${fmt(it.value)} · ${pct(it.value / total * 100)}`, { x: x + labelW + bw + 0.1, y: by, w: valW, h: 0.34, fontSize: 9.5, bold: true, color: INK, fontFace: FONT_BODY, valign: 'middle' })
+  })
+  return items.length * rowH
+}
+
+/* box de fonte padrão (idêntico ao usado nos demais slides PI) */
+function addImplFonte(s: pptxgen.Slide, texto: string, accent: string) {
+  s.addShape('rect', { x: MX, y: 6.1, w: CW, h: 0.6, fill: { color: SURFACE }, line: { color: LINE, width: 0.4 }, rectRadius: 0.1 })
+  s.addShape('rect', { x: MX, y: 6.1, w: 0.05, h: 0.6, fill: { color: accent } })
+  s.addText('Fonte dos dados', { x: MX + 0.18, y: 6.16, w: 3, h: 0.2, fontSize: 7, bold: true, color: MUTED, fontFace: FONT_BODY })
+  s.addText(texto, { x: MX + 0.18, y: 6.36, w: CW - 0.36, h: 0.2, fontSize: 8, color: MUTED, fontFace: FONT_BODY })
+}
+
+/* três cards de área (Saúde / Educação / Assistência) distribuídos na largura
+   total, seguidos de barras horizontais largas — layout usado por profissionais
+   e unidades, ambos recortados APENAS por área de atuação. */
+function addImplPorArea(
+  s: pptxgen.Slide, tituloBloco: string,
+  saude: number, educacao: number, assistencia: number,
+) {
+  const total = saude + educacao + assistencia || 1
+  const gap = 0.4
+  const cardW = (CW - gap * 2) / 3
+  const cards: [string, number, string][] = [
+    ['Saúde', saude, IMPL_COR_SAUDE],
+    ['Educação', educacao, IMPL_COR_EDUC],
+    ['Assistência Social', assistencia, IMPL_COR_ASSIST],
+  ]
+  cards.forEach(([lbl, v, cor], i) => {
+    addStatCard(s, MX + i * (cardW + gap), 1.7, cardW, lbl, fmt(v), `${pct(v / total * 100)} do total`, cor)
+  })
+
+  /* barras horizontais largas — proporção visual entre as áreas */
+  s.addText(tituloBloco, { x: MX, y: 3.45, w: CW, h: 0.26, fontSize: 11, bold: true, color: INK, fontFace: FONT_BODY })
+  addImplBars(s, MX, 3.9, CW, [
+    { label: 'Saúde', value: saude, color: IMPL_COR_SAUDE },
+    { label: 'Educação', value: educacao, color: IMPL_COR_EDUC },
+    { label: 'Assistência Social', value: assistencia, color: IMPL_COR_ASSIST },
+  ])
+}
+
+/* ── SLIDE · IMPLANTAÇÃO — PROFISSIONAIS CADASTRADOS ───────────────────────
+   Recorte único: por ÁREA de atuação (Saúde / Educação / Assistência Social). */
+function addSlideImplProfissionaisPI(pres: pptxgen, d: ReportData) {
+  const im = d.implantacao
+  if (!im) return
+  const s = pres.addSlide()
+  s.background = { color: PAPER }
+  addTopbar(s, fmtLocPI(d), d.mesAno, BRAND_PI)
+  addBrandStrip(s)
+  addSec(s, '✦', C_TEAL, 'Implantação', 'Profissionais Cadastrados no PPI', 'Adesão dos profissionais à plataforma, por área de atuação')
+
+  const pa = im.profissionais.porArea
+
+  /* faixa de total centralizada acima dos cards de área */
+  s.addText([
+    { text: `${fmt(pa.total)}  `, options: { fontSize: 22, bold: true, color: C_TEAL, fontFace: FONT_TITLE } },
+    { text: 'profissionais cadastrados na plataforma PPI', options: { fontSize: 12, color: MUTED, fontFace: FONT_BODY } },
+  ], { x: MX, y: 1.32, w: CW, h: 0.3, align: 'center', valign: 'middle' })
+
+  addImplPorArea(s, 'Profissionais por área de atuação', pa.saude, pa.educacao, pa.assistencia)
+
+  addImplFonte(s, 'Profissionais cadastrados — Plataforma PPI (Piauí Primeira Infância). Área = área de atuação do profissional.', C_TEAL)
+  addFooter(s, BRAND_PI)
+}
+
+/* ── SLIDE · IMPLANTAÇÃO — UNIDADES CADASTRADAS ────────────────────────────
+   Recorte único: por ÁREA de atuação (Saúde / Educação / Assistência Social). */
+function addSlideImplUnidadesPI(pres: pptxgen, d: ReportData) {
+  const im = d.implantacao
+  if (!im) return
+  const s = pres.addSlide()
+  s.background = { color: PAPER }
+  addTopbar(s, fmtLocPI(d), d.mesAno, BRAND_PI)
+  addBrandStrip(s)
+  addSec(s, '✦', C_TEAL, 'Implantação', 'Unidades Cadastradas no PPI', 'Cobertura de unidades na plataforma, por área de atuação')
+
+  const ua = im.unidades.porArea
+
+  /* faixa de total centralizada acima dos cards de área */
+  s.addText([
+    { text: `${fmt(im.unidades.total)}  `, options: { fontSize: 22, bold: true, color: C_TEAL, fontFace: FONT_TITLE } },
+    { text: 'unidades cadastradas na plataforma PPI', options: { fontSize: 12, color: MUTED, fontFace: FONT_BODY } },
+  ], { x: MX, y: 1.32, w: CW, h: 0.3, align: 'center', valign: 'middle' })
+
+  addImplPorArea(s, 'Unidades por área de atuação', ua.saude, ua.educacao, ua.assistencia)
+
+  addImplFonte(s, 'Unidades cadastradas — Plataforma PPI (Piauí Primeira Infância). Área = área de atuação da unidade.', C_TEAL)
+  addFooter(s, BRAND_PI)
+}
+
+/* ── SLIDE · IMPLANTAÇÃO — SOLICITAÇÕES DE CADASTRO ────────────────────────
+   Card de total + gráfico por ÁREA de atuação. TERRITÓRIO somente no escopo
+   estadual (municipal não exibe território — porTerritorio virá vazio). */
+function addSlideImplSolicitacoesPI(pres: pptxgen, d: ReportData) {
+  const im = d.implantacao
+  if (!im) return
+  const isEst = d.escopo === 'estadual'
+  const s = pres.addSlide()
+  s.background = { color: PAPER }
+  addTopbar(s, fmtLocPI(d), d.mesAno, BRAND_PI)
+  addBrandStrip(s)
+  addSec(s, '✦', C_TEAL, 'Implantação', 'Solicitações de Cadastro', `Pedidos de cadastro na plataforma por área de atuação${isEst ? ' e por território' : ''}`)
+
+  const sol = im.solicitacoes
+
+  /* coluna esquerda — total + por ÁREA de atuação */
+  const colW = isEst ? 5.7 : CW
+  addStatCard(s, MX, 1.5, isEst ? colW : colW / 2 - 0.2, 'Total de solicitações', fmt(sol.total), 'pedidos de cadastro registrados', C_TEAL)
+
+  s.addText('Solicitações por área de atuação', { x: MX, y: 2.95, w: colW, h: 0.26, fontSize: 11, bold: true, color: INK, fontFace: FONT_BODY })
+  const areas = [...sol.porArea].sort((a, b) => b.total - a.total)
+  if (areas.length) {
+    addImplBars(s, MX, 3.35, colW, areas.map(a => ({ label: fmtLabel(a.area), value: a.total, color: implAreaColor(a.area) })))
+  } else {
+    s.addText('Sem solicitações por área no período.', { x: MX, y: 3.35, w: colW, h: 0.4, fontSize: 9.5, italic: true, color: MUTED, fontFace: FONT_BODY })
+  }
+
+  /* coluna direita — por TERRITÓRIO (somente estadual) */
+  if (isEst) {
+    const colR = MX + colW + 0.45, colRW = PW - colR - MX
+    s.addText('Solicitações por território', { x: colR, y: 1.5, w: colRW, h: 0.26, fontSize: 11, bold: true, color: INK, fontFace: FONT_BODY })
+    const terrs = [...sol.porTerritorio].sort((a, b) => b.total - a.total).slice(0, 14)
+    if (terrs.length) {
+      addTabela(s, colR, 1.9, colRW, ['Território', 'Solicitações'],
+        terrs.map(t => [t.territorio, fmt(t.total)]),
+        [colRW * 0.64, colRW * 0.36], C_TEAL, 0.30)
+    } else {
+      s.addText('Sem solicitações por território no período.', { x: colR, y: 1.9, w: colRW, h: 0.4, fontSize: 9.5, italic: true, color: MUTED, fontFace: FONT_BODY })
+    }
+  }
+
+  addImplFonte(s, `Solicitações de cadastro — Plataforma PPI (Piauí Primeira Infância). Área = área de atuação${isEst ? '; território = agregação geográfica' : ''}.`, C_TEAL)
+  addFooter(s, BRAND_PI)
+}
+
 /* ── MAIN BUILDER PIAUÍ ────────────────────────────────────────────────── */
 export function buildPresentation(data: ReportData, narrative: ReportNarrative, topicos?: string[], recomendacoes?: Recomendacoes): pptxgen {
   const pres = new pptxgen()
@@ -1815,6 +2012,15 @@ export function buildPresentation(data: ReportData, narrative: ReportNarrative, 
   /* Capa, Panorama, Insights e Carta são estruturais — sempre presentes. */
   addSlideCapaPI(pres, data)
   addSlidePanoramaPI(pres, data, narrative)
+
+  /* Implantação da plataforma PPI — profissionais, unidades e solicitações.
+     Só entra quando a camada de dados popula `data.implantacao`. */
+  if (data.implantacao && want('implantacao')) {
+    addSlideImplProfissionaisPI(pres, data)
+    addSlideImplUnidadesPI(pres, data)
+    addSlideImplSolicitacoesPI(pres, data)
+    addRec('implantacao')
+  }
 
   if (want('demografia')) {
     addSlideCriancasPI(pres, data, narrative)
@@ -2119,7 +2325,7 @@ function addRevCausas(pres: pptxgen, mesAno: string, corte: string) {
   const gap = 0.4, cardW = (CW - gap) / 2, cardH = 1.0
   const rows: [string, string, string][] = [
     [REV.navy, 'Doenças clínicas maternas', 'Integração com cardiologia, endocrinologia, neurologia e pneumologia para gestantes clínicas complexas.'],
-    [REV.teal, 'Infecção / sepse / ITU', 'Bundle de sepse materna, antibiótico precoce, rastreio de ITU e protocolo de pielonefrite.'],
+    [REV.teal, 'Infecção / sepse / ITU', 'Protocolo de sepse materna, antibioticoterapia em até 1 hora após suspeita, rastreamento e tratamento oportuno de ITU e protocolo para pielonefrite.'],
     [REV.pink, 'Hipertensão / eclâmpsia', 'Kit eclâmpsia, sulfato de magnésio, anti-hipertensivos e teleobstetrícia para PA grave.'],
     [REV.orange, 'Hemorragia / parto', 'Estratificação de risco hemorrágico, uterotônicos, ácido tranexâmico e rota de sangue.'],
   ]
@@ -2169,8 +2375,8 @@ function addRevAltoRisco(pres: pptxgen, mesAno: string, corte: string) {
     'A gestante de alto risco não deve permanecer sem avaliação especializada enquanto aguarda a referência.')
 
   revCard(s, MX, 1.4, CW, 1.28, REV.purple, 'Critério assistencial para gestantes de alto risco', [
-    'Toda gestante de alto risco gestacional deve ter teleconsulta pelo Piauí Saúde Digital em até 7 dias.',
-    'Nos casos de maior gravidade clínica ou obstétrica, a avaliação deve ocorrer em até 72 horas.',
+    'Toda gestante classificada como alto risco deve ter teleconsulta pelo Piauí Saúde Digital em até 72 horas.',
+    'Gestantes de risco habitual em condições especiais devem ser avaliadas em até 7 dias.',
     'A conduta deve orientar seguimento, exames pendentes, sinais de alarme e destino assistencial.',
   ])
 
@@ -2228,7 +2434,7 @@ function addRevProtocolos(pres: pptxgen, mesAno: string, corte: string) {
   const grupos: { c: string; t: string; a: string[]; ind: string[] }[] = [
     { c: REV.pink, t: 'Hipertensão / eclâmpsia', a: ['Kit eclâmpsia em todos os regionais', 'Sulfato de magnésio e anti-hipertensivos', 'Teleobstetrícia obrigatória para PA grave', 'Consulta puerperal precoce para hipertensas'], ind: ['% unidades com MgSO4', 'Tempo PA grave → tratamento', '% gatilhos com teleobstetrícia'] },
     { c: REV.orange, t: 'Hemorragia / parto', a: ['Estratificação de risco hemorrágico', 'Kit hemorragia e uterotônicos', 'Ácido tranexâmico quando indicado', 'Rota de sangue e transferência segura'], ind: ['Tempo diagnóstico → uterotônico/TXA', 'Disponibilidade de sangue', 'Adesão ao checklist'] },
-    { c: REV.teal, t: 'Infecção / sepse / ITU', a: ['Bundle sepse materna', 'Antibiótico em até 1 hora na suspeita', 'Rastreio e reavaliação de ITU', 'Protocolo de pielonefrite e infecção puerperal'], ind: ['Tempo suspeita → antibiótico', '% bundle completo', '% ITU reavaliada'] },
+    { c: REV.teal, t: 'Infecção / sepse / ITU', a: ['Protocolo de sepse materna', 'Antibioticoterapia em até 1 hora após suspeita', 'Rastreamento e tratamento oportuno de ITU', 'Protocolo para pielonefrite e infecção puerperal'], ind: ['Tempo suspeita → antibiótico', '% protocolo completo', '% ITU tratada'] },
   ]
   const cardH = 1.5, cardGap = 0.1
   let y = 1.34
@@ -2262,7 +2468,7 @@ function addRevLinhaCuidado(pres: pptxgen, mesAno: string, corte: string) {
   const etapas: [string, string, string][] = [
     [REV.teal, 'Identificação na APS', 'Cadastro, pré-natal, estratificação de risco, exames e sinais de alarme.'],
     [REV.pink, 'Acompanhamento próximo', 'Mínimo de 7 consultas pré-natais, busca ativa de faltosas e plano de cuidado.'],
-    [REV.orange, 'Alto risco no Piauí Saúde Digital', 'Teleconsulta em até 7 dias; casos graves em até 72 horas.'],
+    [REV.orange, 'Alto risco no Piauí Saúde Digital', 'Alto risco em até 72 horas; risco habitual em condições especiais em até 7 dias.'],
     [REV.purple, 'Urgência no hospital regional', 'Gatilho clínico, estabilização e teleobstetrícia 24h com obstetra de plantão.'],
     [REV.green, 'Referência e contrarreferência', 'Transferência segura quando indicada, alta com plano e retorno à APS/puerpério.'],
   ]
@@ -2298,7 +2504,7 @@ function addRevCarta(pres: pptxgen, mesAno: string, corte: string) {
   s.addText('Ações apresentadas à Secretaria de Saúde para resposta imediata à mortalidade materna em 2026 · Coordenação: Isabel Fonteles', { x: cx + 0.34, y: cy + 0.58, w: cw - 0.68, h: 0.26, fontSize: 9.5, color: WHITE_55, fontFace: FONT_BODY })
 
   const bullets = [
-    'Garantir teleconsulta pelo Piauí Saúde Digital para toda gestante de alto risco em até 7 dias; casos graves em até 72 horas.',
+    'Garantir teleconsulta pelo Piauí Saúde Digital para toda gestante de alto risco em até 72 horas e para gestante de risco habitual em condições especiais em até 7 dias.',
     'Organizar a rede de urgência: gestantes em urgência/emergência procuram hospitais regionais de referência.',
     'Permitir que o clínico acione, pela plataforma, obstetra de plantão 24h para orientar tratamento, estabilização e transferência.',
     'Reforçar educação continuada para equipes da atenção básica e hospitais regionais.',

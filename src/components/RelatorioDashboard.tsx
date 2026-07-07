@@ -5,7 +5,7 @@ import {
   PieChart, Pie, Cell, BarChart, Bar, XAxis, YAxis,
   ResponsiveContainer, LabelList,
 } from 'recharts'
-import { RefreshCw, Users, MapPin, Smile, Heart, ClipboardList, Activity, AlertTriangle, Baby, Palette, HeartPulse, Stethoscope, Apple, GraduationCap, Shield, Syringe, Truck, Check, Lightbulb } from 'lucide-react'
+import { RefreshCw, Users, MapPin, Smile, Heart, ClipboardList, Activity, AlertTriangle, Baby, Palette, HeartPulse, Stethoscope, Apple, GraduationCap, Shield, Syringe, Truck, Check, Lightbulb, Target } from 'lucide-react'
 import type { LucideIcon } from 'lucide-react'
 import SaudeView from './SaudeView'
 import NutricaoView from './NutricaoView'
@@ -16,6 +16,7 @@ import MortalidadeMaternaView from './MortalidadeMaternaView'
 import MortalidadeInfantilView from './MortalidadeInfantilView'
 import CoberturaVacinalView from './CoberturaVacinalView'
 import CarretinhaView from './CarretinhaView'
+import ImplantacaoView from './ImplantacaoView'
 import PiauiMap from './PiauiMap'
 import SearchSelect from './SearchSelect'
 import RelatorioIAModal from './RelatorioIAModal'
@@ -24,6 +25,7 @@ import { Sparkles, Presentation } from 'lucide-react'
 interface ZonaMetrics { rural: number; urbana: number; pctRural: number; pctUrbana: number }
 interface CorEntry  { cor: string; total: number; pct: number }
 interface Metrics   { criancas: number; gestantes: number; zona?: ZonaMetrics; cor?: CorEntry[] }
+interface Populacao { populacao_0_6: number; populacao_total: number }
 
 interface FiltroTerr  { id: number; nome: string }
 interface FiltroCidade { id: number; nome: string; territorioId: number }
@@ -59,6 +61,7 @@ const TABS = [
   { id: 'mortalidade-infantil',label: 'Mort. Infantil', bg: '#1B3A6B' },
   { id: 'cobertura-vacinal',   label: 'Cob. Vacinal',   bg: '#7C3AED' },
   { id: 'carretinha',          label: 'Carretinha',     bg: '#0891B2' },
+  { id: 'implantacao',         label: 'Implantação',    bg: '#0D1F3C' },
 ]
 
 const TAB_ICONS: Record<string, LucideIcon> = {
@@ -150,6 +153,7 @@ function makeDonutLabel(data: { pct: string; value: number }[]) {
 /* ═══════════════════════════════════════════════════════════════════════ */
 export default function RelatorioDashboard() {
   const [metrics, setMetrics]         = useState<Metrics | null>(null)
+  const [populacao, setPopulacao]     = useState<Populacao | null>(null)
   const [saude, setSaude]             = useState<SaudeMetrics | null>(null)
   const [loading, setLoading]         = useState(true)
   const [loadingSaude, setLoadingSaude] = useState(false)
@@ -256,6 +260,13 @@ export default function RelatorioDashboard() {
     }
   }
 
+  async function fetchPopulacao() {
+    try {
+      const res = await fetch(`/api/populacao-metrics${locQuery()}`)
+      if (res.ok) setPopulacao(await res.json())
+    } catch { /* ignore */ }
+  }
+
   async function fetchSaude(force = false) {
     if (saude && !force) return
     setLoadingSaude(true)
@@ -278,6 +289,7 @@ export default function RelatorioDashboard() {
   /* Refaz demografia (e gestantes, se ativo) sempre que o filtro muda. */
   useEffect(() => {
     fetchMetrics()
+    fetchPopulacao()
     setSaude(null)
     if (group === 'gestantes') fetchSaude(true)
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -285,6 +297,14 @@ export default function RelatorioDashboard() {
 
   const criancasVal = loading ? '...' : fmtMil(metrics?.criancas ?? 0)
   const gestantesVal = loading ? '...' : fmtMil(metrics?.gestantes ?? 0)
+
+  /* cobertura = crianças 0-6 cadastradas / população 0-6 */
+  const cobertura = populacao && populacao.populacao_0_6
+    ? (metrics?.criancas ?? 0) / populacao.populacao_0_6 * 100
+    : null
+  const coberturaVal = (loading || !populacao)
+    ? '...'
+    : (cobertura !== null ? cobertura.toFixed(2).replace('.', ',') + '%' : '—')
 
   const zonaRural  = metrics?.zona?.rural  ?? 0
   const zonaUrbana = metrics?.zona?.urbana ?? 0
@@ -416,7 +436,7 @@ export default function RelatorioDashboard() {
             {pptLoading ? 'Gerando…' : 'Personalizar Apresentação'}
           </button>
           <button
-            onClick={() => { fetchMetrics(); setSaude(null); if (group === 'gestantes') fetchSaude(true) }}
+            onClick={() => { fetchMetrics(); fetchPopulacao(); setSaude(null); if (group === 'gestantes') fetchSaude(true) }}
             style={{ width: 30, height: 30 }}
             className="self-end rounded-lg border border-border bg-surface flex items-center justify-center text-slate-400 hover:text-accent hover:border-accent/40 transition-all shrink-0"
           >
@@ -454,7 +474,7 @@ export default function RelatorioDashboard() {
       </nav>
 
       {/* ── KPI ROW (oculto nas tabs com view própria e no modo gestantes) ── */}
-      {!['saude','nutricao','educacao','parentalidade','seguranca','mortalidade-materna','mortalidade-infantil','cobertura-vacinal','carretinha'].includes(activeTab) && !(activeTab === 'demografia' && group === 'gestantes') && <div className="shrink-0 px-4 pt-3 pb-2 flex gap-2">
+      {!['saude','nutricao','educacao','parentalidade','seguranca','mortalidade-materna','mortalidade-infantil','cobertura-vacinal','carretinha','implantacao'].includes(activeTab) && !(activeTab === 'demografia' && group === 'gestantes') && <div className="shrink-0 px-4 pt-3 pb-2 flex gap-2">
         {/* Main KPI — crianças */}
         <div style={{ background: GREEN, minWidth: 148 }} className="rounded-2xl px-4 py-3 flex flex-col shrink-0">
           <div className="flex items-center justify-between">
@@ -463,6 +483,16 @@ export default function RelatorioDashboard() {
           </div>
           <span style={{ fontSize: '2.4rem', fontWeight: 900, lineHeight: 1, color: '#fff', marginTop: 6 }}>{criancasVal}</span>
           <span style={{ fontSize: 15, letterSpacing: '0.15em', color: 'rgba(255,255,255,.8)', marginTop: 4 }} className="font-bold uppercase">CADASTRADAS</span>
+        </div>
+
+        {/* Cobertura KPI */}
+        <div style={{ background: NAVY2, minWidth: 148 }} className="rounded-2xl px-4 py-3 flex flex-col shrink-0">
+          <div className="flex items-center justify-between">
+            <span style={{ fontSize: 14, letterSpacing: '0.12em', color: 'rgba(255,255,255,.8)' }} className="font-bold uppercase">CRIANÇAS DE 0 A 6 ANOS</span>
+            <Target className="w-4 h-4 shrink-0" style={{ color: 'rgba(255,255,255,.35)' }} />
+          </div>
+          <span style={{ fontSize: '2.4rem', fontWeight: 900, lineHeight: 1, color: '#fff', marginTop: 6 }}>{coberturaVal}</span>
+          <span style={{ fontSize: 15, letterSpacing: '0.15em', color: 'rgba(255,255,255,.8)', marginTop: 4 }} className="font-bold uppercase">COBERTURA</span>
         </div>
 
         {/* Breakdown KPIs */}
@@ -499,6 +529,7 @@ export default function RelatorioDashboard() {
             { label: 'MAIS DE 6 CONSULTAS',  value: loadingSaude ? '...' : (saude?.pctMais6        ?? 0).toFixed(2).replace('.',',') + '%', bg: '#EA580C', warn: false, excl: false, Icon: ClipboardList },
             { label: 'ESTRATIFICADAS',       value: loadingSaude ? '...' : (saude?.pctEstratifc    ?? 0).toFixed(2).replace('.',',') + '%', bg: '#DB2777', warn: false, excl: false, Icon: Activity },
             { label: 'EM ALTO RISCO',        value: loadingSaude ? '...' : (saude?.pctAltoRisco    ?? 0).toFixed(2).replace('.',',') + '%', bg: '#0F766E', warn: true,  excl: false, Icon: AlertTriangle },
+            { label: 'COBERTURA (POP. TOTAL)', value: (populacao && populacao.populacao_total) ? (((saude?.total ?? metrics?.gestantes ?? 0) / populacao.populacao_total) * 100).toFixed(2).replace('.',',') + '%' : '...', bg: '#0369A1', warn: false, excl: false, Icon: Target },
           ].map((card, i) => (
             <div key={i} className="rounded-2xl px-4 py-3 flex flex-col flex-1 min-w-0"
               style={{ background: card.bg }}>
@@ -529,9 +560,10 @@ export default function RelatorioDashboard() {
       <div className="flex-1 flex flex-col min-h-0" style={{ display: activeTab === 'mortalidade-infantil' ? 'flex' : 'none' }}><MortalidadeInfantilView cidade={cidadeNome ?? null} onSelectCity={selectCityByName} /></div>
       <div className="flex-1 flex flex-col min-h-0" style={{ display: activeTab === 'cobertura-vacinal'    ? 'flex' : 'none' }}><CoberturaVacinalView    cidade={cidadeNome ?? null} onSelectCity={selectCityByName} /></div>
       <div className="flex-1 flex flex-col min-h-0" style={{ display: activeTab === 'carretinha'           ? 'flex' : 'none' }}><CarretinhaView active={activeTab === 'carretinha'} cidade={cidadeNome ?? null} /></div>
+      <div className="flex-1 flex flex-col min-h-0" style={{ display: activeTab === 'implantacao'          ? 'flex' : 'none' }}><ImplantacaoView         territorio={territorio} cidade={cidade} active={activeTab === 'implantacao'} cidadeNome={cidadeNome ?? null} onSelectCity={selectCityByName} /></div>
 
       {/* ── MAIN CONTENT (demografia + outras tabs) ──────────────────────── */}
-      {!['saude','nutricao','educacao','parentalidade','seguranca','mortalidade-materna','mortalidade-infantil','cobertura-vacinal','carretinha'].includes(activeTab) && (
+      {!['saude','nutricao','educacao','parentalidade','seguranca','mortalidade-materna','mortalidade-infantil','cobertura-vacinal','carretinha','implantacao'].includes(activeTab) && (
       <div className="flex-1 px-4 pb-4 grid min-h-0 gap-3" style={{ gridTemplateColumns: '220px 1fr' }}>
 
         {/* LEFT PANEL ─────────────────────────────────────────────────── */}

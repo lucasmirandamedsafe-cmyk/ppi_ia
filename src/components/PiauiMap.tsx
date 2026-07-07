@@ -94,7 +94,15 @@ function fitVB([bx, by, bw, bh]: [number, number, number, number]): VB {
   return [cx - w / 2, cy - h / 2, w, h]
 }
 
-export default function PiauiMap({ selectedCity, onSelectCity }: { selectedCity?: string; onSelectCity?: (nome: string) => void }) {
+/* interpola do cinza-claro até verde escuro conforme intensidade 0..1 */
+function heatColor(t: number): string {
+  const from = [222, 232, 226]   // #DEE8E2
+  const to   = [13, 95, 60]      // #0D5F3C
+  const c = from.map((f, i) => Math.round(f + (to[i] - f) * Math.max(0, Math.min(1, t))))
+  return `rgb(${c[0]}, ${c[1]}, ${c[2]})`
+}
+
+export default function PiauiMap({ selectedCity, onSelectCity, heatValues }: { selectedCity?: string; onSelectCity?: (nome: string) => void; heatValues?: Record<string, number> }) {
   const [geo, setGeo] = useState<GeoJSON | null>(null)
   const [hovered, setHovered] = useState<string | null>(null)
   const [vb, setVb] = useState<VB>(FULL_VB)
@@ -116,6 +124,12 @@ export default function PiauiMap({ selectedCity, onSelectCity }: { selectedCity?
 
   const selKey = selectedCity ? norm(selectedCity) : ''
   const selected = selKey ? paths.find(p => p.key === selKey) : undefined
+
+  /* escala do mapa de calor (log-suavizada p/ realçar municípios menores) */
+  const heatMax = useMemo(() => {
+    if (!heatValues) return 0
+    return Object.values(heatValues).reduce((m, v) => (v > m ? v : m), 0)
+  }, [heatValues])
 
   /* anima o viewBox (zoom) do estado atual até o alvo */
   useEffect(() => {
@@ -154,11 +168,15 @@ export default function PiauiMap({ selectedCity, onSelectCity }: { selectedCity?
               const isSel = selected && p.key === selected.key
               const isHover = hovered === p.key && !isSel
               const dim = selected && !isSel
+              const heatV = heatValues?.[p.key]
+              const heatFill = heatMax > 0
+                ? heatColor(Math.log1p(heatV ?? 0) / Math.log1p(heatMax))
+                : '#B7C4D6'
               return (
                 <path
                   key={p.key + p.cx}
                   d={p.d}
-                  fill={isSel ? GREEN : isHover ? '#8FA3C0' : dim ? '#D7DEE8' : '#B7C4D6'}
+                  fill={isSel ? GREEN : isHover ? '#8FA3C0' : dim ? '#D7DEE8' : heatFill}
                   stroke={isSel ? '#065F46' : '#FFFFFF'}
                   strokeWidth={isSel ? 1.4 : 0.5}
                   vectorEffect="non-scaling-stroke"

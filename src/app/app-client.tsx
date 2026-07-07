@@ -146,7 +146,7 @@ function LoadingThinking() {
 
 const EMPTY_EXAMPLES = [
   {
-    label: 'Segurança',
+    label: 'Segurança e Proteção',
     accent: '#EC4899',
     bg: 'rgba(236,72,153,0.07)',
     q: 'Quantas famílias estão em insegurança alimentar em Teresina?',

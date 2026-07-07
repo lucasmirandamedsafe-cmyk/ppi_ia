@@ -194,6 +194,7 @@ export async function aggregateReport(req: Request): Promise<AggregatedReport> {
   const [
     demo, saude, nut, edu, par, seg,
     matMunR, matPiR, infIMunR, infIPiR, infNeoR, infPosR, cob, carr, obitos2026R,
+    impl,
     faixaRows, mesesRows,
   ] = await Promise.all([
     j(`/api/dashboard-metrics${q}`),
@@ -211,6 +212,7 @@ export async function aggregateReport(req: Request): Promise<AggregatedReport> {
     j(`/api/cobertura-vacinal-metrics?vacina=BCG${cidadePgQs}`),
     j(`/api/carretinha-metrics${cidadePgQs ? `?${cidadePgQs.slice(1)}` : ''}`),
     j(`/api/obitos-maternos-2026`),
+    j(`/api/implantacao-metrics${q}`),
     queryMySQL<{ f03: number; f45: number; f6: number }>(sqlFaixa(loc)),
     queryMySQL<{ ano: number; mes: number; n: number }>(sqlMesesParto(loc)),
   ])
@@ -393,6 +395,39 @@ export async function aggregateReport(req: Request): Promise<AggregatedReport> {
       causa: String(r['SCB_DO_SIM/ORIGINAL'] ?? ''),
       status: String(r['STATUS_DA_INVEST.'] ?? '—'),
     })),
+    /* IMPLANTAÇÃO — área = área de atuação, território = território (recortes distintos).
+     * As queries do /api/implantacao-metrics já vêm filtradas por município (loc/q).
+     * Território só faz sentido no escopo estadual. */
+    implantacao: {
+      profissionais: {
+        porArea: {
+          saude:       num(impl.profissionais?.porArea?.saude),
+          educacao:    num(impl.profissionais?.porArea?.educacao),
+          assistencia: num(impl.profissionais?.porArea?.assistencia),
+          total:       num(impl.profissionais?.porArea?.total),
+        },
+        porCidade: (impl.profissionais?.porCidade ?? []).map((r: AnyObj) => ({
+          cidade: String(r.cidade), saude: num(r.saude), educacao: num(r.educacao),
+          assistencia: num(r.assistencia), total: num(r.total),
+        })),
+      },
+      unidades: {
+        total: num(impl.unidades?.total),
+        porArea: {
+          saude:       num(impl.unidades?.porArea?.saude),
+          educacao:    num(impl.unidades?.porArea?.educacao),
+          assistencia: num(impl.unidades?.porArea?.assistencia),
+        },
+        porCidade: (impl.unidades?.porCidade ?? []).map((r: AnyObj) => ({ cidade: String(r.cidade), total: num(r.total) })),
+      },
+      solicitacoes: {
+        total: num(impl.solicitacoes?.total),
+        porArea: (impl.solicitacoes?.porArea ?? []).map((r: AnyObj) => ({ area: String(r.area), total: num(r.total) })),
+        porTerritorio: escopo === 'estadual'
+          ? (impl.solicitacoes?.porTerritorio ?? []).map((r: AnyObj) => ({ territorio: String(r.territorio), total: num(r.total) }))
+          : [],
+      },
+    },
   }
 
   const narrative = await gerarNarrativa(data)

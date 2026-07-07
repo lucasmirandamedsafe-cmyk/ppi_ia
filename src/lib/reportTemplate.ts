@@ -46,6 +46,31 @@ export interface ReportMatPorCausa {
   naoEspecificadas: number
 }
 
+/* ── IMPLANTAÇÃO ──────────────────────────────────────────────────────────
+ * área = área de ATUAÇÃO (Saúde / Educação / Assistência Social) — NÃO confundir
+ * com território (agregação geográfica). São dois recortes distintos.
+ * Em relatório MUNICIPAL as queries já vêm filtradas pelo município (loc no /api),
+ * e `solicitacoesPorTerritorio` fica vazio (só faz sentido no escopo estadual). */
+export interface ReportImplAreaRow { area: string; total: number }
+export interface ReportImplCidadeRow { cidade: string; total: number }
+export interface ReportImplTerritorioRow { territorio: string; total: number }
+export interface ReportImplantacao {
+  profissionais: {
+    porArea: { saude: number; educacao: number; assistencia: number; total: number }
+    porCidade: { cidade: string; saude: number; educacao: number; assistencia: number; total: number }[]
+  }
+  unidades: {
+    total: number
+    porArea: { saude: number; educacao: number; assistencia: number }
+    porCidade: ReportImplCidadeRow[]
+  }
+  solicitacoes: {
+    total: number
+    porArea: ReportImplAreaRow[]           // por área de atuação
+    porTerritorio: ReportImplTerritorioRow[] // só preenchido no escopo estadual
+  }
+}
+
 export interface ReportData {
   municipio: string
   escopo: 'municipal' | 'estadual'
@@ -105,6 +130,7 @@ export interface ReportData {
   insegRural: number | null
   insegPct: number
   carretinha?: ReportCarretinha
+  implantacao?: ReportImplantacao
   /* Novas seções socioeconômicas */
 
   // Caracterização da Criança (parecer 59)
@@ -367,6 +393,11 @@ const STYLE = `
   .stat-card .sub { font-size:11.5px; color:var(--muted); margin-top:5px; padding-left:12px; }
   .stat-card .trend { display:inline-flex; align-items:center; gap:4px; font-size:10.5px; font-weight:700; margin-top:9px; margin-left:12px; padding:3px 9px; border-radius:100px; }
   .trend.up { background:#dcf3e8; color:#0a6640; } .trend.down { background:#fbe2e2; color:#9a1b1b; } .trend.neutral { background:var(--yellow-bg); color:#8a5a00; }
+  /* Card de total: faixa colorida no TOPO, conteúdo centralizado, largura contida */
+  .total-wrap { display:flex; justify-content:center; margin-bottom:18px; }
+  .stat-card.top-accent { text-align:center; padding:20px 26px 16px; min-width:260px; max-width:320px; }
+  .stat-card.top-accent::after { top:0; left:0; right:0; bottom:auto; width:auto; height:4px; border-radius:0 0 3px 3px; }
+  .stat-card.top-accent label, .stat-card.top-accent .value, .stat-card.top-accent .sub { padding-left:0; }
 
   /* ─── TABLES ─── */
   .table-wrap { border-radius:13px; overflow:hidden; border:1px solid var(--line); margin-bottom:22px; box-shadow:0 2px 10px rgba(20,35,60,.04); }
@@ -514,7 +545,7 @@ const STYLE = `
     html, body { width:210mm; background:#fff; }
     .page {
       margin:0; border-radius:0; box-shadow:none;
-      width:210mm; min-height:297mm;
+      width:210mm; height:297mm; overflow:hidden;
       page-break-after:always; break-after:page;
       display:flex; flex-direction:column; animation:none;
     }
@@ -525,6 +556,30 @@ const STYLE = `
     .section-body.fill { flex:1 0 auto; display:flex; flex-direction:column; justify-content:space-between; }
     .page-footer { margin-top:auto; }
     .brand-strip + .page-footer { margin-top:0; }
+
+    /* ─── COMPACTAÇÃO PARA IMPRESSÃO ───
+       Reduz o ritmo vertical no PDF para que cada seção caiba em uma única
+       folha A4, evitando que o rodapé/apontamento vazem para uma página fantasma.
+       Só afeta o PDF (mídia print); a pré-visualização em tela permanece igual. */
+    .sec { padding:18px 56px 15px; }
+    .section-body { padding:22px 56px 18px; }
+    .stat-grid { margin-bottom:16px; }
+    .subsection-title { margin-bottom:10px; }
+    .table-wrap { margin-bottom:15px; }
+    .bar-chart { margin-bottom:15px; }
+    .bar-row { margin-bottom:8px; }
+    .comparativo { margin-bottom:15px; }
+    .alerta { margin-bottom:12px; padding:13px 19px; }
+    .ia-note { margin-top:14px; padding:12px 17px; }
+    .fontes-box { margin-top:10px; padding:12px 20px; }
+    .context-card { padding:13px 18px; }
+    .context-card p, .alerta p, .alerta.azul ul { line-height:1.5; }
+    table tbody td { padding:9px 18px; }
+    table thead th { padding:10px 18px; }
+
+    /* Não quebrar blocos no meio quando houver transbordo residual */
+    .table-wrap, .alerta, .ia-note, .fontes-box, .warn-card, .context-card,
+    .comp-card, .stat-card, .bar-row, .vacina-card, .alerta-critico { break-inside:avoid; page-break-inside:avoid; }
   }
 `
 
@@ -993,7 +1048,7 @@ export function buildReportHtml(d: ReportData, n: ReportNarrative): string {
   ${pageFooter}
 </div>
 
-<!-- MORTALIDADE -->
+<!-- MORTALIDADE MATERNA · PÁGINA 1 (PANORAMA + EVOLUÇÃO) -->
 <div class="page">${topbar(d)}
   ${sec('4', C.yellow, 'Vigilância', 'Mortalidade Materna', `Comparativo Brasil × Piauí${isEst ? '' : ` × ${localComparativo}`} · taxa por 100 mil NV`)}
   <div class="section-body">
@@ -1004,6 +1059,14 @@ export function buildReportHtml(d: ReportData, n: ReportNarrative): string {
       <div class="stat-card"><label>Variação</label><div class="value" style="color:${d.matTendencia === 'down' ? 'var(--green2)' : d.matTendencia === 'up' ? '#c12d2d' : 'var(--yellow)'}">${icon(d.matTendencia === 'up' ? 'trending-up' : d.matTendencia === 'down' ? 'trending-down' : 'move-right', 30, 2.4)}</div><span class="trend ${d.matTendencia === 'down' ? 'up' : d.matTendencia === 'up' ? 'down' : 'neutral'}">${esc(d.matTendLabel)}</span></div>
     </div>
     ${d.matPorAno.length ? `<p class="subsection-title">Evolução histórica da taxa de mortalidade materna</p>${lineChart(d.matPorAno, '#f0a92e', 'Taxa por 100 mil nascidos vivos · Fonte: SIM/DATASUS')}` : ''}
+  </div>
+  ${pageFooter}
+</div>
+
+<!-- MORTALIDADE MATERNA · PÁGINA 2 (CAUSAS OBSTÉTRICAS + DIRETAS x INDIRETAS) -->
+<div class="page">${topbar(d)}
+  ${sec('4', C.yellow, 'Vigilância', 'Mortalidade Materna', 'Detalhamento por causa obstétrica e evolução diretas × indiretas')}
+  <div class="section-body">
     ${matCausaTable(d.matPorCausa, d.matAnoRecente)}
     ${d.matPorCausaPorAno.length ? `<p class="subsection-title">Evolução — Causas Diretas vs Indiretas</p>${lineChartCausas(d.matPorCausaPorAno)}` : ''}
     <div class="fontes-box"><h4>Fonte dos dados</h4><ul><li><strong>Mortalidade materna</strong> Sistema de Informação sobre Mortalidade — SIM (DATASUS / Ministério da Saúde)</li></ul></div>
@@ -1114,20 +1177,28 @@ ${d.encamEspecialidade.length ? `
   ${pageFooter}
 </div>
 
-<!-- SOCIOECONÔMICO -->
+<!-- SOCIOECONÔMICO · PÁGINA 1 (CONTEXTO + ACESSO + RENDA) -->
 <div class="page">${topbar(d)}
   ${sec('10', C.orange, 'Assistência Social', 'Dados Socioeconômicos das Famílias', 'Estrutura familiar, renda, benefícios sociais e vulnerabilidades')}
   <div class="section-body">
-    <div class="context-card" style="margin-bottom:24px"><span class="ic">${icon('clipboard-list', 17)}</span><p>Os indicadores apresentados são construídos a partir das informações coletadas pelos Educadores Sociais do Primeira infancia no SUAS/Criança Feliz durante as visitas domiciliares realizadas junto às gestantes, crianças e famílias acompanhadas. Os dados são obtidos por meio de questionários estruturados e instrumentos de acompanhamento aplicados in loco, permitindo identificar características socioeconômicas, condições de saúde, desenvolvimento infantil, acesso a direitos, situações de vulnerabilidade social, segurança alimentar, inclusão social e fatores de risco que impactam a primeira infância.</p></div>
+    <div class="context-card" style="margin-bottom:20px"><span class="ic">${icon('clipboard-list', 17)}</span><p>Os indicadores apresentados são construídos a partir das informações coletadas pelos Educadores Sociais do Primeira infancia no SUAS/Criança Feliz durante as visitas domiciliares realizadas junto às gestantes, crianças e famílias acompanhadas. Os dados são obtidos por meio de questionários estruturados e instrumentos de acompanhamento aplicados in loco, permitindo identificar características socioeconômicas, condições de saúde, desenvolvimento infantil, acesso a direitos, situações de vulnerabilidade social, segurança alimentar, inclusão social e fatores de risco que impactam a primeira infância.</p></div>
     <div class="stat-grid cols-2">
       <div class="stat-card c-navy"><label>Famílias avaliadas (Assist. Social)</label><div class="value">${fmt(d.assistTotal)}</div></div>
       <div class="stat-card"><label>Famílias com benefício social</label><div class="value">${fmt(d.bolsaFamilia)}</div></div>
     </div>
     ${d.acessoServicos.length ? `<p class="subsection-title">Acesso a serviços <span style="font-weight:400;color:var(--muted)">(% em relação às famílias avaliadas)</span></p><div class="bar-chart">${acessoBars}</div>` : ''}
     ${d.renda.length ? `<p class="subsection-title">Famílias por faixa de renda per capita <span style="font-weight:400;color:var(--muted)">(% em relação às famílias visitadas)</span></p><div class="bar-chart">${rendaBars}</div>` : ''}
+  </div>
+  ${pageFooter}
+</div>
+
+<!-- SOCIOECONÔMICO · PÁGINA 2 (BENEFÍCIOS + APONTAMENTOS) -->
+<div class="page">${topbar(d)}
+  ${sec('10', C.orange, 'Assistência Social', 'Dados Socioeconômicos das Famílias', 'Benefícios sociais acessados e considerações finais')}
+  <div class="section-body">
     ${d.beneficios.length ? `<p class="subsection-title">Principais benefícios sociais acessados <span style="font-weight:400;color:var(--muted)">(% em relação às famílias beneficiárias)</span></p><div class="bar-chart">${benefBars}</div><div class="warn-card"><span class="ic">${iic('triangle-alert', 15)}</span><p>A soma das porcentagens pode exceder 100%, pois uma mesma família pode acessar mais de um benefício social.</p></div>` : ''}
     ${iaNote(n.notas?.socioeconomico)}
-    <div class="context-card" style="margin-top:24px"><span class="ic">${icon('target', 17)}</span><p>As informações coletadas subsidiam o monitoramento contínuo das condições de vida das famílias, a identificação de demandas prioritárias e a tomada de decisões estratégicas para o fortalecimento das políticas públicas voltadas à Primeira Infância. Os indicadores possibilitam ainda a análise territorial das vulnerabilidades, o acompanhamento da efetividade das ações desenvolvidas e o direcionamento de intervenções intersetoriais nas áreas de Assistência Social, Saúde, Educação e Proteção Social.</p></div>
+    <div class="context-card" style="margin-top:20px"><span class="ic">${icon('target', 17)}</span><p>As informações coletadas subsidiam o monitoramento contínuo das condições de vida das famílias, a identificação de demandas prioritárias e a tomada de decisões estratégicas para o fortalecimento das políticas públicas voltadas à Primeira Infância. Os indicadores possibilitam ainda a análise territorial das vulnerabilidades, o acompanhamento da efetividade das ações desenvolvidas e o direcionamento de intervenções intersetoriais nas áreas de Assistência Social, Saúde, Educação e Proteção Social.</p></div>
   </div>
   ${pageFooter}
 </div>
@@ -1135,7 +1206,7 @@ ${d.encamEspecialidade.length ? `
 <!-- CARACTERIZAÇÃO DE CRIANÇAS -->
 ${d.criancaCaracterizacao ? `
 <div class="page">${topbar(d)}
-  ${sec('11', C.purple, 'Assistência Social', 'Caracterização de Crianças', 'Perfil das crianças acompanhadas pelas visitas domiciliares')}
+  ${sec('10', C.purple, 'Assistência Social', 'Caracterização de Crianças', 'Perfil das crianças acompanhadas pelas visitas domiciliares')}
   <div class="section-body">
     <div style="font-size:11px;color:var(--muted);margin-bottom:18px">Fonte: Plataforma PPI (roteiros de visita domiciliar) · Dados coletados desde 2025</div>
     <div class="stat-grid cols-4">
@@ -1165,7 +1236,7 @@ ${d.criancaCaracterizacao ? `
 <!-- CARACTERIZAÇÃO DA GESTANTE -->
 ${d.gestanteCaracterizacao ? `
 <div class="page">${topbar(d)}
-  ${sec('11', C.pink, 'Assistência Social', 'Caracterização da Gestante', 'Perfil das gestantes acompanhadas pelas visitas domiciliares')}
+  ${sec('10', C.pink, 'Assistência Social', 'Caracterização da Gestante', 'Perfil das gestantes acompanhadas pelas visitas domiciliares')}
   <div class="section-body">
     <div style="font-size:11px;color:var(--muted);margin-bottom:18px">Fonte: Plataforma PPI (roteiros de visita domiciliar) · Dados coletados desde 2025</div>
     <div class="stat-grid cols-2">
@@ -1193,7 +1264,7 @@ ${d.gestanteCaracterizacao ? `
 <!-- COMUNIDADES TRADICIONAIS / ETNIAS -->
 ${d.comunidades.length ? `
 <div class="page">${topbar(d)}
-  ${sec('11', C.teal, 'Assistência Social', 'Comunidades Tradicionais e Etnias', 'Distribuição das famílias por tipo de comunidade')}
+  ${sec('10', C.teal, 'Assistência Social', 'Comunidades Tradicionais e Etnias', 'Distribuição das famílias por tipo de comunidade')}
   <div class="section-body">
     <div style="font-size:11px;color:var(--muted);margin-bottom:18px">Fonte: Plataforma PPI (roteiros de visita domiciliar) · Dados coletados desde 2025</div>
     <p class="subsection-title">Distribuição por comunidade</p>
@@ -1209,7 +1280,7 @@ ${d.comunidades.length ? `
 <!-- ABASTECIMENTO DE ÁGUA -->
 ${d.abastecimentoAgua.length ? `
 <div class="page">${topbar(d)}
-  ${sec('11', C.teal, 'Assistência Social', 'Abastecimento de Água', 'Formas de abastecimento e acesso a saneamento básico')}
+  ${sec('10', C.teal, 'Assistência Social', 'Abastecimento de Água', 'Formas de abastecimento e acesso a saneamento básico')}
   <div class="section-body">
     <div style="font-size:11px;color:var(--muted);margin-bottom:18px">Fonte: Plataforma PPI (roteiros de visita domiciliar) · Dados coletados desde 2025</div>
     ${(() => {
@@ -1234,7 +1305,7 @@ ${d.abastecimentoAgua.length ? `
 <!-- INDICADORES DE VULNERABILIDADE -->
 ${d.indicadores.length ? `
 <div class="page">${topbar(d)}
-  ${sec('11', C.orange, 'Assistência Social', 'Indicadores de Vulnerabilidade', 'Indicadores sintéticos de vulnerabilidade das famílias')}
+  ${sec('10', C.orange, 'Assistência Social', 'Indicadores de Vulnerabilidade', 'Indicadores sintéticos de vulnerabilidade das famílias')}
   <div class="section-body">
     <div style="font-size:11px;color:var(--muted);margin-bottom:18px">Fonte: Plataforma PPI (roteiros de visita domiciliar) · Dados coletados desde 2025</div>
     <div style="display:flex;flex-direction:column;gap:10px">
@@ -1258,7 +1329,7 @@ ${d.indicadores.length ? `
 <!-- ESCOLARIDADE DOS RESPONSÁVEIS -->
 ${d.escolaridadeResponsaveis.length ? `
 <div class="page">${topbar(d)}
-  ${sec('11', C.green, 'Assistência Social', 'Escolaridade dos Responsáveis', 'Nível de escolaridade dos responsáveis familiares')}
+  ${sec('10', C.green, 'Assistência Social', 'Escolaridade dos Responsáveis', 'Nível de escolaridade dos responsáveis familiares')}
   <div class="section-body">
     <div style="font-size:11px;color:var(--muted);margin-bottom:18px">Fonte: Plataforma PPI (roteiros de visita domiciliar) · Dados coletados desde 2025</div>
     <p class="subsection-title">Distribuição por nível de escolaridade</p>
@@ -1289,7 +1360,7 @@ ${d.escolaridadeResponsaveis.length ? `
 
 <!-- SEGURANÇA ALIMENTAR  -->
 <div class="page">${topbar(d)}
-  ${sec('11', C.orange, 'Assistência Social', 'Segurança Alimentar ', ' insegurança alimentar das famílias')}
+  ${sec('10', C.orange, 'Assistência Social', 'Segurança Alimentar ', ' insegurança alimentar das famílias')}
   <div class="section-body">
     ${insegLegend}
     ${insegBlock || '<div class="note">Sem respostas registradas para as perguntas de segurança alimentar.</div>'}
@@ -1361,9 +1432,81 @@ ${d.carretinha ? `<div class="page">${topbar(d)}
   ${pageFooter}
 </div>` : ''}
 
+<!-- IMPLANTAÇÃO DA PLATAFORMA · PÁGINA 1 (PROFISSIONAIS + UNIDADES POR ÁREA) -->
+${d.implantacao ? `<div class="page">${topbar(d)}
+  ${sec('13', C.gold, 'Implantação', 'Implantação da Plataforma', 'Profissionais e unidades cadastradas, por área de atuação')}
+  <div class="section-body">
+
+    <!-- 1. PROFISSIONAIS CADASTRADOS (POR ÁREA) -->
+    <p class="subsection-title">Profissionais cadastrados por área de atuação</p>
+    <div class="total-wrap">
+      <div class="stat-card c-navy top-accent"><label>Total de profissionais</label><div class="value">${fmt(d.implantacao.profissionais.porArea.total)}</div><div class="sub">todas as áreas</div></div>
+    </div>
+    <div class="bar-chart">${(() => {
+      const pa = d.implantacao!.profissionais.porArea
+      const t = pa.total || 1
+      const areas: [string, number, string][] = [['Saúde', pa.saude, ''], ['Educação', pa.educacao, 'c-yellow'], ['Assistência Social', pa.assistencia, 'c-purple']]
+      return areas.map(([label, nn, cls]) => `<div class="bar-row"><div class="bar-label">${esc(label)}</div><div class="bar-track"><div class="bar-fill ${cls}" style="width:${w(nn / t * 100)}%"></div></div><div class="bar-pct">${pct(nn / t * 100)}</div><div class="bar-value">${fmt(nn)}</div></div>`).join('')
+    })()}</div>
+
+    <!-- 2. UNIDADES CADASTRADAS (POR ÁREA) -->
+    <p class="subsection-title" style="margin-top:20px">Unidades cadastradas por área de atuação</p>
+    <div class="total-wrap">
+      <div class="stat-card c-navy top-accent"><label>Total de unidades</label><div class="value">${fmt(d.implantacao.unidades.total)}</div><div class="sub">todas as áreas</div></div>
+    </div>
+    <div class="bar-chart">${(() => {
+      const ua = d.implantacao!.unidades
+      const t = ua.total || 1
+      const areas: [string, number, string][] = [['Saúde', ua.porArea.saude, ''], ['Educação', ua.porArea.educacao, 'c-yellow'], ['Assistência Social', ua.porArea.assistencia, 'c-purple']]
+      return areas.map(([label, nn, cls]) => `<div class="bar-row"><div class="bar-label">${esc(label)}</div><div class="bar-track"><div class="bar-fill ${cls}" style="width:${w(nn / t * 100)}%"></div></div><div class="bar-pct">${pct(nn / t * 100)}</div><div class="bar-value">${fmt(nn)}</div></div>`).join('')
+    })()}</div>
+
+    <div class="fontes-box"><h4>Fonte dos dados</h4><ul><li><strong>Implantação da Plataforma</strong> Cadastros de profissionais e unidades registrados diretamente na plataforma PPI — Piauí Primeira Infância, pelas equipes de saúde, educação e assistência social.</li></ul></div>
+    ${iaNote(n.notas?.implantacao)}
+  </div>
+  ${pageFooter}
+</div>
+
+<!-- IMPLANTAÇÃO DA PLATAFORMA · PÁGINA 2 (SOLICITAÇÕES DE CADASTRO) -->
+<div class="page">${topbar(d)}
+  ${sec('13', C.gold, 'Implantação', 'Solicitações de Cadastro', `Solicitações recebidas · por área de atuação${isEst ? ' e por território' : ''}`)}
+  <div class="section-body">
+
+    <!-- 3. SOLICITAÇÕES DE CADASTRO -->
+    <div class="total-wrap">
+      <div class="stat-card c-orange top-accent"><label>Total de solicitações</label><div class="value">${fmt(d.implantacao.solicitacoes.total)}</div><div class="sub">solicitações de cadastro recebidas</div></div>
+    </div>
+
+    <p class="subsection-title">Solicitações por área de atuação</p>
+    ${d.implantacao.solicitacoes.porArea.length
+      ? `<div class="bar-chart">${(() => {
+          const rows = d.implantacao!.solicitacoes.porArea
+          const max = Math.max(...rows.map(r => r.total), 1)
+          const total = rows.reduce((s, r) => s + r.total, 0) || 1
+          const cls = ['', 'c-navy', 'c-yellow', 'c-purple', 'c-orange', 'c-pink']
+          return rows.map((r, i) => `<div class="bar-row"><div class="bar-label">${esc(fmtLabel(r.area))}</div><div class="bar-track"><div class="bar-fill ${cls[i % cls.length]}" style="width:${w(r.total / max * 100)}%"></div></div><div class="bar-pct">${pct(r.total / total * 100)}</div><div class="bar-value">${fmt(r.total)}</div></div>`).join('')
+        })()}</div>`
+      : '<div class="note">Sem solicitações de cadastro registradas no período.</div>'}
+
+    ${isEst && d.implantacao.solicitacoes.porTerritorio.length ? `
+    <p class="subsection-title" style="margin-top:20px">Solicitações por território</p>
+    <div class="bar-chart">${(() => {
+      const rows = d.implantacao!.solicitacoes.porTerritorio
+      const max = Math.max(...rows.map(r => r.total), 1)
+      const total = rows.reduce((s, r) => s + r.total, 0) || 1
+      const cls = ['', 'c-navy', 'c-yellow', 'c-purple', 'c-orange', 'c-pink']
+      return rows.map((r, i) => `<div class="bar-row"><div class="bar-label">${esc(fmtLabel(r.territorio))}</div><div class="bar-track"><div class="bar-fill ${cls[i % cls.length]}" style="width:${w(r.total / max * 100)}%"></div></div><div class="bar-pct">${pct(r.total / total * 100)}</div><div class="bar-value">${fmt(r.total)}</div></div>`).join('')
+    })()}</div>` : ''}
+
+    <div class="fontes-box"><h4>Fonte dos dados</h4><ul><li><strong>Solicitações de cadastro</strong> Solicitações registradas diretamente na plataforma PPI — Piauí Primeira Infância, pelas equipes de saúde, educação e assistência social.</li></ul></div>
+    ${iaNote(n.notas?.implantacao)}
+  </div>
+  ${pageFooter}
+</div>` : ''}
+
 <!-- INSIGHTS + CARTA -->
 <div class="page">${topbar(d)}
-  ${sec('13', C.gold, 'Inteligência', 'Orientações e Insights (Pacto pelas crianças)', `Recomendações estratégicas com base nos dados ${isEst ? 'do estado' : 'do município'}`)}
+  ${sec('14', C.gold, 'Inteligência', 'Orientações e Insights (Pacto pelas crianças)', `Recomendações estratégicas com base nos dados ${isEst ? 'do estado' : 'do município'}`)}
   <div class="section-body">
     ${insightCards}
     <div class="alerta verde" style="margin-top:6px"><div class="alerta-icon">${icon('laptop')}</div><div><h4>Piauí Saúde Digital — Telemedicina para condutas especializadas</h4><p>Para todos os casos que demandem conduta especializada — incluindo gestantes de alto risco, crianças com alterações nutricionais graves, suspeita de microcefalia ou macrocefalia, e situações de saúde mental —, recomenda-se acionar o <strong>Piauí Saúde Digital</strong>, programa do Governo do Estado que conecta todos os hospitais estaduais à telemedicina. O acesso facilita segunda opinião especializada, teleconsulta e telediagnóstico sem necessidade de deslocamento da família. Manter o cadastro atualizado no <strong>PPI</strong> garante que essas crianças e gestantes sejam corretamente identificadas e acompanhadas pela rede.</p></div></div>
@@ -1372,7 +1515,7 @@ ${d.carretinha ? `<div class="page">${topbar(d)}
 </div>
 
 <div class="page">${topbar(d)}
-  ${sec('14', C.green, 'Compromisso', `Carta do Pactos ${isEst ? 'ao Estado' : 'ao Município'}`, 'Reconhecimento e recomendações para gestores locais')}
+  ${sec('15', C.green, 'Compromisso', `Carta do Pactos ${isEst ? 'ao Estado' : 'ao Município'}`, 'Reconhecimento e recomendações para gestores locais')}
   <div class="section-body">
     <div class="carta"><div class="carta-accent"></div>
       <h3>Carta de Recomendações — ${esc(isEst ? 'Estado do Piauí' : 'Município de ' + d.municipio)}</h3>
@@ -1457,7 +1600,7 @@ export function buildMortalidadeMaternaReportHtml(d: MatReportInput): string {
     { color: '#0E9DB8', bg: '#E3F4F7', icon: 'biohazard', title: 'Infecção', sub: 'Infecções da gestação e do puerpério', items: ['Infecção puerperal', 'Infecção do trato urinário na gravidez'] },
   ]
   const causaCards = cats.map(c => `
-    <div style="flex:1;min-width:0;border:1.5px solid ${c.color};border-radius:14px;overflow:hidden;background:#fff;box-shadow:0 6px 18px -12px ${c.color}66">
+    <div style="flex:1;min-width:0;border:1.5px solid ${c.color};border-radius:14px;overflow:hidden;background:#fff;box-shadow:0 6px 16px ${c.color}22">
       <div style="background:${c.color};padding:12px 10px 26px;text-align:center;color:#fff;font-weight:800;font-size:15px;letter-spacing:.01em">${esc(c.title)}</div>
       <div style="display:flex;justify-content:center;margin-top:-22px"><div style="width:44px;height:44px;border-radius:50%;background:${c.bg};border:1.5px solid ${c.color};display:flex;align-items:center;justify-content:center;color:${c.color}">${icon(c.icon, 22, 2.1)}</div></div>
       <div style="padding:8px 14px 14px;text-align:center">
@@ -1617,7 +1760,7 @@ function revLineChart(rows: { ano: number; taxa: number; obitos: number }[], ref
       <text x="${x}" y="${y - 11}" text-anchor="${anchor}" font-size="14" fill="#5d6b7e">${r.obitos} óbitos</text>`
   }).join('')
   const xLabels = rows.map((r, i) => `<text x="${xOf(i)}" y="${H - 10}" text-anchor="middle" font-size="15" font-weight="700" fill="var(--ink)">${r.ano}</text>`).join('')
-  return `<div style="background:#fff;border:1px solid var(--line);border-radius:16px;padding:24px 24px 12px;box-shadow:0 8px 26px -18px rgba(20,35,60,.35)">
+  return `<div style="background:#fff;border:1px solid var(--line);border-radius:16px;padding:24px 24px 12px">
     <p style="text-align:center;font-family:'Bricolage Grotesque',sans-serif;font-size:20px;font-weight:800;color:var(--navy);margin-bottom:10px">Piauí: Razão de mortalidade materna por 100 mil nascidos vivos</p>
     <svg viewBox="0 0 ${W} ${H}" xmlns="http://www.w3.org/2000/svg" style="width:100%;display:block;overflow:visible">
       ${grid}
@@ -1646,7 +1789,7 @@ function revBarsV(rows: { label: string; valor: number; obitos: number; color: s
   }).join('')
   const refY = yOf(ref)
   const refLine = `<line x1="${PL}" x2="${W - PR}" y1="${refY}" y2="${refY}" stroke="#5d6b7e" stroke-width="1.5" stroke-dasharray="8,5"/><text x="${W - PR - 2}" y="${refY - 7}" text-anchor="end" font-size="12.5" fill="#5d6b7e">${ref}/100 mil NV</text>`
-  return `<div style="background:#fff;border:1px solid var(--line);border-radius:16px;padding:24px 24px 12px;box-shadow:0 8px 26px -18px rgba(20,35,60,.35)">
+  return `<div style="background:#fff;border:1px solid var(--line);border-radius:16px;padding:24px 24px 12px">
     <p style="text-align:center;font-family:'Bricolage Grotesque',sans-serif;font-size:20px;font-weight:800;color:var(--navy);margin-bottom:10px">${esc(title)}</p>
     <svg viewBox="0 0 ${W} ${H}" xmlns="http://www.w3.org/2000/svg" style="width:100%;display:block;overflow:visible">${grid.join('')}<text transform="translate(16 ${PT + iH / 2}) rotate(-90)" text-anchor="middle" font-size="13" font-weight="600" fill="#5d6b7e">Óbitos por 100 mil nascidos vivos</text>${refLine}${bars}</svg></div>`
 }
@@ -1669,7 +1812,7 @@ function revBarsH(rows: { label: string; valor: number; color: string }[], title
     const x = PL + (t / vMax) * iW
     return `<line x1="${x}" x2="${x}" y1="${PT}" y2="${axisY}" stroke="#eee7db" stroke-width="1"/><text x="${x}" y="${axisY + 18}" text-anchor="middle" font-size="12" fill="#8a9ab0">${t}</text>`
   }).join('')
-  return `<div style="background:#fff;border:1px solid var(--line);border-radius:16px;padding:24px 24px 14px;box-shadow:0 8px 26px -18px rgba(20,35,60,.35)">
+  return `<div style="background:#fff;border:1px solid var(--line);border-radius:16px;padding:24px 24px 14px">
     <p style="text-align:center;font-family:'Bricolage Grotesque',sans-serif;font-size:20px;font-weight:800;color:var(--navy);margin-bottom:14px">${esc(title)}</p>
     <svg viewBox="0 0 ${W} ${H}" xmlns="http://www.w3.org/2000/svg" style="width:100%;display:block;overflow:visible">${ticks}${bars}<text x="${PL + iW / 2}" y="${axisY + 32}" text-anchor="middle" font-size="12.5" fill="#8a9ab0">número de óbitos</text></svg></div>`
 }
@@ -1750,7 +1893,7 @@ export function buildRevistaMaternaHtml(opts?: { mesAno?: string; dataGeracao?: 
 
   <!-- selo centralizado (logo colorida em medalhão branco) -->
   <div style="position:relative;z-index:2;flex:1;display:flex;align-items:center;justify-content:center">
-    <div style="width:340px;height:340px;border-radius:50%;background:#fff;display:flex;align-items:center;justify-content:center;box-shadow:0 18px 50px -20px rgba(0,0,0,.55)">
+    <div style="width:340px;height:340px;border-radius:50%;background:#fff;display:flex;align-items:center;justify-content:center">
       <img src="/logo-pacto-colorida.png" alt="Pacto pelas Crianças do Piauí — Primeira infância é para vida toda" style="width:288px;height:auto;display:block"/>
     </div>
   </div>
@@ -1807,7 +1950,7 @@ export function buildRevistaMaternaHtml(opts?: { mesAno?: string; dataGeracao?: 
     ${revBarsH(causas, 'Óbitos maternos 2026: agrupamento provável das causas')}
     <div style="display:grid;grid-template-columns:1fr 1fr;gap:18px">
       ${card(P.navy, 'Doenças clínicas maternas', `<p style="font-size:13px;color:var(--muted);margin:0;line-height:1.45">Integração com cardiologia, endocrinologia, neurologia e pneumologia para gestantes clínicas complexas.</p>`)}
-      ${card(P.teal, 'Infecção / sepse / ITU', `<p style="font-size:13px;color:var(--muted);margin:0;line-height:1.45">Bundle de sepse materna, antibiótico precoce, rastreio de ITU e protocolo de pielonefrite.</p>`)}
+      ${card(P.teal, 'Infecção / sepse / ITU', `<p style="font-size:13px;color:var(--muted);margin:0;line-height:1.45">Protocolo de sepse materna, antibioticoterapia em até 1 hora após suspeita, rastreamento e tratamento oportuno de ITU e protocolo para pielonefrite.</p>`)}
       ${card(P.pink, 'Hipertensão / eclâmpsia', `<p style="font-size:13px;color:var(--muted);margin:0;line-height:1.45">Kit eclâmpsia, sulfato de magnésio, anti-hipertensivos e teleobstetrícia para PA grave.</p>`)}
       ${card(P.orange, 'Hemorragia / parto', `<p style="font-size:13px;color:var(--muted);margin:0;line-height:1.45">Estratificação de risco hemorrágico, uterotônicos, ácido tranexâmico e rota de sangue.</p>`)}
     </div>
@@ -1847,8 +1990,8 @@ export function buildRevistaMaternaHtml(opts?: { mesAno?: string; dataGeracao?: 
 <div class="page">${rt(sec('6', C.purple, 'Alto risco', 'Ambulatório digital de alto risco', 'A gestante de alto risco não deve permanecer sem avaliação especializada enquanto aguarda o serviço de referência.'))}
   <div class="section-body fill">
     ${card(P.purple, 'Critério assistencial para gestantes de alto risco', li([
-      'Toda gestante classificada como alto risco gestacional deve ter teleconsulta pelo Piauí Saúde Digital em até 7 dias.',
-      'Nos casos de maior gravidade clínica ou obstétrica, a avaliação deve ocorrer em até 72 horas.',
+      'Toda gestante classificada como alto risco deve ter teleconsulta pelo Piauí Saúde Digital em até 72 horas.',
+      'Gestantes de risco habitual em condições especiais devem ser avaliadas em até 7 dias.',
       'A conduta da teleconsulta deve orientar seguimento, exames pendentes, sinais de alarme e destino assistencial.',
     ], P.purple))}
     <div style="display:flex;align-items:stretch;gap:8px;margin:10px 0">
@@ -1888,7 +2031,7 @@ export function buildRevistaMaternaHtml(opts?: { mesAno?: string; dataGeracao?: 
     ${[
       { c: P.pink, t: 'Hipertensão / eclâmpsia', a: ['Kit eclâmpsia em todos os regionais', 'Sulfato de magnésio e anti-hipertensivos disponíveis', 'Teleobstetrícia obrigatória para PA grave', 'Consulta puerperal precoce para hipertensas'], ind: ['% unidades com MgSO4', 'Tempo PA grave → tratamento', '% gatilhos com teleobstetrícia'] },
       { c: P.orange, t: 'Hemorragia / parto', a: ['Estratificação de risco hemorrágico', 'Kit hemorragia e uterotônicos', 'Ácido tranexâmico quando indicado', 'Rota de sangue e transferência segura'], ind: ['Tempo diagnóstico → uterotônico/TXA', 'Disponibilidade de sangue', 'Adesão ao checklist'] },
-      { c: P.teal, t: 'Infecção / sepse / ITU', a: ['Bundle sepse materna', 'Antibiótico em até 1 hora na suspeita', 'Rastreio e reavaliação de ITU', 'Protocolo de pielonefrite e infecção puerperal'], ind: ['Tempo suspeita → antibiótico', '% bundle completo', '% ITU reavaliada'] },
+      { c: P.teal, t: 'Infecção / sepse / ITU', a: ['Protocolo de sepse materna', 'Antibioticoterapia em até 1 hora após suspeita', 'Rastreamento e tratamento oportuno de ITU', 'Protocolo para pielonefrite e infecção puerperal'], ind: ['Tempo suspeita → antibiótico', '% protocolo completo', '% ITU tratada'] },
     ].map(g => `<div class="alerta" style="border-left:5px solid ${g.c}"><div style="display:grid;grid-template-columns:1.4fr 1fr;gap:18px;min-width:0;width:100%"><div><h4 style="font-family:'Bricolage Grotesque',sans-serif;font-size:16px;color:var(--ink);margin-bottom:8px">${g.t}</h4><p style="font-size:13px;font-weight:700;text-transform:uppercase;letter-spacing:.06em;color:var(--muted);margin-bottom:4px">Ações assistenciais</p>${li(g.a, g.c)}</div><div style="background:#f7f8fb;border-radius:10px;padding:12px 14px"><p style="font-size:13px;font-weight:800;text-transform:uppercase;letter-spacing:.06em;color:var(--navy);margin-bottom:4px">Indicadores</p>${li(g.ind, g.c)}</div></div></div>`).join('')}
     <div class="alerta azul" style="margin-top:4px"><div class="alerta-icon">${icon('info')}</div><div><h4>Causas clínicas e causas não especificadas</h4><p>Cardiopatias, diabetes, doenças respiratórias, causas O95/não especificadas e eventos sentinela devem gerar investigação estruturada e revisão do percurso assistencial, com classificação de evitabilidade e dos três atrasos.</p></div></div>
   </div>
@@ -1902,12 +2045,12 @@ export function buildRevistaMaternaHtml(opts?: { mesAno?: string; dataGeracao?: 
       ${[
         { c: P.teal, t: '1. Identificação na Atenção Primária à Saúde', d: 'Cadastro, pré-natal, estratificação de risco, exames e sinais de alarme.' },
         { c: P.pink, t: '2. Acompanhamento próximo', d: 'Mínimo de 7 consultas pré-natais, busca ativa de faltosas e plano de cuidado.' },
-        { c: P.orange, t: '3. Alto risco no Piauí Saúde Digital', d: 'Teleconsulta em até 7 dias; casos graves em até 72 horas.' },
+        { c: P.orange, t: '3. Alto risco no Piauí Saúde Digital', d: 'Alto risco em até 72 horas; risco habitual em condições especiais em até 7 dias.' },
         { c: P.purple, t: '4. Urgência no hospital regional', d: 'Gatilho clínico, estabilização e teleobstetrícia 24h com obstetra de plantão.' },
         { c: P.green, t: '5. Referência e contrarreferência', d: 'Transferência segura quando indicada, alta com plano e retorno à Atenção Primária à Saúde/puerpério.' },
       ].map((s, i, arr) => `<div style="display:flex;gap:20px;align-items:stretch;margin-bottom:${i === arr.length - 1 ? 0 : 26}px">
         <div style="flex-shrink:0;display:flex;flex-direction:column;align-items:center;width:42px"><span style="width:40px;height:40px;border-radius:50%;background:${s.c};color:#fff;display:flex;align-items:center;justify-content:center;font-weight:800;font-size:18px">${i + 1}</span>${i === arr.length - 1 ? '' : `<span style="flex:1;width:3px;background:${s.c}30;margin:4px 0"></span>`}</div>
-        <div style="flex:1;background:#fff;border:1px solid var(--line);border-radius:14px;padding:20px 26px;box-shadow:0 4px 14px -10px rgba(20,35,60,.3)"><h4 style="font-family:'Bricolage Grotesque',sans-serif;font-size:18px;color:var(--ink);margin:0 0 5px">${esc(s.t)}</h4><p style="margin:0;font-size:14.5px;color:var(--muted);line-height:1.5">${esc(s.d)}</p></div>
+        <div style="flex:1;background:#fff;border:1px solid var(--line);border-radius:14px;padding:20px 26px"><h4 style="font-family:'Bricolage Grotesque',sans-serif;font-size:18px;color:var(--ink);margin:0 0 5px">${esc(s.t)}</h4><p style="margin:0;font-size:14.5px;color:var(--muted);line-height:1.5">${esc(s.d)}</p></div>
       </div>`).join('')}
     </div>
     <div class="alerta azul" style="margin-top:16px"><div class="alerta-icon">${icon('target')}</div><div><h4>Princípio operacional</h4><p>Cada etapa deve gerar registro, indicador e responsabilidade definida. O cuidado não termina na transferência: retorna à Atenção Primária à Saúde com plano de acompanhamento e vigilância puerperal.</p></div></div>
@@ -1922,7 +2065,7 @@ export function buildRevistaMaternaHtml(opts?: { mesAno?: string; dataGeracao?: 
       <h3>Carta de recomendação - Pacto pelas Crianças do Piauí</h3>
       <p class="sub-carta">Conjunto de ações apresentadas à Secretaria de Saúde para resposta imediata à mortalidade materna em 2026 · Coordenação: Isabel Fonteles</p>
       <ul class="carta-lista">
-        <li>Garantir teleconsulta pelo Piauí Saúde Digital para toda gestante de alto risco em até 72 horas e gestante de risco habitual em até 7 dias.</li>
+        <li>Garantir teleconsulta pelo Piauí Saúde Digital para toda gestante de alto risco em até 72 horas e gestante de risco habitual e situações especiais em até 7 dias.</li>
         <li>Organizar a rede de urgência: gestantes em urgência/emergência procuram hospitais regionais de referência.</li>
         <li>Permitir que o clínico acione, pela plataforma Piauí Primeira Infância, obstetra de plantão 24h para orientar tratamento, estabilização e transferência.</li>
         <li>Reforçar educação continuada para equipes da atenção básica e hospitais regionais.</li>
