@@ -56,7 +56,7 @@ const TABS = [
   { id: 'nutricao',     label: 'Nutrição',     bg: '#F97316' },
   { id: 'educacao',     label: 'Educação',     bg: '#059669' },
   { id: 'parentalidade',label: 'Parentalidade',bg: '#1E293B' },
-  { id: 'seguranca',           label: 'Segurança',      bg: '#EC4899' },
+  { id: 'seguranca',           label: 'Segurança e Proteção',      bg: '#EC4899' },
   { id: 'mortalidade-materna', label: 'Mort. Materna',  bg: '#1B5E42' },
   { id: 'mortalidade-infantil',label: 'Mort. Infantil', bg: '#1B3A6B' },
   { id: 'cobertura-vacinal',   label: 'Cob. Vacinal',   bg: '#7C3AED' },
