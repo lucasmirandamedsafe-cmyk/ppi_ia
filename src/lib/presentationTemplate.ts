@@ -370,19 +370,20 @@ function addSec(s: pptxgen.Slide, num: string, accent: string, kicker: string, t
   const y = 0.40, h = 0.92
   /* fundo navy — gradient 100deg navy → navy2 (fiel ao .sec do PDF) */
   addGradientBand(s, 0, y, PW, h, [{ pos: 0, color: NAVY }, { pos: 1, color: NAVY2 }], 44)
-  /* círculo decorativo na cor de acento, baixa opacidade (.sec::after) */
-  s.addShape('ellipse', { x: PW - 1.1, y: y - 0.6, w: 1.5, h: 1.5, fill: { color: accent, transparency: 90 } })
+  /* círculos decorativos na cor de acento (.sec::after) — duas camadas p/ profundidade */
+  s.addShape('ellipse', { x: PW - 2.0, y: y - 1.0, w: 2.4, h: 2.4, fill: { color: accent, transparency: 94 } })
+  s.addShape('ellipse', { x: PW - 1.1, y: y - 0.6, w: 1.5, h: 1.5, fill: { color: accent, transparency: 88 } })
   /* borda superior na cor de acento (.sec border-top 3px) */
   s.addShape('rect', { x: 0, y, w: PW, h: 0.03, fill: { color: accent } })
   /* número em círculo com borda + texto na cor de acento (.sec-num) */
-  const cirD = 0.56, cirX = MX, cirY = y + (h - cirD) / 2
-  s.addShape('ellipse', { x: cirX, y: cirY, w: cirD, h: cirD, fill: { color: SURFACE, transparency: 94 }, line: { color: accent, width: 1.5 } })
+  const cirD = 0.58, cirX = MX, cirY = y + (h - cirD) / 2
+  s.addShape('ellipse', { x: cirX, y: cirY, w: cirD, h: cirD, fill: { color: SURFACE, transparency: 92 }, line: { color: accent, width: 1.5 } })
   s.addText(num, { x: cirX, y: cirY - 0.01, w: cirD, h: cirD, fontSize: 20, bold: true, color: accent, fontFace: FONT_TITLE, align: 'center', valign: 'middle' })
   /* textos — bloco centralizado verticalmente com folga em cima e embaixo */
-  const tX = MX + cirD + 0.34
-  s.addText(kicker.toUpperCase(), { x: tX, y: y + 0.12, w: 11, h: 0.2, fontSize: 10, bold: true, color: accent, fontFace: FONT_BODY, charSpacing: 1.8 })
-  s.addText(title, { x: tX, y: y + 0.3, w: 11.2, h: 0.36, fontSize: 20, bold: true, color: SURFACE, fontFace: FONT_TITLE })
-  s.addText(sub, { x: tX, y: y + 0.64, w: 11.2, h: 0.2, fontSize: 10, color: WHITE_78, fontFace: FONT_BODY })
+  const tX = MX + cirD + 0.36
+  s.addText(kicker.toUpperCase(), { x: tX, y: y + 0.13, w: 11, h: 0.2, fontSize: 9.5, bold: true, color: accent, fontFace: FONT_BODY, charSpacing: 2.2 })
+  s.addText(title, { x: tX, y: y + 0.31, w: 11.2, h: 0.36, fontSize: 20, bold: true, color: SURFACE, fontFace: FONT_TITLE, charSpacing: -0.2 })
+  s.addText(sub, { x: tX, y: y + 0.67, w: 11.2, h: 0.2, fontSize: 10, color: WHITE_78, fontFace: FONT_BODY })
 }
 
 function addFooter(s: pptxgen.Slide, brand: string = BRAND_PI) {
@@ -399,16 +400,18 @@ function addFooter(s: pptxgen.Slide, brand: string = BRAND_PI) {
 function addDestaque(s: pptxgen.Slide, x: number, y: number, w: number, label: string, value: string, caption: string, accent: string) {
   const h = 1.28
   s.addShape('roundRect', { x, y, w, h, fill: { color: SURFACE }, line: { color: LINE, width: 0.5 }, rectRadius: 0.07 })
-  /* marcador de cor (.k) — quadradinho arredondado em vez da barra de topo genérica */
-  s.addShape('roundRect', { x: x + 0.18, y: y + 0.2, w: 0.15, h: 0.15, fill: { color: accent }, rectRadius: 0.035 })
+  /* barra de acento no topo (.destaque border-top 3px) — assinatura de cor da seção */
+  s.addShape('roundRect', { x: x + 0.1, y, w: w - 0.2, h: 0.05, fill: { color: accent }, rectRadius: 0.025 })
+  /* marcador de cor (.k) — quadradinho arredondado ao lado do rótulo */
+  s.addShape('roundRect', { x: x + 0.18, y: y + 0.23, w: 0.14, h: 0.14, fill: { color: accent }, rectRadius: 0.035 })
   /* .k (label) */
-  s.addText(label, { x: x + 0.42, y: y + 0.16, w: w - 0.55, h: 0.24, fontSize: 10.5, bold: true, color: MUTED, fontFace: FONT_BODY, valign: 'middle' })
+  s.addText(label, { x: x + 0.41, y: y + 0.19, w: w - 0.55, h: 0.24, fontSize: 10.5, bold: true, color: MUTED, fontFace: FONT_BODY, valign: 'middle' })
   /* .v (número grande) */
-  s.addText(value, { x: x + 0.18, y: y + 0.44, w: w - 0.34, h: 0.48, fontSize: 30, bold: true, color: INK, fontFace: FONT_TITLE })
+  s.addText(value, { x: x + 0.18, y: y + 0.46, w: w - 0.34, h: 0.48, fontSize: 30, bold: true, color: INK, fontFace: FONT_TITLE, charSpacing: -0.4 })
   /* underline curto na cor de destaque — assinatura discreta sob o número */
-  s.addShape('rect', { x: x + 0.2, y: y + 0.96, w: 0.52, h: 0.03, fill: { color: accent } })
+  s.addShape('roundRect', { x: x + 0.2, y: y + 0.98, w: 0.5, h: 0.03, fill: { color: accent }, rectRadius: 0.015 })
   /* .c (caption) */
-  s.addText(caption, { x: x + 0.18, y: y + 1.0, w: w - 0.34, h: 0.24, fontSize: 9.5, color: MUTED, fontFace: FONT_BODY })
+  s.addText(caption, { x: x + 0.18, y: y + 1.03, w: w - 0.34, h: 0.24, fontSize: 9.5, color: MUTED, fontFace: FONT_BODY })
 }
 
 /* stat-card — corresponde a .stat-card do HTML:
@@ -416,16 +419,16 @@ function addDestaque(s: pptxgen.Slide, x: number, y: number, w: number, label: s
 function addStatCard(s: pptxgen.Slide, x: number, y: number, w: number, label: string, value: string, caption: string, accent: string = TEAL) {
   const h = 1.18
   s.addShape('roundRect', { x, y, w, h, fill: { color: SURFACE }, line: { color: LINE, width: 0.5 }, rectRadius: 0.07 })
-  /* marcador de cor ao lado do rótulo */
-  s.addShape('roundRect', { x: x + 0.18, y: y + 0.18, w: 0.15, h: 0.15, fill: { color: accent }, rectRadius: 0.035 })
+  /* barra de acento à esquerda (.stat-card border-left 4px) — assinatura de cor fiel ao PDF */
+  s.addShape('roundRect', { x: x + 0.04, y: y + 0.1, w: 0.06, h: h - 0.2, fill: { color: accent }, rectRadius: 0.03 })
   /* label */
-  s.addText(label, { x: x + 0.42, y: y + 0.14, w: w - 0.55, h: 0.24, fontSize: 10.5, bold: true, color: MUTED, fontFace: FONT_BODY, valign: 'middle' })
+  s.addText(label, { x: x + 0.26, y: y + 0.14, w: w - 0.42, h: 0.24, fontSize: 10.5, bold: true, color: MUTED, fontFace: FONT_BODY, valign: 'middle' })
   /* value */
-  s.addText(value, { x: x + 0.18, y: y + 0.42, w: w - 0.34, h: 0.46, fontSize: 27, bold: true, color: INK, fontFace: FONT_TITLE })
+  s.addText(value, { x: x + 0.24, y: y + 0.42, w: w - 0.4, h: 0.46, fontSize: 27, bold: true, color: INK, fontFace: FONT_TITLE, charSpacing: -0.3 })
   /* underline curto na cor de destaque */
-  s.addShape('rect', { x: x + 0.2, y: y + 0.9, w: 0.5, h: 0.03, fill: { color: accent } })
+  s.addShape('roundRect', { x: x + 0.26, y: y + 0.9, w: 0.48, h: 0.03, fill: { color: accent }, rectRadius: 0.015 })
   /* sub */
-  s.addText(caption, { x: x + 0.18, y: y + 0.93, w: w - 0.34, h: 0.22, fontSize: 9.5, color: MUTED, fontFace: FONT_BODY })
+  s.addText(caption, { x: x + 0.26, y: y + 0.93, w: w - 0.42, h: 0.22, fontSize: 9.5, color: MUTED, fontFace: FONT_BODY })
 }
 
 /* comp-card — corresponde a .comp-card do HTML:
@@ -441,14 +444,16 @@ function addCompCard(s: pptxgen.Slide, x: number, y: number, w: number, label: s
   const c = cfg[variant]
   const h = 1.55
   s.addShape('roundRect', { x, y, w, h, fill: { color: c.bg }, line: { color: c.bd, width: 0.6 }, rectRadius: 0.08 })
+  /* barra de acento superior na cor do território — reforça a identidade do comparativo */
+  s.addShape('roundRect', { x: x + w / 2 - 0.32, y: y + 0.14, w: 0.64, h: 0.045, fill: { color: c.tx }, rectRadius: 0.022 })
   /* .local — rótulo em maiúsculas na cor do território */
-  s.addText(label.toUpperCase(), { x, y: y + 0.18, w, h: 0.26, fontSize: 10, bold: true, color: c.tx, fontFace: FONT_BODY, align: 'center', charSpacing: 0.8 })
+  s.addText(label.toUpperCase(), { x, y: y + 0.26, w, h: 0.26, fontSize: 10, bold: true, color: c.tx, fontFace: FONT_BODY, align: 'center', charSpacing: 1.2 })
   /* .taxa */
-  s.addText(value, { x, y: y + 0.46, w, h: 0.66, fontSize: 38, bold: true, color: c.tx, fontFace: FONT_TITLE, align: 'center' })
+  s.addText(value, { x, y: y + 0.54, w, h: 0.62, fontSize: 38, bold: true, color: c.tx, fontFace: FONT_TITLE, align: 'center', charSpacing: -0.5 })
   /* underline centralizado na cor do território */
-  s.addShape('rect', { x: x + w / 2 - 0.3, y: y + 1.14, w: 0.6, h: 0.03, fill: { color: c.tx } })
+  s.addShape('roundRect', { x: x + w / 2 - 0.28, y: y + 1.16, w: 0.56, h: 0.03, fill: { color: c.tx }, rectRadius: 0.015 })
   /* .unidade */
-  s.addText(unit, { x, y: y + 1.2, w, h: 0.24, fontSize: 9, color: MUTED, fontFace: FONT_BODY, align: 'center' })
+  s.addText(unit, { x, y: y + 1.22, w, h: 0.24, fontSize: 9, color: MUTED, fontFace: FONT_BODY, align: 'center' })
 }
 
 /* tabela — corresponde a .table-wrap do HTML:
@@ -480,7 +485,9 @@ function addEvolutionChartCard(
   fmtVal: (n: number) => string = fmt,
 ) {
   s.addShape('roundRect', { x, y, w, h, fill: { color: SURFACE }, line: { color: LINE, width: 0.5 }, rectRadius: 0.06 })
-  s.addText(title, { x: x + 0.22, y: y + 0.16, w: w - 0.44, h: 0.26, fontSize: 11, bold: true, color: INK, fontFace: FONT_BODY })
+  s.addText(title, { x: x + 0.22, y: y + 0.16, w: w - 0.44, h: 0.26, fontSize: 11, bold: true, color: INK, fontFace: FONT_BODY, fit: 'shrink' })
+  /* régua de acento sob o título — assinatura de cor consistente com os cards */
+  s.addShape('roundRect', { x: x + 0.22, y: y + 0.46, w: 0.44, h: 0.028, fill: { color }, rectRadius: 0.014 })
 
   const n = values.length
   if (!n) return
@@ -497,6 +504,8 @@ function addEvolutionChartCard(
     const cx = plotX + slot * (i + 0.5)
     const bh = Math.max((v / vmax) * plotH, 0.04)
     const bx = cx - barW / 2, by = plotBot - bh
+    /* trilho de fundo (altura total do plot) — dá base e ritmo às colunas */
+    s.addShape('roundRect', { x: bx, y: plotTop, w: barW, h: plotH, fill: { color: LINE2 }, line: { type: 'none' }, rectRadius: 0.03 })
     /* gradiente de tom por barra (mais recente = mais forte) */
     const transp = Math.round(40 - (i / Math.max(n - 1, 1)) * 30)
     s.addShape('roundRect', { x: bx, y: by, w: barW, h: bh, fill: { color, transparency: transp }, rectRadius: 0.03 })
@@ -539,6 +548,8 @@ function addMultiLineChartCard(
   /* título — limitado à borda esquerda da legenda (com folga) e com auto-shrink p/ caber em 1 linha */
   const titleW = Math.max(0.6, legendLeft - 0.12 - (x + 0.22))
   s.addText(title, { x: x + 0.22, y: y + 0.16, w: titleW, h: 0.26, fontSize: 11, bold: true, color: INK, fontFace: FONT_BODY, fit: 'shrink' })
+  /* régua de acento sob o título (cor da série principal) — consistente com o gráfico de barras */
+  s.addShape('roundRect', { x: x + 0.22, y: y + 0.47, w: 0.44, h: 0.028, fill: { color: series[0]?.color ?? INK }, rectRadius: 0.014 })
 
   const n = labels.length
   if (!n) return
@@ -604,13 +615,17 @@ function addMultiLineChartCard(
 function addVacinaCard(s: pptxgen.Slide, x: number, y: number, w: number, label: string, pctVal: number | null, ano: number | string) {
   const ok = (pctVal ?? 0) >= 80
   const bg = ok ? GREEN : ORANGE
+  const bgDeep = ok ? GREEN2 : ORANGE_D
   const h = 0.86
   s.addShape('roundRect', { x, y, w, h, fill: { color: bg }, rectRadius: 0.07 })
-  /* ponto de status no canto — branco translúcido */
-  s.addShape('ellipse', { x: x + w - 0.26, y: y + 0.13, w: 0.12, h: 0.12, fill: { color: SURFACE, transparency: 55 } })
-  s.addText(label, { x: x + 0.14, y: y + 0.08, w: w - 0.42, h: 0.24, fontSize: 9, bold: true, color: SURFACE, fontFace: FONT_BODY, valign: 'middle' })
-  s.addText(pctVal === null ? '—' : pct(pctVal), { x: x + 0.14, y: y + 0.33, w: w - 0.28, h: 0.3, fontSize: 19, bold: true, color: SURFACE, fontFace: FONT_TITLE })
-  s.addText(String(ano), { x: x + 0.14, y: y + 0.63, w: w - 0.28, h: 0.18, fontSize: 8, color: WHITE_78, fontFace: FONT_BODY })
+  /* faixa inferior mais escura — dá base ao cartão e apoia o ano */
+  s.addShape('rect', { x, y: y + h - 0.22, w, h: 0.22, fill: { color: bgDeep } })
+  s.addShape('roundRect', { x, y: y + h - 0.14, w, h: 0.14, fill: { color: bgDeep }, rectRadius: 0.07 })
+  /* ponto de status no canto — anel branco translúcido */
+  s.addShape('ellipse', { x: x + w - 0.28, y: y + 0.12, w: 0.14, h: 0.14, fill: { color: SURFACE, transparency: 45 }, line: { color: SURFACE, width: 0.75, transparency: 30 } })
+  s.addText(label, { x: x + 0.16, y: y + 0.08, w: w - 0.46, h: 0.24, fontSize: 9, bold: true, color: SURFACE, fontFace: FONT_BODY, valign: 'middle' })
+  s.addText(pctVal === null ? '—' : pct(pctVal), { x: x + 0.16, y: y + 0.31, w: w - 0.3, h: 0.3, fontSize: 19, bold: true, color: SURFACE, fontFace: FONT_TITLE, charSpacing: -0.3 })
+  s.addText(String(ano), { x: x + 0.16, y: y + 0.63, w: w - 0.3, h: 0.18, fontSize: 8, bold: true, color: WHITE_78, fontFace: FONT_BODY, charSpacing: 0.4 })
 }
 
 /* insight-card — corresponde a .insight-card do HTML:
@@ -618,15 +633,19 @@ function addVacinaCard(s: pptxgen.Slide, x: number, y: number, w: number, label:
 function addInsightCard(s: pptxgen.Slide, x: number, y: number, w: number, idx: number, titulo: string, texto: string) {
   const h = 1.22
   s.addShape('roundRect', { x, y, w, h, fill: { color: NAVY_DEEP }, rectRadius: 0.08 })
+  /* círculo decorativo laranja de baixa opacidade no canto — profundidade sutil */
+  s.addShape('ellipse', { x: x + w - 1.0, y: y - 0.5, w: 1.3, h: 1.3, fill: { color: ORANGE, transparency: 93 } })
+  /* barra de acento laranja à esquerda */
+  s.addShape('roundRect', { x: x + 0.08, y: y + 0.16, w: 0.06, h: h - 0.32, fill: { color: ORANGE }, rectRadius: 0.03 })
   /* badge numerado (.insight-num) */
-  s.addShape('roundRect', { x: x + 0.22, y: y + 0.22, w: 0.46, h: 0.46, fill: { color: ORANGE }, rectRadius: 0.08 })
-  s.addText(String(idx), { x: x + 0.22, y: y + 0.22, w: 0.46, h: 0.46, fontSize: 15, bold: true, color: SURFACE, fontFace: FONT_TITLE, align: 'center', valign: 'middle' })
+  s.addShape('roundRect', { x: x + 0.28, y: y + 0.22, w: 0.46, h: 0.46, fill: { color: ORANGE }, rectRadius: 0.09 })
+  s.addText(String(idx), { x: x + 0.28, y: y + 0.22, w: 0.46, h: 0.46, fontSize: 15, bold: true, color: SURFACE, fontFace: FONT_TITLE, align: 'center', valign: 'middle' })
   /* h4 */
-  s.addText(titulo, { x: x + 0.86, y: y + 0.18, w: w - 1.1, h: 0.3, fontSize: 13, bold: true, color: SURFACE, fontFace: FONT_TITLE })
+  s.addText(titulo, { x: x + 0.92, y: y + 0.18, w: w - 1.16, h: 0.3, fontSize: 13, bold: true, color: SURFACE, fontFace: FONT_TITLE })
   /* underline curto laranja sob o título */
-  s.addShape('rect', { x: x + 0.87, y: y + 0.5, w: 0.4, h: 0.025, fill: { color: ORANGE } })
+  s.addShape('roundRect', { x: x + 0.93, y: y + 0.5, w: 0.38, h: 0.028, fill: { color: ORANGE }, rectRadius: 0.014 })
   /* p */
-  s.addText(texto, { x: x + 0.86, y: y + 0.58, w: w - 1.1, h: 0.56, fontSize: 11, color: WHITE_78, fontFace: FONT_BODY, valign: 'top', lineSpacingMultiple: 1.15 })
+  s.addText(texto, { x: x + 0.92, y: y + 0.58, w: w - 1.16, h: 0.56, fontSize: 11, color: WHITE_78, fontFace: FONT_BODY, valign: 'top', lineSpacingMultiple: 1.15 })
 }
 
 /* carta — corresponde a .carta do HTML:
@@ -634,12 +653,14 @@ function addInsightCard(s: pptxgen.Slide, x: number, y: number, w: number, idx: 
 function addCarta(s: pptxgen.Slide, x: number, y: number, w: number, bullets: string[]) {
   const h = 1.9
   s.addShape('roundRect', { x, y, w, h, fill: { color: NAVY_DEEP }, rectRadius: 0.08 })
+  /* círculo decorativo verde de baixa opacidade no canto — profundidade sutil */
+  s.addShape('ellipse', { x: x + w - 1.6, y: y - 0.9, w: 2.2, h: 2.2, fill: { color: GREEN, transparency: 94 } })
   /* .carta-accent — barra vertical com gradient verde→amarelo→laranja (fatias) */
   const segH = h / 3
   ;[GREEN, YELLOW, ORANGE].forEach((c, i) => s.addShape('rect', { x, y: y + i * segH, w: 0.07, h: segH + 0.02, fill: { color: c } }))
   /* h3 */
   s.addText('Mensagem aos gestores', { x: x + 0.3, y: y + 0.2, w: w - 0.6, h: 0.32, fontSize: 14, bold: true, color: SURFACE, fontFace: FONT_TITLE })
-  s.addShape('rect', { x: x + 0.31, y: y + 0.54, w: 0.45, h: 0.025, fill: { color: GREEN } })
+  s.addShape('roundRect', { x: x + 0.31, y: y + 0.54, w: 0.45, h: 0.028, fill: { color: GREEN_L }, rectRadius: 0.014 })
   /* .carta-lista */
   const bs = bullets.length ? bullets.slice(0, 3) : ['Os indicadores consolidados subsidiam o planejamento das ações de primeira infância no Ceará.']
   bs.forEach((b, i) => {
@@ -1180,12 +1201,12 @@ function addSlideCapaPI(pres: pptxgen, d: ReportData) {
   s.addText('Governo do Estado do Piauí', { x: sealX, y: 0.86, w: sealW, h: 0.24, fontSize: 8.5, color: WHITE_55, fontFace: FONT_BODY, align: 'center', valign: 'middle' })
 
   /* ── eyebrow (linha amarela + rótulo) ── */
-  s.addShape('rect', { x: MX, y: 2.92, w: 0.42, h: 0.025, fill: { color: YELLOW } })
-  s.addText(`Relatório ${isEst ? 'Estadual' : 'Municipal'}`.toUpperCase(), { x: MX + 0.56, y: 2.8, w: 8, h: 0.26, fontSize: 11, bold: true, color: YELLOW, fontFace: FONT_BODY, charSpacing: 2.8 })
+  s.addShape('roundRect', { x: MX, y: 2.915, w: 0.44, h: 0.035, fill: { color: YELLOW }, rectRadius: 0.017 })
+  s.addText(`Relatório ${isEst ? 'Estadual' : 'Municipal'}`.toUpperCase(), { x: MX + 0.58, y: 2.8, w: 8, h: 0.26, fontSize: 11, bold: true, color: YELLOW, fontFace: FONT_BODY, charSpacing: 3.0 })
 
   /* ── título (.pre branco translúcido + .name amarelo) ── */
-  s.addText(isEst ? 'Relatório Integrado do' : 'Município de', { x: MX, y: 3.14, w: 11, h: 0.4, fontSize: 20, color: WHITE_78, fontFace: FONT_TITLE })
-  s.addText(isEst ? 'Estado do Piauí' : d.municipio, { x: MX - 0.03, y: 3.5, w: 11.9, h: 1.0, fontSize: 48, bold: true, color: YELLOW, fontFace: FONT_TITLE, charSpacing: -0.5 })
+  s.addText(isEst ? 'Relatório Integrado do' : 'Município de', { x: MX, y: 3.14, w: 11, h: 0.4, fontSize: 20, color: WHITE_78, fontFace: FONT_TITLE, charSpacing: 0.2 })
+  s.addText(isEst ? 'Estado do Piauí' : d.municipio, { x: MX - 0.03, y: 3.5, w: 11.9, h: 1.0, fontSize: 48, bold: true, color: YELLOW, fontFace: FONT_TITLE, charSpacing: -0.6 })
 
   /* ── lead ── */
   s.addText('Panorama da primeira infância: crianças e gestantes cadastradas no PPI, mortalidade materna e infantil e cobertura vacinal.', { x: MX, y: 4.72, w: 7.7, h: 0.6, fontSize: 13, italic: true, color: WHITE_78, fontFace: FONT_BODY, lineSpacingMultiple: 1.4 })
