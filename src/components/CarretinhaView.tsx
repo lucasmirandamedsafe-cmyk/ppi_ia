@@ -1,6 +1,6 @@
 'use client'
 
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import {
   BarChart, Bar, XAxis, YAxis, Tooltip, ResponsiveContainer,
   PieChart, Pie, Cell,
@@ -51,18 +51,26 @@ export default function CarretinhaView({ active, cidade }: { active?: boolean; c
   const [data, setData] = useState<Metrics | null>(null)
   const [loading, setLoading] = useState(false)
   const [loaded, setLoaded] = useState(false)
+  /* Guarda contra respostas obsoletas: a consulta estadual é muito mais lenta que a
+     municipal; sem isso a resposta do estado chega depois e sobrescreve a da cidade. */
+  const dataSeq = useRef(0)
 
   const fetchData = async () => {
+    const seq = ++dataSeq.current
     setLoading(true)
     try {
       const params = new URLSearchParams()
       if (cidade) params.set('cidade', cidade)
       const qs = params.size ? `?${params}` : ''
       const res = await fetch(`/api/carretinha-metrics${qs}`)
-      if (res.ok) setData(await res.json())
+      const json = res.ok ? await res.json() : null
+      if (seq !== dataSeq.current) return          // resposta obsoleta: descarta
+      if (json) setData(json)
     } finally {
-      setLoading(false)
-      setLoaded(true)
+      if (seq === dataSeq.current) {
+        setLoading(false)
+        setLoaded(true)
+      }
     }
   }
 

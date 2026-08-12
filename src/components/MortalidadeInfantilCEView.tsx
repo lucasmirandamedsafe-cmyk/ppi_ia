@@ -1,6 +1,6 @@
 'use client'
 
-import { useEffect, useState, useCallback } from 'react'
+import { useEffect, useRef, useState, useCallback } from 'react'
 import {
   BarChart, Bar, XAxis, YAxis, Tooltip, ResponsiveContainer, LabelList,
 } from 'recharts'
@@ -30,15 +30,22 @@ export default function MortalidadeInfantilCEView({ cidade }: { cidade: string |
   const [data, setData] = useState<Metrics | null>(null)
   const [loading, setLoading] = useState(true)
 
+  /* Guarda contra respostas obsoletas: a consulta estadual é muito mais lenta que a
+     municipal; sem isso a resposta do estado chega depois e sobrescreve a da cidade. */
+  const dataSeq = useRef(0)
+
   const fetchData = useCallback(async (g: Grupo) => {
+    const seq = ++dataSeq.current
     setLoading(true)
     try {
       const params = new URLSearchParams({ grupo: g })
       if (cidade) params.set('cidade', cidade)
       const res = await fetch(`/api/ce-mortalidade-infantil-metrics?${params}`)
-      if (res.ok) setData(await res.json())
+      const json = res.ok ? await res.json() : null
+      if (seq !== dataSeq.current) return
+      if (json) setData(json)
     } finally {
-      setLoading(false)
+      if (seq === dataSeq.current) setLoading(false)
     }
   }, [cidade])
 

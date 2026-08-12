@@ -1,6 +1,6 @@
 'use client'
 
-import { useEffect, useState, useCallback } from 'react'
+import { useEffect, useRef, useState, useCallback } from 'react'
 import {
   AreaChart,
   Area,
@@ -141,6 +141,10 @@ export default function MortalidadeMaternaView({ cidade, onSelectCity }: { cidad
   const [data, setData] = useState<Metrics | null>(null)
   const [loading, setLoading] = useState(true)
 
+  /* Guarda contra respostas obsoletas: a consulta estadual é muito mais lenta que a
+     municipal; sem isso a resposta do estado chega depois e sobrescreve a da cidade. */
+  const dataSeq = useRef(0)
+
   /* ── Relatório PDF (só mortalidade materna) ── */
   const [relOpen, setRelOpen] = useState(false)
   const [relLoading, setRelLoading] = useState(false)
@@ -209,15 +213,18 @@ export default function MortalidadeMaternaView({ cidade, onSelectCity }: { cidad
   }, [])
 
   const fetchData = useCallback(async () => {
+    const seq = ++dataSeq.current
     setLoading(true)
     try {
       const url = cidade
         ? `/api/mortalidade-materna-metrics?cidade=${encodeURIComponent(cidade)}`
         : '/api/mortalidade-materna-metrics'
       const res = await fetch(url)
-      if (res.ok) setData(await res.json())
+      const json = res.ok ? await res.json() : null
+      if (seq !== dataSeq.current) return
+      if (json) setData(json)
     } finally {
-      setLoading(false)
+      if (seq === dataSeq.current) setLoading(false)
     }
   }, [cidade])
 

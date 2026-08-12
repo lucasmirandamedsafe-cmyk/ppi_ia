@@ -1,6 +1,6 @@
 'use client'
 
-import { useEffect, useState, useCallback } from 'react'
+import { useEffect, useRef, useState, useCallback } from 'react'
 import {
   AreaChart, Area, XAxis, YAxis, Tooltip, ResponsiveContainer, ReferenceLine,
 } from 'recharts'
@@ -89,15 +89,21 @@ export default function CoberturaVacinalCEView({ cidade }: { cidade: string | nu
   const [vacina, setVacina] = useState('')
   const [dropOpen, setDropOpen] = useState(false)
 
+  /* Guarda contra respostas obsoletas: a consulta estadual é muito mais lenta que a
+     municipal; sem isso a resposta do estado chega depois e sobrescreve a da cidade. */
+  const dataSeq = useRef(0)
+
   const fetchData = useCallback(async (v: string) => {
+    const seq = ++dataSeq.current
     setLoading(true)
     try {
       const params = new URLSearchParams()
       if (v) params.set('vacina', v)
       if (cidade) params.set('cidade', cidade)
       const res = await fetch(`/api/ce-cobertura-vacinal-metrics?${params}`)
-      if (res.ok) {
-        const json = await res.json()
+      const json = res.ok ? await res.json() : null
+      if (seq !== dataSeq.current) return
+      if (json) {
         setData(json)
         if (!v) {
           const primeira = Object.keys(json.vacinas ?? {}).sort()[0]
@@ -105,7 +111,7 @@ export default function CoberturaVacinalCEView({ cidade }: { cidade: string | nu
         }
       }
     } finally {
-      setLoading(false)
+      if (seq === dataSeq.current) setLoading(false)
     }
   }, [cidade])
 

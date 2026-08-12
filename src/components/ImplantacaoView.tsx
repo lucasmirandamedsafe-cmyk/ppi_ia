@@ -109,13 +109,19 @@ export default function ImplantacaoView({ territorio = '', cidade = '', active =
   const [loading, setLoading] = useState(true)
   const [sub, setSub]         = useState<'profissionais' | 'unidades' | 'solicitacoes'>('profissionais')
   const lastKey = useRef<string | null>(null)
+  /* Guarda contra respostas obsoletas: a consulta estadual é muito mais lenta que a
+     municipal; sem isso a resposta do estado chega depois e sobrescreve a da cidade. */
+  const dataSeq = useRef(0)
 
   async function fetchData() {
+    const seq = ++dataSeq.current
     setLoading(true)
     try {
       const res = await fetch(`/api/implantacao-metrics${locQuery(territorio, cidade)}`)
-      if (res.ok) setData(await res.json())
-    } catch { /* noop */ } finally { setLoading(false) }
+      const json = res.ok ? await res.json() : null
+      if (seq !== dataSeq.current) return          // resposta obsoleta: descarta
+      if (json) setData(json)
+    } catch { /* noop */ } finally { if (seq === dataSeq.current) setLoading(false) }
   }
 
   useEffect(() => {

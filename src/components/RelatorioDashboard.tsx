@@ -1,6 +1,6 @@
 'use client'
 
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import {
   PieChart, Pie, Cell, BarChart, Bar, XAxis, YAxis,
   ResponsiveContainer, LabelList,
@@ -24,7 +24,8 @@ import { Sparkles, Presentation } from 'lucide-react'
 
 interface ZonaMetrics { rural: number; urbana: number; pctRural: number; pctUrbana: number }
 interface CorEntry  { cor: string; total: number; pct: number }
-interface Metrics   { criancas: number; gestantes: number; zona?: ZonaMetrics; cor?: CorEntry[] }
+interface FaixaEntry { faixa: string; total: number; pct: number }
+interface Metrics   { criancas: number; gestantes: number; zona?: ZonaMetrics; cor?: CorEntry[]; faixa?: FaixaEntry[] }
 interface Populacao { populacao_0_6: number; populacao_total: number }
 
 interface FiltroTerr  { id: number; nome: string }
@@ -98,35 +99,9 @@ const ZONA_DATA_FALLBACK = [
   { name: 'ZONA RURAL',  value: 0, pct: '—', color: '#F97316' },
 ]
 
-const FAIXA_DATA = [
-  { faixa: '00-02 anos', total: 26717, pct: '31,66%' },
-  { faixa: '03-04 anos', total: 28413, pct: '33,67%' },
-  { faixa: '05-06 anos', total: 29269, pct: '34,68%' },
-]
-
-
 /* ── helpers ─────────────────────────────────────────────────────────── */
 function fmtMil(n: number) {
   return n.toLocaleString('pt-BR')
-}
-
-/* ── custom bar label: pct + total ──────────────────────────────────── */
-function BarLabelFaixa(props: Record<string, unknown>) {
-  const { x, y, width, index } = props as { x: number; y: number; width: number; index: number }
-  const entry = FAIXA_DATA[index]
-  if (!entry) return null
-  return (
-    <g>
-      <text x={x + width / 2} y={y - 16} textAnchor="middle" fill="#1e293b"
-        fontSize={16} fontWeight={700} fontFamily="'Barlow Condensed', sans-serif">
-        {entry.pct}
-      </text>
-      <text x={x + width / 2} y={y - 2} textAnchor="middle" fill="#64748b"
-        fontSize={13} fontFamily="'Barlow Condensed', sans-serif">
-        {entry.total.toLocaleString('pt-BR')}
-      </text>
-    </g>
-  )
 }
 
 /* ── custom donut label ──────────────────────────────────────────────── */
@@ -250,31 +225,51 @@ export default function RelatorioDashboard() {
     if (g === 'gestantes') fetchSaude()
   }
 
+  /*
+   * Guarda contra respostas obsoletas: a consulta de TODO O ESTADO é muito mais
+   * lenta que a de um município. Se o usuário troca o filtro enquanto a primeira
+   * ainda está em voo, ela chegava depois e sobrescrevia os dados da cidade
+   * (o painel "voltava" para os números do estado). Cada requisição carrega um
+   * número de sequência e só aplica o resultado se ainda for a mais recente.
+   */
+  const metricsSeq   = useRef(0)
+  const populacaoSeq = useRef(0)
+  const saudeSeq     = useRef(0)
+
   async function fetchMetrics() {
+    const seq = ++metricsSeq.current
     setLoading(true)
     try {
       const res = await fetch(`/api/dashboard-metrics${locQuery()}`)
-      if (res.ok) setMetrics(await res.json())
+      const data = res.ok ? await res.json() : null
+      if (seq !== metricsSeq.current) return
+      if (data) setMetrics(data)
     } finally {
-      setLoading(false)
+      if (seq === metricsSeq.current) setLoading(false)
     }
   }
 
   async function fetchPopulacao() {
+    const seq = ++populacaoSeq.current
     try {
       const res = await fetch(`/api/populacao-metrics${locQuery()}`)
-      if (res.ok) setPopulacao(await res.json())
+      const data = res.ok ? await res.json() : null
+      if (seq !== populacaoSeq.current) return
+      if (data) setPopulacao(data)
     } catch { /* ignore */ }
   }
 
   async function fetchSaude(force = false) {
     if (saude && !force) return
+    const seq = ++saudeSeq.current
     setLoadingSaude(true)
     try {
       const res = await fetch(`/api/saude-metrics${locQuery()}`)
-      if (res.ok) setSaude(await res.json())
+      const data = res.ok ? await res.json() : null
+      if (seq !== saudeSeq.current) return
+      if (data) setSaude(data)
     } finally {
-      setLoadingSaude(false)
+      if (seq === saudeSeq.current) setLoadingSaude(false)
     }
   }
 
@@ -334,7 +329,12 @@ export default function RelatorioDashboard() {
     total: t.total,
     pct:   t.pct.toFixed(2).replace('.', ',') + '%',
   }))
-  const faixaData = group === 'gestantes' ? trimestreData : FAIXA_DATA
+  const faixaCriancas = (metrics?.faixa ?? []).map(f => ({
+    faixa: f.faixa,
+    total: f.total,
+    pct:   f.pct.toFixed(2).replace('.', ',') + '%',
+  }))
+  const faixaData = group === 'gestantes' ? trimestreData : faixaCriancas
 
   const corData = (metrics?.cor ?? []).map(r => ({
     cor:   r.cor,
@@ -673,7 +673,7 @@ export default function RelatorioDashboard() {
                       axisLine={false}
                       tickLine={false}
                     />
-                    <YAxis hide domain={[0, (Math.max(...faixaData.map(d => d.total)) || 35000) * 1.35]} />
+                    <YAxis hide domain={[0, (faixaData.length ? Math.max(...faixaData.map(d => d.total)) : 0) * 1.35 || 100]} />
                     <Bar dataKey="total" fill="#0F766E" radius={[4, 4, 0, 0]}>
                       <LabelList content={(props) => {
                         const { x, y, width, index } = props as { x: number; y: number; width: number; index: number }

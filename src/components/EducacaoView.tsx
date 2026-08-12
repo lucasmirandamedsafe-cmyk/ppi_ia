@@ -318,6 +318,13 @@ export default function EducacaoView({ totalCriancas, territorio = '', cidade = 
   const [tab, setTab]               = useState<SubTab>('matriculas')
   const lastKey = useRef<string | null>(null)
 
+  /* Guarda contra respostas obsoletas: a consulta estadual é muito mais lenta que a
+     municipal; sem isso a resposta do estado chega depois e sobrescreve a da cidade. */
+  const dataSeq  = useRef(0)
+  const avalSeq  = useRef(0)
+  const ppaicSeq = useRef(0)
+  const freqSeq  = useRef(0)
+
   /* ── Relatório de Educação (apontamentos editáveis + PDF/PPTX) ─────────── */
   const [relOpen, setRelOpen]       = useState(false)
   const [relLoading, setRelLoading] = useState(false)
@@ -339,41 +346,52 @@ export default function EducacaoView({ totalCriancas, territorio = '', cidade = 
   }
 
   async function fetchData() {
+    const seq = ++dataSeq.current
     setLoading(true)
     try {
       const res = await fetch(`/api/educacao-metrics${locQuery(territorio, cidade)}`)
-      if (res.ok) setData(await res.json())
+      const json = res.ok ? await res.json() : null
+      if (seq !== dataSeq.current) return          // resposta obsoleta: descarta
+      if (json) setData(json)
     } finally {
-      setLoading(false)
+      if (seq === dataSeq.current) setLoading(false)
     }
   }
 
   async function fetchAvaliacoes() {
+    const seq = ++avalSeq.current
     setAvalLoading(true)
     try {
       const res = await fetch(`/api/avaliacoes-bncc-metrics${locQuery(territorio, cidade)}`)
-      if (res.ok) setAvalData(await res.json())
+      const json = res.ok ? await res.json() : null
+      if (seq !== avalSeq.current) return          // resposta obsoleta: descarta
+      if (json) setAvalData(json)
     } finally {
-      setAvalLoading(false)
+      if (seq === avalSeq.current) setAvalLoading(false)
     }
   }
 
   async function fetchPpaic() {
+    const seq = ++ppaicSeq.current
     setPpaicLoading(true)
     try {
       const res = await fetch(`/api/ppaic-leitura-metrics${locQuery(territorio, cidade)}`)
-      if (res.ok) setPpaicData(await res.json())
+      const json = res.ok ? await res.json() : null
+      if (seq !== ppaicSeq.current) return         // resposta obsoleta: descarta
+      if (json) setPpaicData(json)
     } finally {
-      setPpaicLoading(false)
+      if (seq === ppaicSeq.current) setPpaicLoading(false)
     }
   }
 
   async function fetchFrequencia() {
+    const seq = ++freqSeq.current
     setFreqLoading(true)
     try {
       const res = await fetch(`/api/educacao-frequencia-metrics${locQuery(territorio, cidade)}`)
-      if (res.ok) {
-        const j = await res.json()
+      const j = res.ok ? await res.json() : null
+      if (seq !== freqSeq.current) return          // resposta obsoleta: descarta
+      if (j) {
         setFreqData({
           geralPct: Number(j.geralPct ?? 0),
           porSerie: (j.porSerie ?? []).map(normSerieRow),
@@ -381,7 +399,7 @@ export default function EducacaoView({ totalCriancas, territorio = '', cidade = 
         })
       }
     } finally {
-      setFreqLoading(false)
+      if (seq === freqSeq.current) setFreqLoading(false)
     }
   }
 

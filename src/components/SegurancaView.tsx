@@ -380,14 +380,20 @@ export default function SegurancaView({ territorio = '', cidade = '', active = t
   const [data, setData]       = useState<SegurancaMetrics | null>(null)
   const [loading, setLoading] = useState(true)
   const lastKey = useRef<string | null>(null)
+  /* Guarda contra respostas obsoletas: a consulta estadual é muito mais lenta que a
+     municipal; sem isso a resposta do estado chega depois e sobrescreve a da cidade. */
+  const dataSeq = useRef(0)
 
   async function fetchData() {
+    const seq = ++dataSeq.current
     setLoading(true)
     try {
       const res = await fetch(`/api/seguranca-metrics${locQuery(territorio, cidade)}`)
-      if (res.ok) setData(await res.json())
+      const json = res.ok ? await res.json() : null
+      if (seq !== dataSeq.current) return          // resposta obsoleta: descarta
+      if (json) setData(json)
     } finally {
-      setLoading(false)
+      if (seq === dataSeq.current) setLoading(false)
     }
   }
 
