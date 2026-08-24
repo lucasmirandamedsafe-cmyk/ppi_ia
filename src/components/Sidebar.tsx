@@ -1,7 +1,7 @@
 'use client'
 
 import { useState } from 'react'
-import { MessageSquare, Trash2, LogOut, LayoutDashboard, MessagesSquare, FileText, PanelLeftClose, PanelLeftOpen, FileBarChart2, Presentation, UserPlus } from 'lucide-react'
+import { MessageSquare, Trash2, LogOut, LayoutDashboard, MessagesSquare, FileText, PanelLeftClose, PanelLeftOpen, FileBarChart2, Presentation, UserPlus, GraduationCap } from 'lucide-react'
 import Image from 'next/image'
 import logo from '@/logo-ppi.svg'
 import logoIcon from '@/PPI_Icone.svg'
@@ -11,7 +11,7 @@ import type { User } from '@supabase/supabase-js'
 import { supabase } from '@/lib/supabase'
 import { canAccessApresentacao } from '@/lib/access'
 
-type View = 'chat' | 'dashboard' | 'report' | 'relatorio-dashboard' | 'dashboard-apresentacao' | 'dashboard-geral'
+type View = 'chat' | 'dashboard' | 'report' | 'relatorio-dashboard' | 'dashboard-apresentacao' | 'dashboard-geral' | 'dashboard-educacao'
 
 interface Props {
   messages: Message[]
@@ -27,6 +27,7 @@ const NAV_ITEMS: { id: View; label: string; icon: React.ElementType }[] = [
   { id: 'chat', label: 'Chat', icon: MessagesSquare },
   { id: 'dashboard', label: 'Quadro de Análise', icon: LayoutDashboard },
   { id: 'relatorio-dashboard', label: 'Dashboard Relatório', icon: FileBarChart2 },
+  { id: 'dashboard-educacao', label: 'Dashboard Educação', icon: GraduationCap },
   { id: 'dashboard-apresentacao', label: 'Dashboard Apresentação', icon: Presentation },
 ]
 

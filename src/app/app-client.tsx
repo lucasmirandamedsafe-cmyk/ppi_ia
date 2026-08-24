@@ -11,6 +11,7 @@ import AuthPage from '@/components/AuthPage'
 import DashboardView from '@/components/DashboardView'
 import ReportBuilder from '@/components/ReportBuilder'
 import RelatorioDashboard from '@/components/RelatorioDashboard'
+import PainelEducacao from '@/components/PainelEducacao'
 import ApresentacaoDashboard from '@/components/ApresentacaoDashboard'
 import DashboardGeral from '@/components/DashboardGeral'
 import type { Message, AnalysisResponse, ChartConfig } from '@/types'
@@ -22,6 +23,9 @@ import { saveChart as apiSaveChart, loadCharts, type DashboardChart } from '@/li
 function generateId() {
   return Math.random().toString(36).slice(2, 10)
 }
+
+// ponytail: bypass real login only in dev (NODE_ENV !== 'production'); remove if a shared local backend is needed
+const DEV_USER = { id: '00000000-0000-0000-0000-000000000000', email: 'dev@local' } as User
 
 const THINKING_STEPS = [
   {
@@ -235,7 +239,7 @@ function EmptyState({ onFill }: { onFill: (q: string) => void }) {
 
 export default function AppClient() {
   const [user, setUser] = useState<User | null | undefined>(undefined)
-  const [view, setView] = useState<'chat' | 'dashboard' | 'report' | 'relatorio-dashboard' | 'dashboard-apresentacao' | 'dashboard-geral'>('chat')
+  const [view, setView] = useState<'chat' | 'dashboard' | 'report' | 'relatorio-dashboard' | 'dashboard-apresentacao' | 'dashboard-geral' | 'dashboard-educacao'>('chat')
   const [reportCount, setReportCount] = useState(0)
   const [messages, setMessages] = useState<Message[]>([])
   const [loading, setLoading] = useState(false)
@@ -245,6 +249,11 @@ export default function AppClient() {
 
   // Auth state + load dashboard
   useEffect(() => {
+    if (process.env.NODE_ENV !== 'production') {
+      setUser(DEV_USER)
+      loadCharts(DEV_USER.id).then(setDashboardCharts).catch(console.error)
+      return
+    }
     supabase.auth.getSession().then(({ data }) => {
       const u = data.session?.user ?? null
       setUser(u)
@@ -369,6 +378,8 @@ export default function AppClient() {
           <ReportBuilder onItemCountChange={setReportCount} />
         ) : view === 'relatorio-dashboard' ? (
           <RelatorioDashboard />
+        ) : view === 'dashboard-educacao' ? (
+          <PainelEducacao />
         ) : view === 'dashboard-apresentacao' && canAccessApresentacao(user.email) ? (
           <ApresentacaoDashboard />
         ) : view === 'dashboard-apresentacao' ? (
